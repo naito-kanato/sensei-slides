@@ -514,6 +514,57 @@ def thin_points(rows, what="設計メモ2節"):
     return ("✔", "本文の要点の数", f"本文 {body}枚のうち、要点が {POINTS_MIN}個に満たない枚は {len(thin)}枚")
 
 
+AMOUNT_MIN = 80   # 講座の本文の要点の字数（〔…〕・★・区切りを除く）の下限。目安は 100〜150字
+AMOUNT_FLOOR = 40        # 講座で、これ未満の本文の枚は ✘（画面だけで何の話か分からない）
+AMOUNT_FLOOR_TALK = 30   # 発表で、これ未満の本文の枚は ✘（極端に少ない枚だけ。見本のゼミの図が大きい枚は 38字）
+
+
+def thin_amount(rows, talk=False, what="設計メモ2節"):
+    """本文の枚で要点の字数が AMOUNT_FLOOR（発表は AMOUNT_FLOOR_TALK）未満なら ✘、講座は AMOUNT_MIN 未満なら △（大きな数字・図が主役・本文の形の無い枚とまとめは除く）。
+    要点はそのまま画面に載るので、短いと画面だけで概要がつかめず、原稿と往復になる（2026-11-27、要点1つ20字までで作った講座は1枚 26〜61字で、本人が見にくいと言った。
+    100〜150字のころの講座は見やすかった）。AI は「スライドの文字は少なく」という発表向けの助言に寄りやすく、作る側も削るほど検査が通るので、少ない側を止める。"""
+    head = [h.strip() for h in rows[0]]
+    k = next((i for i, h in enumerate(head) if "本文の要点" in h), None)
+    if k is None:
+        return None
+    kr = next((i for i, h in enumerate(head) if "役割" in h), None)
+    kh = next((i for i, h in enumerate(head) if "見出し" in h), 1)
+    kf = next((i for i, h in enumerate(head) if "本文の形" in h), None)
+    kg = next((i for i, h in enumerate(head) if "図で見せるもの" in h), None)
+    body, short, bare = 0, [], []
+    floor = AMOUNT_FLOOR_TALK if talk else AMOUNT_FLOOR
+    for r in rows[1:]:
+        if not r or not r[0].strip().isdigit():
+            continue
+        role = r[kr].strip() if kr is not None and kr < len(r) else ""
+        h = r[kh] if kh < len(r) else ""
+        if (role and role != "本文") or (not role and (not_body_heading(h) or "区切り" in h)) or "まとめ" in h:
+            continue
+        form = r[kf].strip() if kf is not None and kf < len(r) else ""
+        fig = r[kg] if kg is not None and kg < len(r) else ""
+        if (kf is not None and form in ("—", "-", "－", "なし", "")) or "大きな数字" in fig or "図が主役" in fig + form:
+            continue   # 文字が少ないのが形の枚（全面の図・大きな数字・図が主役）
+        body += 1
+        cell = re.sub(r"\s*(?:／|/|；|;)\s*|[★⇒\s]", "", TAG.sub("", r[k] if k < len(r) else ""))
+        if len(cell) < floor:
+            bare.append(f"{r[0].strip()}（{len(cell)}字）")
+        elif len(cell) < AMOUNT_MIN and not talk:
+            short.append(f"{r[0].strip()}（{len(cell)}字）")
+    if not body:
+        return None
+    if bare:
+        aim = "80〜120字" if talk else "100〜150字"
+        return ("✘", "本文の量", f"要点の字数が {floor}字未満の本文の枚：{'・'.join(bare[:10])}"
+                + (f"（ほかに {AMOUNT_MIN}字未満：{'・'.join(short[:10])}）" if short else "")
+                + f"。画面だけでは何の話か分からない。{what}の要点を 1枚 {aim}に：「見出し：中身」の中身に、根拠の数値・理由・例・限りまで書く"
+                "（言い換えや中身の無い句で埋めない。文字が少ないのが形の枚なら、図で見せるものを「大きな数字」か「図が主役」に）")
+    if short:
+        return ("△", "本文の量", f"要点の字数が {AMOUNT_MIN}字未満の枚：{'・'.join(short[:10])}。要点はそのまま画面に載る。"
+                "学習者が画面だけで概要をつかめるよう、1枚 100〜150字に：「見出し：中身」の中身に、根拠の数値・理由・例・限りまで書く"
+                "（言い換えや中身の無い句で埋めない）")
+    return ("✔", "本文の量", f"本文 {body}枚のうち、要点が {AMOUNT_MIN}字未満の枚は {len(short)}枚")
+
+
 # 事実の行の限定（言い切りを弱める言葉）。「または」は並べるときにも使うので、事実の側では見ない（枚の側で残っていれば通す）
 # 英語などの語も見る（英語の試しで、設計の担当が英語の要点に「(ことがある)」と日本語の印を付けて通していた）
 HEDGE_FACT = re.compile(r"とされ|考慮|望ましい|努力義務|場合が?ある|ことがある|可能性|一部|原則"
@@ -843,6 +894,9 @@ def check(memo: Path, require_review: bool = False):
         tp = thin_points(rows)
         if tp:
             res.append(tp)
+        ta = thin_amount(rows)
+        if ta:
+            res.append(ta)
         ut = untagged_numbers(rows)
         if ut:
             res.append(ut)

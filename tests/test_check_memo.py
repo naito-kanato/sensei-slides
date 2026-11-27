@@ -128,3 +128,25 @@ def test_course_needs_a_recap_slide(memo, monkeypatch):
     memo.write_text(t, encoding="utf-8")
     assert len(cm.body_rows(t)) == 11   # まとめの枚は本文に数えない
     assert marks(cm.check(memo))["まとめの枚"] == "✔"
+
+
+def test_thin_slides_are_stopped():
+    """本文の量：講座は 40字未満で ✘・80字未満で △、発表は 30字未満だけ ✘。大きな数字・図が主役の枚は数えない。"""
+    head = ["#", "●見出し", "図で見せるもの", "本文の要点", "本文の形", "役割"]
+    row = lambda n, pts, fig="仕組み：模式図：x", form="ラベル": [str(n), "見出し", fig, pts, form, "本文"]
+    long_ = "温度：4 K で抵抗が飽和し、表面の伝導が残る〔事実1〕 / 理由：内部に隙間が開き、縁だけが流れる〔事実2〕 / 例：同じ試料で 10 K では金属のふるまい、磁場をかけても縁の伝導は残る〔事実3〕 / 限り：薄い試料だけで確かめた〔事実4〕"
+    MID = "格子のずれ：7%、周期 約5 nm で電子が重くなる〔事実3〕 / W 層：軽い正孔の広い帯で、電場で上下に動かせる〔事実4〕"
+    assert cm.thin_amount([head, row(2, long_)])[0] == "✔"
+    assert cm.thin_amount([head, row(2, long_), row(3, MID)])[0] == "△"
+    assert cm.thin_amount([head, row(2, long_), row(3, "格子：7% / W 層：広い帯")])[0] == "✘"
+    assert cm.thin_amount([head, row(2, long_), row(3, "17%", fig="比べる：大きな数字：17%")])[0] == "✔"
+    assert cm.thin_amount([head, row(2, MID)], talk=True)[0] == "✔"
+    assert cm.thin_amount([head, row(2, "格子：7% / 広い帯")], talk=True)[0] == "✘"
+
+
+def test_layout_uses_course_amount_only_for_courses():
+    """check_layout：確認問題の枚があるデッキ（講座）は目安 100〜150字、ほかは 80〜120字。同じ処理で前のデッキの値を残さない。"""
+    import check_layout as cl
+    quiz = [{"slide": 2, "name": "見出し", "text": "●確認問題"}]
+    assert cl.is_course_deck(quiz, 2) and not cl.is_course_deck([{"slide": 1, "name": "見出し", "text": "●背景"}], 1)
+    assert cl.COURSE_AMOUNT["TEXT_AIM"] == "100〜150字" and cl.TALK_AMOUNT["TEXT_AIM"] == "80〜120字"

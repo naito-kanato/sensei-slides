@@ -8,7 +8,8 @@ render_check_py.py（PowerPoint を使わない描画。"engine": "python"）の
   ERROR  スライド外へのはみ出し / 青帯への侵入 / 要素どうしの重なり / タイトル・青帯まとめの折り返し
          本文と図・表の間隔が狭い（横に並ぶ本文の右端と図の左端が 0.4 in 未満）
   WARN   要素の間隔が詰まりすぎ / 左右の余白不足 / 図形内テキストの自動折り返し
-         本文の文字量が目安を超えている（140字超 または 8行超。目安は 80〜120字。170字超・10行超は「多すぎる」）
+         本文の文字量が目安を超えている（140字超 または 8行超。目安は 80〜120字。170字超・10行超は「多すぎる」。
+         講座（確認問題の枚があるデッキ）は目安 100〜150字・180字超 10行超で目安超え・210字超 12行超で多すぎる）
          1行が長い（図・表の横では全角22字超（目安18〜20字）、図がなければ25字超）
          ※ 確認問題・解答・やり取り・添削のスライド（●見出しで判定）と、表紙・区切り（●見出しが無い）には文字量と行長の目安を当てない
          ※ 日本語でないデッキ（設定の「言語」。pptx の言語の印で見分ける）は、字数を全角に直した幅で数える（半角の字・空白は0.5）。
@@ -30,7 +31,7 @@ render_check_py.py（PowerPoint を使わない描画。"engine": "python"）の
   WARN   図が柱の中にある / ページ番号の文字が下の帯の色に埋もれる（明暗差 3:1 未満）
 
 最後に、スライドごとの一覧（字数・行数・最長行・図との間隔・図の縮尺）を必ず出す。
-**ERROR 0 は「収まっている」という意味でしかない。** 一覧の値を目安（80〜120字・図の横は1行20字・間隔 0.4 in 以上・縮尺 1.0）に
+**ERROR 0 は「収まっている」という意味でしかない。** 一覧の値を目安（80〜120字、講座は 100〜150字・図の横は1行20字・間隔 0.4 in 以上・縮尺 1.0）に
 寄せるところまでが描画確認（過去の質問回答デッキで、文章調・1行23〜26字のまま上限に収まるのを合格扱いにした反省）。
 
 図の注目点に重ねる輪（zemi.py の s.oval、名前「注目の輪」）は図と重なるのが役目なので、重なり検査から外す。
@@ -65,6 +66,12 @@ LO_GAP_SHIFT = 4.0      # LibreOffice の描画で、縦に並ぶ文字どうし
 LANG = LG.DEFAULT        # デッキの言語（main が pptx の言語の印か作業フォルダの設定から決める）
 BRIEF = False            # --brief：直す所（ERROR・WARN と「←」の行）だけを出す。make_deck.py が使う（会話を短く保つ）
 TEXT_MAX_LINES = 10      # 本文の行数の上限
+TEXT_AIM = "80〜120字"   # 目安の言い方（講座は main が下の値に替える）
+# 講座（確認問題の枚があるデッキ）は前の目安 100〜150字に戻す（2026-11-27）。講座は話し手の居ない画面で学ぶので、
+# 本文が薄いと原稿との往復になり、ぱっと見で概要がつかめない（80〜120字の講座を読んだ本人の声）
+COURSE_AMOUNT = dict(TEXT_TARGET_CHARS=180, TEXT_TARGET_LINES=10, TEXT_MAX_CHARS=210, TEXT_MIN_CHARS=70,
+                     TEXT_MIN_CHARS_FIG=50, TEXT_FULL_CHARS=100, TEXT_MEDIAN_MIN=100, TEXT_MAX_LINES=12, TEXT_AIM="100〜150字")
+TALK_AMOUNT = {k: globals()[k] for k in COURSE_AMOUNT}   # 発表の値（上の定数）
 LINE_MAX_BESIDE_FIG = 22  # 図・表の横にある本文の1行の長さ（全角。目安は18〜20字、これを超えたら WARN）
 LINE_MAX = 25            # 図がないときの1行の長さ
 FIG_GAP_MIN = 0.4 * PT   # 本文の右端と図の左端の間隔の下限
@@ -1348,6 +1355,16 @@ def box_msgs(items, W, band_top):
     return msgs
 
 
+def is_course_deck(shapes, n_slides):
+    """確認問題の枚があるデッキ＝講座。"""
+    for i in range(1, n_slides + 1):
+        head = " ".join((s.get("text") or "") for s in shapes if s["slide"] == i
+                        and (s.get("name") == "見出し" or (s.get("text") or "").strip().startswith("●")))
+        if LG.quiz_kind(head) == "確認問題":
+            return True
+    return False
+
+
 def main(path, pptx_path=None, template=None, lang=None):
     global LANG
     data = json.load(open(path, encoding="utf-8-sig"))
@@ -1355,6 +1372,7 @@ def main(path, pptx_path=None, template=None, lang=None):
     shapes = data["shapes"]
     if isinstance(shapes, dict):
         shapes = [shapes]
+    globals().update(COURSE_AMOUNT if is_course_deck(shapes, data["slides"]) else TALK_AMOUNT)   # 同じ処理で前のデッキの値を残さない
     pptx_path = pptx_path or data.get("pptx")
     LANG = LG.lang_name(lang) if lang else LG.deck_language(pptx_path if pptx_path and Path(pptx_path).exists() else None,
                                                             Path(path).resolve().parent.parent)
@@ -1425,7 +1443,7 @@ def main(path, pptx_path=None, template=None, lang=None):
         thin = body_slide and content < min_chars and not any(s.get("name") == "大きな数字" for s in items)
         if thin:
             thin_slides.add(i)
-            msgs.append(("WARN", f"本文が少ない（{content}字。目安 80〜120字）→ 本文の要点を3〜4個にし、根拠の数値・具体例・よくある間違いを1つ足す"
+            msgs.append(("WARN", f"本文が少ない（{content}字。目安 {TEXT_AIM}）→ 本文の要点を3〜4個にし、根拠の数値・具体例・よくある間違いを1つ足す"
                                  "（1行だけの枚にしない。言うことが無い枚なら前後の枚とまとめる。"
                                  "見出しの言い換えや「〜の見方」「別々の要因」のような中身の無い行で字数を埋めない）"))
         if body_slide and reds is not None and reds.get(i, 0) == 0:
@@ -1434,10 +1452,10 @@ def main(path, pptx_path=None, template=None, lang=None):
         if qa or cover:
             pass  # 問題・解答（要素を削らない）と表紙・区切り（本文ではない）には、文字量・行長の目安を当てない
         elif chars > TEXT_MAX_CHARS or lines > TEXT_MAX_LINES:
-            msgs.append(("WARN", f"本文の文字量が多すぎる（{chars}字・{lines}行。目安 80〜120字、上限{TEXT_MAX_CHARS}字・{TEXT_MAX_LINES}行）"
+            msgs.append(("WARN", f"本文の文字量が多すぎる（{chars}字・{lines}行。目安 {TEXT_AIM}、上限{TEXT_MAX_CHARS}字・{TEXT_MAX_LINES}行）"
                                  " → 式の導出・長い説明などの細部を発表者ノートへ移すか、スライドを分ける"))
         elif over_target(chars, lines):
-            msgs.append(("WARN", f"本文の文字量が目安を超えている（{chars}字・{lines}行。目安 80〜120字）"
+            msgs.append(("WARN", f"本文の文字量が目安を超えている（{chars}字・{lines}行。目安 {TEXT_AIM}）"
                                  " → 式の導出・長い説明だけをノートへ。根拠の数値・具体例は残す。行が多いなら塊（ラベル＋説明）に分けて読みやすく"))
         # 1行の長さ（図・表が横にあるときは20字、なければ25字）
         any_beside = any(beside(t, f) is not None for t in bodies for f in figs)
@@ -1710,7 +1728,7 @@ def main(path, pptx_path=None, template=None, lang=None):
         if rows_bad:
             print("目安から外れた枚（直す）：\n" + "\n".join(rows_bad))
     elif table:
-        print("\nスライドごとの一覧（目安：80〜120字、1行は図の横で20字・図なしで25字、文章調 0行、図との間隔 0.4in 以上、縮尺 1.0、"
+        print(f"\nスライドごとの一覧（目安：{TEXT_AIM}、1行は図の横で20字・図なしで25字、文章調 0行、図との間隔 0.4in 以上、縮尺 1.0、"
               f"図の範囲 {FIG_AREA_MIN * 100:.0f}% 以上）")
         print("  枚  字数  行数  最長行  文章調  図との間隔  図の縮尺  図の範囲")
         for i, chars, lines, longest, any_beside, min_gap, min_scale, qa, n_sent, n_verb, cover, area in table:
@@ -1752,7 +1770,7 @@ def main(path, pptx_path=None, template=None, lang=None):
                   " → 少ない枚から順に、根拠の数値・具体例・よくある間違い・図の読み方を足す（字数合わせの行は足さない）")
     if amounts and not BRIEF:
         a = sorted(amounts)
-        print(f"\n本文の字数: 中央値 {a[len(a) // 2]}字 / 最大 {a[-1]}字（目安 80〜120字、最大{TEXT_MAX_CHARS}字）")
+        print(f"\n本文の字数: 中央値 {a[len(a) // 2]}字 / 最大 {a[-1]}字（目安 {TEXT_AIM}、最大{TEXT_MAX_CHARS}字）")
     print(f"{data['slides']} slides: {n_err} errors, {n_warn} warnings")
     return 1 if n_err else 0
 
