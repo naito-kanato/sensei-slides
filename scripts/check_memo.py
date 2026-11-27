@@ -971,7 +971,7 @@ def design_content(text: str):
         hooked = any(data_ref(r) or asks(r) for r in first)
         if hooked and not any(data_ref(r) for r in first):   # 問いはあるが、一番強い材料（驚き）があとに回っている：知らせるだけ
             out.append(("△", "冒頭の問い", f"本文の最初の {len(first)} 枚に問いはあるが、3b節の驚きのデータ（データN）を使っていない。"
-                        "驚きが学習者の予想と食い違うなら、冒頭の謎の材料に（「〜のはずが、実際は〜。なぜ？」、要点に「（データN）」）。references/story.md 3節"))
+                        "驚きが学習者の予想と食い違うなら、冒頭の謎の材料に（「〜のはずが、実際は〜。なぜ？」、要点に「（データN）」。謎は筋の問いの入口にし、別の問いとして先送りしない）。references/story.md 3節"))
     else:   # 驚きが無い回は前のまま：問い（？）・データN・しかし・筋の表の問いを置いた枚
         hooked = any(asks(r) or data_ref(r) or "しかし" in get(r, i_link) for r in first)
         try:
