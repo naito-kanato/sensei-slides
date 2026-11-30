@@ -195,8 +195,8 @@ def bad_breaks(lines) -> list:
     out = []
     for a, b in zip(lines, lines[1:]):
         a2, b2 = a.rstrip(" 　"), b.lstrip(" 　")
-        if not a2 or not b2 or a2.endswith(MARKS):
-            continue
+        if not a2 or not b2 or a2.endswith(MARKS) or b2.startswith(MARKS):
+            continue   # 次の行が「・」「⇒」で始まるのは新しい項目（折り返しではない）
         # 行ごとに別の項目を並べた枠もあるので、はっきり悪い所だけ：折らない所（-1）か、漢字・カタカナ・記号の後ろでひらがなが行頭
         sep = " " if kind(a2[-1]) == "latin" and kind(b2[0]) == "latin" else ""   # 英数どうしの行は空白で分かれていたとみる
         r = break_rank(a2 + sep + b2, len(a2) + len(sep))

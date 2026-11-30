@@ -42,6 +42,7 @@ def test_bad_breaks_finds_particle_at_line_start():
     assert L.bad_breaks(["上ゲートに 5 mV の交流、下ゲート", "に届く分が浸透容量 Cp"])
     assert L.bad_breaks(["R19,46 は約10.3 kΩ、R98,46", "は約5.2 kΩ"])
     assert not L.bad_breaks(["長さ 7.5 µm×300 nm", "10.5 µm×250 nm"])   # 行ごとの項目は数えない
+    assert not L.bad_breaks(["・R19,46 約10.3 kΩ", "・R98,46 約5.2 kΩ", "⇒ 予言どおり"])   # 「・」「⇒」の行は新しい項目
 
 
 def test_memo_sub_items_and_bold():
