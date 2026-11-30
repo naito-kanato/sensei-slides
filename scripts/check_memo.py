@@ -545,7 +545,10 @@ def thin_amount(rows, talk=False, what="設計メモ2節"):
         if (kf is not None and form in ("—", "-", "－", "なし", "")) or "大きな数字" in fig or "図が主役" in fig + form:
             continue   # 文字が少ないのが形の枚（全面の図・大きな数字・図が主役）
         body += 1
-        cell = re.sub(r"\s*(?:／|/|；|;)\s*|[★⇒\s]", "", TAG.sub("", r[k] if k < len(r) else ""))
+        cell = re.sub(r"\s*(?:／|/|；|;)\s*|[★⇒｜\s]", "", TAG.sub("", r[k] if k < len(r) else ""))
+        import figplan
+        if fig and figplan.pptx_part(fig):   # 比較・表・カード・前後は PowerPoint の部品の文字として画面に載るので数える
+            cell += re.sub(r"[\s（）()、と→|｜／=＝]", "", fig.split("：", 2)[-1])
         if len(cell) < floor:
             bare.append(f"{r[0].strip()}（{len(cell)}字）")
         elif len(cell) < AMOUNT_MIN and not talk:

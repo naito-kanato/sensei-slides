@@ -324,6 +324,10 @@ try:
     import render_check_py as _RC
 except Exception:   # noqa: BLE001
     _RC = None
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+import linebreak as _LB   # noqa: E402  折り返しの決まり（scaffold・check_layout と同じ）
 
 _FONTS: dict = {}
 _WIN = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
@@ -576,19 +580,18 @@ def wrap_runs(line: list, width_pt: float, size: float, bold: bool = False, inde
             imax = i + 1
         if imax >= len(text):
             break
-        best, rank_best = None, -1
-        for i in range(max(1, int(imax * 0.5)), imax + 1):
+        # 折る所は linebreak の決まり（文節の切れ目。語の途中・助詞の前・数と単位の間では折らない）。短すぎる行は避ける
+        best, key_best = None, None
+        for i in range(max(1, int(imax * 0.4)), imax + 1):
             prev, nxt = text[i - 1], text[i] if i < len(text) else ""
-            if nxt in _NO_START or prev in _NO_END or (_latin(prev) and _latin(nxt)) or not text[i:].strip():
+            if nxt in _NO_START or prev in _NO_END or not text[i:].strip():
                 continue
-            if prev in _BREAK_AFTER or prev == " " or nxt == " ":
-                rank = 3
-            elif any(text[:i].endswith(p) for p in _PARTICLES):
-                rank = 2
-            else:
-                rank = 1
-            if rank >= rank_best:
-                best, rank_best = i, rank
+            rank = _LB.break_rank(text, i)
+            if rank < 0:
+                continue
+            key = (rank if i >= imax * 0.55 else rank - 2, i)
+            if key_best is None or key > key_best:
+                best, key_best = i, key
         if best is None:   # 折れる所が無い（長い英単語など）：入る所で切る
             best = max(1, imax)
         a, b = _split_runs(cur, best)
@@ -600,12 +603,9 @@ def wrap_runs(line: list, width_pt: float, size: float, bold: bool = False, inde
 
 
 def _cont_indent(text: str, sp: str) -> str:
-    """折った2行目の頭に付ける字下げ：元の行の頭の空白、行が「⇒」「・」「1.」などで始まるなら、その後ろにそろえる分。"""
-    lead = text[:len(text) - len(text.lstrip(" 　"))]
-    rest = text[len(lead):]
-    if rest.startswith(_MARKS) or re.match(r"^\d+[.．]\s", rest):
-        return lead + sp
-    return lead
+    """折った2行目の頭に付ける字下げ：元の行の頭の空白、行が「⇒」「・」「1.」などで始まるならその後ろ、
+    「見出し：」で始まるなら「：」の後ろにそろえる分（linebreak.hang）。"""
+    return _LB.hang(text, sp)
 
 
 BODY_PT = 22   # 本文の字の大きさ（2026-11-13 に 20 → 22。本文の目安を 80〜120字に狭めたのに合わせ、少し大きく）
@@ -1610,11 +1610,21 @@ class Slide:
             b = self.text(x + dx, yy, self._lines(lines), size=size, name=name or "塊の本文")
             parts.append(b); yy = b.bottom
         if then:
-            b = self.text(x + dx, yy + 0.05, "⇒ {r:" + then + "}", size=size, name=name or "帰結")
+            b = self.text(x + dx, yy + 0.05, self._then(then), size=size, name=name or "帰結")
             parts.append(b); yy = b.bottom
         box = Box(x, y, max(p.right for p in parts) - x, yy - y)
         self.cur_x, self.cur_y = x, yy + gap
         return box
+
+    THEN_RED_MAX = 22   # 「⇒ 帰結」を丸ごと赤字にするのは、この字数（全角に直して）まで。長い帰結の赤は印 {r:…} の所だけ
+
+    def _then(self, then: str) -> str:
+        """「⇒ 帰結」の文字列：短ければ丸ごと赤字、長ければ書き手が {r:…} で印を付けた所だけ赤字（3行が全部赤だと強調が効かない）。
+        2行目以降は「⇒」の後ろにそろえる（ぶら下げ字下げ）。"""
+        vis = re.sub(r"\{[a-z]+:|\}", "", then)
+        if "{" not in then and _LB._width(vis.replace("\n", "")) <= self.THEN_RED_MAX:
+            then = "{r:" + then + "}"
+        return "⇒ " + re.sub(r"\n[ 　]*", "\n" + self.deck.sp + " ", then)   # 「⇒ 」の幅（全角1＋半角の空白）
 
     def lead(self, lines, then: str, **kw) -> Box:
         """前提 ⇒ 帰結：2〜3行の説明のあと「⇒ 赤字の一言」（その塊の結論）。"""

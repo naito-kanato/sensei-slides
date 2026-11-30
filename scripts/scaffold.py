@@ -50,7 +50,23 @@ def items_of(cell: str):
                 parts[k] = p[:m.start()] + "{r:" + m.group(0).strip() + "}" + p[m.start() + len(m.group(0).rstrip()):]
                 break
     # 〔事実N〕の印と「（データN）」（3b節の組を指す設計メモの印）はスライドに出さない（地震の試しで「（データ1）」が本文に残り、採点者2人が減点した）
-    return [underline(red(re.sub(r"\s*(?:〔[^〕]*〕|[（(]データ\s*\d+(?:[・,、]\s*\d+)*[)）])", "", p))) for p in parts[:5]]
+    return [bold(underline(red(re.sub(r"\s*(?:〔[^〕]*〕|[（(]データ\s*\d+(?:[・,、]\s*\d+)*[)）])", "", p)))) for p in parts[:5]]
+
+
+def bold(p: str) -> str:
+    """「**語**」（設計メモで決めた要の語）→「{b:語}」。"""
+    return re.sub(r"\*\*([^*]+?)\*\*", r"{b:\1}", p)
+
+
+SUB = "｜"   # 設計メモの要点の中身を1行に1つずつ並べる区切り（「予言：R19,46 約10.3 kΩ｜R98,46 約5.2 kΩ」）
+
+
+def sub_lines(body: str, w) -> list:
+    """中身を「｜」で分けた行（2つ以上なら頭に「・」）。w は折り返し。"""
+    parts = [x.strip() for x in body.split(SUB) if x.strip()]
+    if len(parts) <= 1:
+        return [w(body.strip())] if body.strip() else []
+    return [w("・" + x) for x in parts]
 
 
 AUTO_RED = re.compile(r"約?\d+分の\d+|約?\d+(?:[.,]\d+)?\s?(?:[%％℃倍割]|[A-Za-zµ°]+|万|億|年|時間|分(?!の)|秒|個|人|件|回|度)?")
@@ -134,31 +150,13 @@ def _vis(t: str) -> str:
 def wrap_jp(t: str, lim: float) -> str:
     """1行が lim（全角に直した字数）を超える文を、句読点・空白・助詞の後ろで改行する（{r:…} の中では切らない）。
     スクリプトで組む本文が枠からはみ出さないように。lim が 0 なら何もしない。"""
+    # 折る所は linebreak の決まり（文節の切れ目。語の途中・助詞の前・数と単位の間・「f 電子」の間では折らない）。
+    # 2行目からは「⇒」「・」「見出し：」の後ろにそろえる。前は幅で切る所があり「下ゲート／に届く」と折れていた
     import language as LG
-    meas = lambda x: LG.width(_vis(x))   # noqa: E731
-    if not lim or "\n" in t or meas(t) <= lim:
+    import linebreak
+    if not lim or "\n" in t or LG.width(_vis(t)) <= lim:
         return t
-    out, s = [], t
-    while meas(s) > lim and len(out) < 6:
-        best, best_rank, depth = None, -1, 0
-        for i in range(1, len(s)):
-            depth += (s[i - 1] == "{") - (s[i - 1] == "}")
-            if meas(s[:i]) > lim:
-                break
-            if depth > 0:
-                continue
-            prev = s[i - 1]
-            rank = 3 if prev in BREAK_AFTER or s[i] == " " else 2 if any(s[:i].endswith(p) for p in PARTICLES[:-1]) else 1 if s[:i].endswith("の") else 0
-            if rank and (rank > best_rank or meas(s[:i]) >= lim * 0.6):
-                best, best_rank = i, max(rank, best_rank)
-        if best is None or meas(s[:best]) < lim * 0.4:
-            best = next((i for i in range(1, len(s)) if meas(s[:i]) > lim), len(s)) - 1
-            if depth > 0 or best <= 0:
-                break
-        out.append(s[:best].rstrip())
-        s = s[best:].lstrip()
-    out.append(s)
-    return "\n".join(x for x in out if x)
+    return linebreak.wrap(t, lim, width=LG.width)
 
 
 def form_code(forms: str, pts, lim: float = 0):
@@ -183,7 +181,7 @@ def form_code(forms: str, pts, lim: float = 0):
             pre = pre or ["TODO 前提"]
             then = then or "TODO 帰結の一言（赤字になる）"
             if k == "帰結":
-                out.append("s.lead([" + qs([w(x) for x in pre[:3]]) + f'], "{q(w(then))}")')
+                out.append("s.lead([" + qs([y for x in pre[:3] for y in sub_lines(x, w)]) + f'], "{q(w(then))}")')
             else:
                 out.append(f's.lead_down("{q(chr(10).join(pre[:3]))}", "{q(then)}")')
         elif k == "ラベル":
@@ -193,7 +191,7 @@ def form_code(forms: str, pts, lim: float = 0):
                 h, _, rest = p.partition("：")   # 半角の「:」は文字の書式 {r:…} に使うので、全角の「：」だけで分ける
                 body, _, then = rest.partition("⇒")
                 g = groups.setdefault(h.strip(), [[], ""])
-                g[0].append(w(body.strip()) or "TODO 説明")
+                g[0] += sub_lines(body, w) or ["TODO 説明"]
                 g[1] = then.strip() or g[1]
             for h, (bodies, then) in groups.items():
                 then_arg = f', then="{q(w(then))}"' if then else ""

@@ -48,6 +48,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import language as LG
+import linebreak as LB  # noqa: E402
 
 if hasattr(sys.stdout, "reconfigure"):  # cp932 の端末でも 𝑑 などの数式文字で落ちないように
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -1463,6 +1464,12 @@ def main(path, pptx_path=None, template=None, lang=None):
         if longest > lim and not (qa or cover):
             msgs.append(("WARN", f"1行が長い（最長{longest}字。目安 {'図・表の横は' if any_beside else ''}{lim}字）"
                                  " → \\n の位置を直すか、文を短くする（図を左に寄せて逃げない）"))
+        # 語の途中・助詞の前・数と単位の間での改行（読みにくい。linebreak の決まり）
+        if not (qa or cover):
+            bad = [x for b in bodies for x in LB.bad_breaks((b.get("text") or "").replace("\n", "\r").split("\r"))]
+            if bad:
+                msgs.append(("WARN", "語の途中で改行（" + "・".join(f"「{x}」" for x in bad[:3]) + ("…" if len(bad) > 3 else "") + "）"
+                                     " → 文節の切れ目（「、」・助詞の後ろ）で折る。\\n を外すと scaffold・zemi が linebreak の決まりで折る"))
         # 日本語でないデッキに残った日本語（表紙の名前・上の題・部品の決まった言葉も含めて、全部の文字で見る）
         left = [(s.get("text") or "").replace("\r", " ").replace("\n", " ").strip() for s in items
                 if LG.japanese_left(s.get("text") or "", LANG)]
