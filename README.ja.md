@@ -4,7 +4,7 @@
 
 **AI が講師になって、あなた専用の連続講座をスライドで進める。論文紹介・教科書の輪読・学会などの発表資料も。**
 
-![講座と発表の見本のスライド（自動で切り替わる）](docs/demo.gif)
+![依頼から、AI が話の筋とつなぎを考え、推論距離と検査で直し、スライドと原稿ができ、原稿のページのコメントに回答スライドで答え、次の回へ進むまで（講座の見本で、動く絵）](docs/flow.gif)
 
 版 0.9.2（2026-11-23）。**[最新版をダウンロード](https://github.com/naito-kanato/sensei-slides/releases/latest/download/sensei-slides.zip)**（スキル入りの作業フォルダ一式の zip）。変更の記録は [CHANGELOG.md](CHANGELOG.md)。
 

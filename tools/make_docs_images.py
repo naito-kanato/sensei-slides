@@ -37,12 +37,6 @@ JOBS = [  # (出力, 描画のフォルダ, スライド番号, 列の数, 全�
     ("zemi-slides-2.jpg", ZEMI, range(5, 16), 3, 1654),
 ]
 # README の一番上の動く画像（講座と発表の見本を交互に）：(描画のフォルダ, スライド番号, 上の帯の文字)
-DEMO = [(COURSE, 1, "講座：AI が講師の連続講座"), (COURSE, 4, "講座：結論の一文と図"), (COURSE, 3, "講座：数値はグラフで"),
-        (COURSE, 14, "講座：確認問題"), (ZEMI, 1, "発表：論文紹介"), (ZEMI, 7, "発表：論文の図と数値"),
-        (ZEMI, 11, "発表：結果と赤丸"), (ZEMI, 14, "発表：想定質問と回答案")]
-
-
-# 英語の README 用：日本語の見本を英語に訳して組み直したもの（examples/zemi_en・examples/course_en。スキル自体の出力は日本語）
 EN_COURSE = ROOT / "examples" / "course_en" / "_work" / "AI_Literacy_01" / "render"
 EN_ZEMI = ROOT / "examples" / "zemi_en" / "render"
 EN_JOBS = [
@@ -51,37 +45,6 @@ EN_JOBS = [
     ("en-zemi-slides-1.jpg", EN_ZEMI, range(1, 5), 2, 1648),
     ("en-zemi-slides-2.jpg", EN_ZEMI, range(5, 19), 3, 1654),
 ]
-EN_DEMO = [(EN_COURSE, 1, "Course: an AI-taught series"), (EN_COURSE, 4, "Course: one conclusion line and a figure"),
-           (EN_COURSE, 7, "Course: numbers as charts"), (EN_COURSE, 15, "Course: quiz"), (EN_ZEMI, 1, "Talk: paper review"),
-           (EN_ZEMI, 8, "Talk: the paper's figures and numbers"), (EN_ZEMI, 12, "Talk: the result above all background"),
-           (EN_ZEMI, 17, "Talk: anticipated questions")]
-
-
-def demo_gif(out: Path, width: int = 800, bar: int = 40, ms: int = 1800, frames_of=None):
-    """DEMO の枚を、上に短い帯を付けて GIF にする（大きさは 2〜3 MB 以内を目安に、幅 800）。"""
-    h = round(width * 9 / 16)
-    try:
-        font = ImageFont.truetype("C:/Windows/Fonts/YuGothB.ttc", 22)
-    except OSError:
-        font = ImageFont.load_default()
-    frames = []
-    for folder, n, label in (frames_of or DEMO):
-        f = folder / f"slide-{n:02d}.png"
-        if not f.exists():
-            continue
-        im = Image.new("RGB", (width, h + bar), "white")
-        d = ImageDraw.Draw(im)
-        d.rectangle([0, 0, width, bar], fill=(31, 56, 100))
-        d.text((16, bar // 2), label, fill="white", font=font, anchor="lm")
-        sl = Image.open(f).convert("RGB").resize((width, h), Image.LANCZOS)
-        im.paste(sl, (0, bar))
-        d.rectangle([0, bar, width - 1, bar + h - 1], outline=(200, 200, 200))
-        frames.append(im.convert("P", palette=Image.ADAPTIVE, colors=128))
-    if frames:
-        frames[0].save(out, save_all=True, append_images=frames[1:], duration=ms, loop=0, optimize=True)
-
-
-
 def tile(folder: Path, nums, cols: int, width: int) -> Image.Image:
     cw = (width - 2 * PAD - (cols - 1) * GAP) // cols
     ch = round(cw * 9 / 16)
@@ -188,7 +151,7 @@ def notes_shots(jobs=None):
 
 
 def english():
-    """英語の README の画像（docs/en-*.jpg と docs/demo-en.gif）。英語版の見本を描画したあとに：python tools/make_docs_images.py --en"""
+    """英語の README の画像（docs/en-*.jpg）。英語版の見本を描画したあとに：python tools/make_docs_images.py --en"""
     for name, folder, nums, cols, width in EN_JOBS:
         out = ROOT / "docs" / name
         tile(folder, list(nums), cols, width).save(out, quality=88)
@@ -197,9 +160,6 @@ def english():
         out = ROOT / "docs" / "en-structures.jpg"
         labeled(EN_STRUCT, [(n, name) for (n, _), name in zip(STRUCT_TILES, EN_STRUCT_NAMES)]).save(out, quality=88)
         print(out.relative_to(ROOT))
-    out = ROOT / "docs" / "demo-en.gif"
-    demo_gif(out, frames_of=EN_DEMO)
-    print(out.relative_to(ROOT), f"{out.stat().st_size / 1e6:.1f} MB")
     notes_shots(EN_NOTES)
 
 
@@ -214,9 +174,6 @@ def main():
     out = ROOT / "docs" / "structures.jpg"
     labeled(STRUCT, STRUCT_TILES).save(out, quality=88)
     print(out.relative_to(ROOT))
-    out = ROOT / "docs" / "demo.gif"
-    demo_gif(out)
-    print(out.relative_to(ROOT), f"{out.stat().st_size / 1e6:.1f} MB")
     notes_shots()
 
 
