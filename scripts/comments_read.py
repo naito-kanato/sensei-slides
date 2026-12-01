@@ -31,6 +31,23 @@ def html_path(data):
 DL = Path.home() / "Downloads"
 
 
+def save_dir_of(data, roots=None):
+    """コメントの保存先：書き出したときの原稿のページ（JSON の html）の隣の README の「書き出しの保存先」。
+    ページは保存先の絶対パスを持たない（人に渡すとユーザー名やフォルダの場所が見えるため）。
+    ページの場所に無ければ（写しを開いた・移した）、作業フォルダの下から同じ名前のページを探す。見つからなければ空"""
+    from notes_html import save_setting
+    h = html_path(data)
+    cands = [h] if h and h.is_file() else []
+    if not cands and h and h.name:
+        for root in roots or [Path.cwd()]:
+            cands += [q for q in Path(root).rglob(h.name) if "_work" not in q.parts][:3]
+    for q in cands:
+        s = save_setting(q)
+        if s:
+            return s[1]
+    return ""
+
+
 def _move(q, dest):
     import re
     target = Path(dest) / re.sub(r" \(\d+\)(?=\.json$)", "", q.name)   # ブラウザが付ける「 (1)」を外す
@@ -48,11 +65,7 @@ def move_course_files(data, p=None):
     """原稿HTMLの「書き出し」はダウンロードフォルダに保存されるので、README で決めた保存先（JSON の save_dir）へ移す。
     移すのは、読むと決めたコメントと**同じ講座ID**（JSON の course_id、ファイル名の頭の GA など）のコメントだけ。
     IDのない古い書き出しは、読むと決めた1ファイルだけ移す。別の講座のコメントには触らない。戻り値は p の移動後の場所"""
-    from notes_html import save_setting
-    dest = data.get("save_dir") or ""
-    if not dest and html_path(data):                      # 古い書き出し：原稿HTMLのフォルダの README から決める
-        s = save_setting(html_path(data))
-        dest = s[1] if s else ""
+    dest = data.get("save_dir") or save_dir_of(data)       # 前の版の書き出しは save_dir を持つ。今はページの隣の README から決める
     if not dest or not Path(dest).is_dir():
         return p
     cid, todo = data.get("course_id") or "", []

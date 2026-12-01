@@ -407,7 +407,7 @@ $('#cm-list').addEventListener('click',e=>{const it=e.target.closest('.cm-item')
   setTimeout(()=>document.querySelectorAll(`[data-id="${c.id}"]`).forEach(el=>{if(el.classList.contains('cm-item'))return;
     el.classList.add('flash');el.scrollIntoView({block:'center'});setTimeout(()=>el.classList.remove('flash'),1600);}),350);});
 function exportData(){return{format:'zemi-comments',version:1,deck:document.title.replace(/ 原稿$/,''),
-  html:decodeURIComponent(location.pathname),save_dir:document.body.dataset.savePath||'',course_id:document.body.dataset.courseId||'',
+  html:decodeURIComponent(location.pathname),course_id:document.body.dataset.courseId||'',
   slides:secs.length,exported:new Date().toISOString(),
   comments:[...C].sort((p,q)=>p.slide-q.slide||p.n-q.n).map(({lost,...c})=>c)}}
 function asText(){const d=exportData();let s=`# コメント：${d.deck}（${d.comments.length}件）\n`,last=0;
@@ -420,15 +420,16 @@ function asText(){const d=exportData();let s=`# コメント：${d.deck}（${d.c
 function exportName(){const b=fileBase(),id=document.body.dataset.courseId||'';
   return (id?(/^\d/.test(b)?id+b:id+'_'+b):b)+'_コメント.json'}
 function fileBase(){const f=decodeURIComponent(location.pathname.split('/').pop()||'');return f.replace(/_(原稿|script)\.html$/,'').replace(/\.html$/,'')||document.title.replace(/ 原稿$/,'')}
-/* 書き出し：保存先は資料フォルダの README（00_README.md の「書き出しの保存先」）で決まり、JSON に save_dir として入る。
+/* 書き出し：保存先は資料フォルダの README（00_README.md の「書き出しの保存先」）で決まる。ページには保存先の名前だけを入れ、
+   絶対パスは入れない（原稿のページを人に渡すと、ユーザー名やフォルダの場所が見えるため）。
    ブラウザはページから任意のフォルダへ書けないので、ふだんは何も聞かずにダウンロードフォルダへ保存し、
-   AI が comments_read.py --find で読むときに save_dir へ移す（ユーザーにフォルダを選ばせない）。
+   AI が comments_read.py で読むときに、JSON の html（書き出したときのページの場所）の隣の README から保存先を決めて移す（ユーザーにフォルダを選ばせない）。
    一覧の「保存先フォルダを登録」で一度フォルダを許可しておけば（任意・全デッキ共通）、以後はそこへ直接保存する */
-const SAVE_NAME=document.body.dataset.saveName||'',SAVE_PATH=document.body.dataset.savePath||'';
+const SAVE_NAME=document.body.dataset.saveName||'';
 function idb(){return new Promise((ok,ng)=>{const r=indexedDB.open('zemi-comments',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error);})}
 async function kv(k,v){const db=await idb();return new Promise((ok,ng)=>{const t=db.transaction('kv',v===undefined?'readonly':'readwrite'),s=t.objectStore('kv');
   const r=v===undefined?s.get(k):v===null?s.delete(k):s.put(v,k);r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error);})}
-const DIRKEY='dir:'+(SAVE_PATH||'default');
+const DIRKEY='dir:'+((document.body.dataset.courseId||'')+'/'+SAVE_NAME||'default');
 function toast(s){const t=$('#cm-toast');t.textContent=s;t.classList.add('open');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('open'),6000);$('#cm-msg').textContent=s;}
 async function grantedDir(){   // 登録済みで、いま許可が出ているフォルダだけ返す（確認の画面は出さない）
   try{const h=await kv(DIRKEY);if(h&&await h.queryPermission({mode:'readwrite'})==='granted')return h;}catch(e){}
@@ -617,7 +618,7 @@ def localize(page: str, lang=None) -> str:
 def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None):
     n = len(items)
     ja = language.is_japanese(lang)
-    save_name, save_path = save or ("", "")
+    save_name = (save or ("", ""))[0]   # 名前だけ（絶対パスはページに入れない）
     save_title = (f"（保存先：{save_name}）" if ja else f" (save folder: {save_name})") if save_name else ""
     qs = qs or [[] for _ in items]
     nav = "".join(f'<a href="#s{i+1}">{i+1}</a>' for i in range(n))
@@ -631,7 +632,7 @@ def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None):
     return localize(f"""<!doctype html>
 <html lang="{language.lang_code(lang).split('-')[0]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="generator" content="sensei-slides notes_html.py">
 <title>{html.escape(deck_title)} {"原稿" if ja else "Script"}</title><style>{CSS}</style></head>
-<body data-save-name="{html.escape(save_name)}" data-save-path="{html.escape(save_path)}" data-course-id="{html.escape(cid)}"><header><div style="display:flex;align-items:baseline"><h1>{html.escape(deck_title)}<span class="sub">{f"原稿（発表者ノート）・全{n}枚" if ja else f"Script (speaker notes), {n} slides"}</span></h1>
+<body data-save-name="{html.escape(save_name)}" data-course-id="{html.escape(cid)}"><header><div style="display:flex;align-items:baseline"><h1>{html.escape(deck_title)}<span class="sub">{f"原稿（発表者ノート）・全{n}枚" if ja else f"Script (speaker notes), {n} slides"}</span></h1>
 <span class="help">← → / j k で移動、C でコメント、印刷でPDF</span></div>
 <div class="navrow"><nav>{nav}</nav><div class="tools">
 <button id="cm-mode" title="コメントモードの切り替え（C キー）">コメント<kbd>C</kbd></button>
