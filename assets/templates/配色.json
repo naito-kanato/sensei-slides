@@ -246,7 +246,7 @@
   "main": "1F3864",
   "accent": "2F75B5",
   "bullet": "2F75B5",
-  "ink": "262626",
+  "ink": "555555",
   "emph": "C00000",
   "pale": "DEEAF6",
   "light": "F2F2F2",
@@ -257,7 +257,7 @@
   "conclude": "FBE3D6",
   "rule": "D0D0D0",
   "colors": {
-   "TEXT": "262626",
+   "TEXT": "555555",
    "RED": "C00000",
    "BULLET": "2F75B5",
    "BAND": "1F3864",

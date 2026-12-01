@@ -44,7 +44,7 @@ PALETTES = {
                     arrow="7FA898", tint="EEF3F0", band_bg="EEF3F0", band_text="2E5E4E", conclude="F6E0E2"),
     "グレーと赤": dict(main="333333", accent="C0392B", bullet="C0392B", ink="333333", emph="C0392B", pale="F6E1DE", light="F2F2F2",
                     arrow="D98880", tint="EFEFEF", band_bg="EFEFEF", band_text="333333", conclude="F6E1DE"),
-    "墨と藍":   dict(main="1F3864", accent="2F75B5", bullet="2F75B5", ink="262626", emph="C00000", pale="DEEAF6", light="F2F2F2",
+    "墨と藍":   dict(main="1F3864", accent="2F75B5", bullet="2F75B5", ink="555555", emph="C00000", pale="DEEAF6", light="F2F2F2",
                     arrow="9DB9D8", tint="EEF3F9", band_bg="1F3864", band_text="FFFFFF", conclude="FBE3D6"),
 }
 # 強調（emph）は本文の地で明暗差 4.5:1 以上、差し色（●・札）と色相を離す。紺とオレンジ（D9480F）と珊瑚（D1392A）は
