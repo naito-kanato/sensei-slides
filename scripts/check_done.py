@@ -12,7 +12,8 @@
       講座の回は設計メモ（memo.md）で同じ照合をする（レビューの結果は memo_review.md、丁寧さは詳しさから）
   1a. 作業フォルダのスクリプト：置いてよいのは build.py と figs.py だけ。部品の代わり（自作の原稿HTML・図の描き方など）を作らない
   1b. 図の検査：図は <work>/figs.py に figkit の save で描いている（save が文字の大きさ・ラベルの数・文字と線の重なりを検査する）。
-      作業フォルダのほかのスクリプトが savefig や PIL の ImageDraw で図を描いていたら ✘
+      作業フォルダのほかのスクリプトが savefig や PIL の ImageDraw で図を描いていたら ✘。
+      図を描いていない figs.py（説明と import だけ。図が PowerPoint の部品だけのデッキ）は ✘ にしない（next_step と同じ判定：figdraft.needs_figs）
   2. 描画の検査：<work>/render/shapes.json が今の pptx から作られていて（pptx より新しく、文字が食い違わない）、check_layout の ERROR が 0
   3. 読み上げ原稿：全スライドに発表者ノートが入っている
   3b. 原稿の中身（check_notes.py）：構成案・設計メモの「引っかかりへの手当て」で原稿に回した枚に、その中身（「…」の言い回し・用語の説明）がある。
@@ -187,12 +188,16 @@ def check(pptx: Path, work: Path | None, record: bool = True):
     if work and work.is_dir():
         uses_figkit = re.compile(r"\bfrom\s+(figkit|figlib)\s+import|\bimport\s+(figkit|figlib)\b")
         draws = re.compile(r"\bsavefig\s*\(|\bImageDraw\b")
-        bad_figs = []
+        import figdraft
+        bad_figs, empty_figs = [], []
         for py in sorted(work.glob("*.py")):
             t = py.read_text(encoding="utf-8", errors="replace")
             if py.name == "figs.py" and "runpy" in t and list(work.glob("figs_[0-9].py")):
                 continue   # 図の担当が2人のとき：figs_1.py・figs_2.py を動かすだけ（brief.py が置いた）
-            if py.name == "figs.py" or re.fullmatch(r"figs_[0-9]\.py", py.name):
+            is_fig = py.name == "figs.py" or re.fullmatch(r"figs_[0-9]\.py", py.name)
+            if is_fig and not figdraft.draws(t):
+                empty_figs.append(py.name)   # 図を描いていない（説明と import だけ）：描く図が無いデッキ。next_step と同じく図は済み
+            elif is_fig:
                 if not (uses_figkit.search(t) and re.search(r"\bsave\s*\(", t)) or "savefig" in t:
                     bad_figs.append(py.name)
             elif draws.search(t) and not uses_figkit.search(t):
@@ -200,8 +205,13 @@ def check(pptx: Path, work: Path | None, record: bool = True):
         if bad_figs:
             res.append(("✘", "図の検査", f"{'・'.join(bad_figs)} が figkit を通さずに図を描いている（savefig・ImageDraw を直接使うと、"
                         "文字の大きさ・文字と枠や線の重なりの検査が走らない。図は figs.py に `from figkit import save` で描き直し、WARN を直す）"))
-        elif (work / "figs.py").exists():
+        elif (work / "figs.py").exists() and "figs.py" not in empty_figs:
             res.append(("✔", "図の検査", "figs.py は figkit の save で保存している"))
+        elif empty_figs and not figdraft.needs_figs(work):
+            res.append(("✔", "図の検査", f"{'・'.join(empty_figs)} は図を描いていない（描く図が無いデッキ：図は PowerPoint の部品だけ）"))
+        elif empty_figs:
+            res.append(("✘", "図の検査", f"{'・'.join(empty_figs)} が図を描いていないのに、build.py・parts が figs/ の図を読む"
+                        "（図は figs.py に `from figkit import save` で描く。描く図が無いなら、build.py の図の行を消す）"))
 
     # 2. 描画の検査
     shapes = work / "render" / "shapes.json" if work else None

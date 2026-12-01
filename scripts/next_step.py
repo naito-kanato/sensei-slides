@@ -224,14 +224,29 @@ def steps_for(work: Path):
     # 2. 図
     figs = work / "figs.py"
     pngs = list((work / "figs").glob("*.png")) if (work / "figs").is_dir() else []
+    import brief
     import figdraft
     fsrc = figdraft.fig_files(work)   # figs.py と、図の担当が2人のときの figs_1.py・figs_2.py
-    fig_ok = figs.exists() and pngs and max(p.stat().st_mtime for p in pngs) >= max(f.stat().st_mtime for f in fsrc) - 1
-    if add(bool(fig_ok), "図（figs.py → figs/）", "" if fig_ok else ("figs.py が無い" if not figs.exists() else "figs.py を直したあと描き直していない")) is False and not nxt:
-        import brief
-        nc = len(brief.card_numbers(work))
+    need = figdraft.needs_figs(work)   # 図が s.flow・表など PowerPoint の部品だけなら、figs.py が無い・空でも図は済み（check_done と同じ判定）
+    fig_ok = not need or (figs.exists() and pngs and max(p.stat().st_mtime for p in pngs) >= max(f.stat().st_mtime for f in fsrc) - 1)
+    nums = brief.card_numbers(work)
+    nc = len(nums)
+    try:   # もう起動していれば、起動し直させずに待たせる（図の担当がまだ描いている間など）
+        import budget
+        launched = {r.get("role") for r in budget.load(work)}
+    except Exception:
+        launched = set()
+    unwritten = (not nums and not (work / "build.py").exists()) or any(not (work / "parts" / f"{n:02d}.py").exists() for n in nums)
+    fig_msg = ("描く図なし（図は PowerPoint の部品だけ。figs.py は要らない）" if not need else "" if fig_ok else
+               "figs.py が無い" if not figs.exists() else "figs.py を直したあと描き直していない")
+    if (add(bool(fig_ok), "図（figs.py → figs/）", fig_msg) is False or (not need and unwritten and "制作役" not in launched)) and not nxt:
         nf = len(figdraft.drawn(figdraft.plan_cells(work)[1])) if nc >= brief.SPLIT_AT else 0
-        who = (f"カードが {nc} 枚・自分で描く図が {nf} 枚なので、制作役2人と図の担当2人の4人を同時に起動（`brief.py 制作役 <work> --part 1/2` は前半、"
+        who = (f"カードが {nc} 枚なので、制作役2人を同時に起動（`brief.py 制作役 <work> --part 1/2` は前半、`--part 2/2` は後半。"
+               "描く図は無い（PowerPoint の部品だけ）ので図の担当は起動しない。merge は仕上げ役が最初にする）"
+               if not need and nc >= brief.SPLIT_AT else
+               "制作役1人（`brief.py 制作役 <work>`）がカードを1枚ずつ読んで parts/NN.py・parts/NN.md、scaffold.py <work> --merge で戻す（描く図は無い）"
+               if not need else
+               f"カードが {nc} 枚・自分で描く図が {nf} 枚なので、制作役2人と図の担当2人の4人を同時に起動（`brief.py 制作役 <work> --part 1/2` は前半、"
                "`--part 2/2` は後半、`brief.py 図の担当 <work> --part 1/2`・`--part 2/2` は図を半分ずつ figs_1.py・figs_2.py に。merge は仕上げ役が最初にする）"
                if nf >= figdraft.FIG_SPLIT_AT else
                f"カードが {nc} 枚なので、制作役2人と図の担当1人の3人を同時に起動（`brief.py 制作役 <work> --part 1/2` は前半、`--part 2/2` は後半、"
@@ -239,12 +254,7 @@ def steps_for(work: Path):
                "制作役1人（`brief.py 制作役 <work>`）が figs.py で図、カードを1枚ずつ読んで parts/NN.py・parts/NN.md、scaffold.py <work> --merge で戻す")
         nxt = ("手順3〜5（SKILL.md「手順と担当」）：" + ("" if nc else "python <skill>/scripts/scaffold.py <work> で骨組みとカード（cards/）を作り、") + who +
                "。そのあと仕上げ役1人が python <skill>/scripts/make_deck.py <work> で組んで検査して直し、原稿HTMLまで")
-        try:   # もう起動していれば、起動し直させずに待たせる（図の担当がまだ描いている間など）
-            import budget
-            launched = {r.get("role") for r in budget.load(work)}
-        except Exception:
-            launched = set()
-        if nc and launched & {"制作役", "図の担当"} and not (launched & {"仕上げ役"}):
+        if need and nc and launched & {"制作役", "図の担当"} and not (launched & {"仕上げ役"}):
             nxt = ("手順3〜4：制作役・図の担当が書き終えるのを待つ（図：" + ("figs.py がまだ" if not figs.exists() else "描き直しがまだ")
                    + "）。担当がもう戻っていて残っているなら、図の担当を新しく起動する")
     # 3. ビルド

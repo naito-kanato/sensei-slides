@@ -48,6 +48,8 @@ def plan_cells(work: Path):
     work = Path(work)
     kind = "memo" if (work / "memo.md").exists() else "outline"
     p = work / ("memo.md" if kind == "memo" else "outline.md")
+    if not p.exists() and (work / "answers.md").exists():   # 質問回答のデッキ：answers.md の「## 構成」の表（構成案と同じ「図で見せるもの」の列）
+        p = work / "answers.md"
     if not p.exists():
         return kind, {}, ""
     text = p.read_text(encoding="utf-8")
@@ -232,6 +234,37 @@ def fig_files(work: Path) -> list:
     """図を描くスクリプト：figs.py と、図の担当が2人のときの figs_1.py・figs_2.py（あるものだけ）。"""
     work = Path(work)
     return [p for p in [work / "figs.py", *sorted(work.glob("figs_[0-9].py"))] if p.exists()]
+
+
+DRAW_CALL = re.compile(r"\bsave\s*\(|\bsavefig\b|\bImageDraw\b|\bimsave\b")
+FIG_READ = re.compile(r"\bFIG\s*/|\bfigs/[^\s\"']+\.(?:png|jpe?g)\b", re.I)   # build.py・parts が図のファイルを読む所（`FIG = HERE / "figs"` の定義の行は当たらない）
+
+
+def draws(text: str) -> bool:
+    """図のスクリプトが図を描くか：図の関数（def）か、保存・描画の呼び出しがある。
+    説明と import だけの figs.py（描く図が無いデッキに置いたもの）は描かない。読めない（構文の誤り）なら描くとみる。"""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return True
+    if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) for n in ast.walk(tree)):
+        return True
+    return bool(DRAW_CALL.search(text))
+
+
+def needs_figs(work: Path) -> bool:
+    """このデッキに figs.py で描く図があるか。next_step（図の手順が済んだか）と check_done（図の検査）が同じ判定を使う。
+    1. 図のスクリプト（figs.py・figs_N.py）が図を描いていれば、ある
+    2. build.py・parts/NN.py があれば、そこで図のファイル（FIG / …・figs/….png）を読むときだけ、ある
+    3. まだ組む前なら、構成の表（設計メモ・構成案・answers.md）に自分で描く図（模式図・グラフ）があるときだけ、ある
+    図が s.flow・s.table など PowerPoint の部品だけのデッキ（質問回答の流れ図など）は、figs.py が無い・空でも図は済み。"""
+    work = Path(work)
+    if any(draws(f.read_text(encoding="utf-8", errors="replace")) for f in fig_files(work)):
+        return True
+    srcs = [p for p in [work / "build.py", *sorted((work / "parts").glob("*.py"))] if p.exists()]
+    if srcs:
+        return any(FIG_READ.search(p.read_text(encoding="utf-8", errors="replace")) for p in srcs)
+    return bool(drawn(plan_cells(work)[1]))
 
 
 def part_of(nums, part: str) -> list:

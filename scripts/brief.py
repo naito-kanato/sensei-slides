@@ -32,6 +32,7 @@ SKILL = Path(__file__).resolve().parents[1]
 BRIEFS = SKILL / "assets" / "briefs"
 NO_WORK = ("地図の担当",)
 FIRST_ROLES = ("軽量の設計の担当",)   # 作業フォルダがまだ無くても起動できる担当
+QA_DIR = "質問回答"   # 質問回答のデッキの作業フォルダ：<回の作業フォルダ>/質問回答（references/answer-deck.md）
 SPLIT_AT = 8   # カードがこの枚数以上なら、制作役（質問回答のデッキ）を前半と後半の2人に分ける（1つの会話が長くなると、呼び出しごとに読み直す量が増える）
 
 
@@ -138,14 +139,16 @@ def build(role: str, target: str, kind: str | None = None, n: str = "1", note: s
     if not path.exists():
         raise SystemExit(f"✘ 担当「{role}」の雛形が無い。使える担当：{'・'.join(roles())}")
     if role in NO_WORK:
-        course, work, k = target, Path("_work") / f"{target}_0N", "講座"
+        course, work, k, qa = target, Path("_work") / f"{target}_0N", "講座", False
     else:
         work = Path(target).resolve()
-        k = kind_of(work, kind)
-        course = re.sub(r"_\d{2}$", "", work.name)
-        if k == "講座" and work.parents[1].name == course:
-            raise SystemExit(f"✘ _work/ が講座フォルダ {course}/ の中にある。作業ディレクトリ直下（{course}/ と並ぶ所）の _work/{work.name}/ に移してから")
-        if work.parent.name != "_work":
+        qa = work.name == QA_DIR   # 質問回答のデッキ（<回の作業フォルダ>/質問回答）：講座名・種類・README は親の回の作業フォルダから
+        base = work.parent if qa else work
+        k = kind_of(base, kind)
+        course = re.sub(r"_\d{2}$", "", base.name)
+        if k == "講座" and base.parents[1].name == course:
+            raise SystemExit(f"✘ _work/ が講座フォルダ {course}/ の中にある。作業ディレクトリ直下（{course}/ と並ぶ所）の _work/{base.name}/ に移してから")
+        if base.parent.name != "_work":
             raise SystemExit(f"✘ 作業フォルダ {target} が _work/ の直下に無い（作業ディレクトリ直下の _work/<名前>/ に置く）")
         if role in FIRST_ROLES:
             work.mkdir(parents=True, exist_ok=True)   # 回の最初に動く担当（作業フォルダはまだ無い。地図の担当は作らない）
@@ -155,7 +158,7 @@ def build(role: str, target: str, kind: str | None = None, n: str = "1", note: s
             if msg:
                 raise SystemExit(msg)
         work = Path(rel(work))
-    plan_name = "memo.md" if k == "講座" else "outline.md"
+    plan_name = "answers.md" if qa else "memo.md" if k == "講座" else "outline.md"
     review_name = "memo_review.md" if k == "講座" else "outline_review.md"
     other = "[発表]" if k == "講座" else "[講座]"
     mine = "[講座]" if k == "講座" else "[発表]"
@@ -163,12 +166,16 @@ def build(role: str, target: str, kind: str | None = None, n: str = "1", note: s
     plan = (Path(target) / plan_name) if role not in NO_WORK else None
     from slide_profile import measure_only
     measure = bool(plan and plan.exists() and measure_only(plan.read_text(encoding="utf-8")))
+    needs_figs = True
+    if qa:   # 質問回答のデッキ：図が PowerPoint の部品だけなら、制作役に図の手順を渡さない（next_step・check_done と同じ判定）
+        import figdraft
+        needs_figs = figdraft.needs_figs(Path(target))
     lines, specs = [], []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith(other):
             continue
         if line.startswith("[図]"):
-            if n_part > 1:   # 制作役が2人のときは、図は図の担当が描く
+            if n_part > 1 or not needs_figs:   # 制作役が2人のときは、図は図の担当が描く。描く図が無いデッキ（PowerPoint の部品だけ）は figs.py を書かない
                 continue
             line = line[3:]
         if line.startswith("[戻す]"):
@@ -204,11 +211,12 @@ def build(role: str, target: str, kind: str | None = None, n: str = "1", note: s
                      f"（`{figfile}` に書き、作業フォルダで `python figs_{k_part}.py` を走らせて描く。figs.py は2人分を動かすだけなので書き換えない）。"
                      "ほかの人の図・figs_N.py は読まない・書かない")
     vals = {"skill": rel(SKILL), "work": Path(work).as_posix(), "course": course, "plan_name": plan_name,
-            "review_name": review_name, "n": n, "role": role, "kind": k, "cwd": Path.cwd().as_posix(),
+            "review_name": review_name, "n": n, "role": role, "kind": f"{k}の質問回答" if qa else k, "cwd": Path.cwd().as_posix(),
             "cards": cards, "part_note": part_note, "figfile": figfile, "figpart": figpart,
             "check_kind": "memo" if k == "講座" else "outline"}
     text = HEAD.format(**vals) + "\n" + "\n".join(lines).format(**vals)
-    readme = (Path(target).resolve().parents[1] / course / "00_README.md") if role not in NO_WORK and k == "講座" else None
+    root = Path(target).resolve().parents[2 if qa else 1] if role not in NO_WORK else None   # 作業ディレクトリ（_work/ の上）
+    readme = (root / course / "00_README.md") if root is not None and k == "講座" else None
     lang = plan_language(plan, note, readme)
     import language as LG
     if not LG.is_japanese(lang):
@@ -222,7 +230,7 @@ def build(role: str, target: str, kind: str | None = None, n: str = "1", note: s
                          + story.figs_table(arc) + "\n本文の要点は、文の塊2〜3つ（見出しの無い要点は1つで1塊。要点が4つなら、同じ見出しの下に2つまとめる）")
         except Exception:
             pass
-    src = source_text_line(course if role in NO_WORK else str(Path(target).resolve().parents[1] / course) if k == "講座" else None, note) \
+    src = source_text_line(course if role in NO_WORK else str(root / course) if k == "講座" else None, note) \
         if role in SOURCE_READERS else ""
     if src:
         text += "\n" + src
