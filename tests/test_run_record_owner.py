@@ -26,3 +26,14 @@ def test_main_only_run_is_still_counted(tmp_path):
     d = _claude_dir(w)
     _write(d / "solo.jsonl", [_usage(_use("Bash", w / "outline.md"), 100, w.parents[1])])
     assert [r["kind"] for r in run_record.collect(w)] == ["メイン"]
+
+
+def test_main_counts_only_from_first_touch_of_work(tmp_path):
+    # 長い会話（スキルを直していた会話など）から担当を起動しても、作業フォルダに触れる前の分は数えない
+    w = _work(tmp_path)
+    d = _claude_dir(w)
+    before = _usage(_use("Read", w.parents[1] / "other.md"), 9999, w.parents[1])   # この回より前の、別の作業
+    _write(d / "long.jsonl", [before, _usage(_use("Bash", w / "outline.md"), 100, w.parents[1])])
+    _write(d / "long" / "subagents" / "agent-a1.jsonl", [_usage(_use("Read", w / "outline.md"), 50, w.parents[1])])
+    main = [r for r in run_record.collect(w) if r["kind"] == "メイン"]
+    assert len(main) == 1 and main[0]["cache_read"] == 100 and main[0]["calls"] == 1

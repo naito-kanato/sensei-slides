@@ -10,7 +10,7 @@
   - 始めと終わりの時刻、道具が記録していれば使用枠の％（会話の始めと終わり）
 あわせて build_log.py の行（make_deck の回数と作り直した枚）も載せる。
 数えるのは、会話を始めたフォルダが作業フォルダの一式（_work の1つ上）の中か、その1つ上のものだけ。
-メインの会話が、ほかの回や別の作業もしていれば、その分も入る（会話の単位で数える）。数え方は道具ごとに違うので、道具をまたいで足さない。
+メインの会話は、この作業フォルダに初めて触れた応答から先を数える（そのあとほかの回や別の作業もしていれば、その分も入る）。数え方は道具ごとに違うので、道具をまたいで足さない。
 渡す前の確認（check_done.py）の最後にも1行で出す。合否には使わない。
 """
 from __future__ import annotations
@@ -127,29 +127,41 @@ def claude_rows(work: Path, since: float, root_dir: Path | None = None):
                 except ValueError:
                     pass
             r = _row("Claude Code", kind, name, f)
-            usage, cwd, texts = {}, None, []
+            usage, cwd, steps = {}, None, []   # steps：応答ごとに [id, 時刻, 道具の入力, 思考の塊, Web]（記録の順）
             for e in rr._lines(f):
                 cwd = cwd or e.get("cwd")
                 if e.get("type") != "assistant" or not isinstance(e.get("message"), dict):
                     continue
                 m = e["message"]
-                t = rr._ts(e.get("timestamp"))
-                _span(r, t)
+                mid = m.get("id") or e.get("uuid")
+                if not steps or steps[-1][0] != mid:
+                    steps.append([mid, rr._ts(e.get("timestamp")), [], 0, 0])
+                st = steps[-1]
                 if m.get("model") and not str(m["model"]).startswith("<"):
                     _add(r["models"], m["model"])
                 _add(r["effort"], e.get("effort"))
                 for c in m.get("content") or []:
                     if isinstance(c, dict) and c.get("type") == "thinking":
-                        r["thinking_blocks"] += 1
+                        st[3] += 1
                     if isinstance(c, dict) and c.get("type") == "tool_use":
-                        texts.append(rr._norm(json.dumps(c.get("input"), ensure_ascii=False)))
+                        st[2].append(rr._norm(json.dumps(c.get("input"), ensure_ascii=False)))
                         if WEB.search(str(c.get("name") or "")):
-                            r["web"] += 1
+                            st[4] += 1
                 if isinstance(m.get("usage"), dict):
-                    usage[m.get("id") or e.get("uuid")] = m["usage"]   # 1つの応答が何行にも分かれて記録される
+                    usage[mid] = m["usage"]   # 1つの応答が何行にも分かれて記録される
             needles = rr._needles(work, cwd)
-            if not _inside(cwd, root_dir) or not any(any(n in s for n in needles) for s in texts):
+            hit = [i for i, st in enumerate(steps) if any(any(n in s for n in needles) for s in st[2])]
+            if not _inside(cwd, root_dir) or not hit:
                 continue
+            # メインは、この作業フォルダに初めて触れた応答から先だけ数える。担当を起動した長い会話（スキルを直していた会話など）が
+            # 前の分まで数えられ、担当を1人も起動しないうちにトークンの上限で止まった（12-03）。担当の会話は全部数える
+            if kind == "メイン":
+                steps = steps[hit[0]:]
+                usage = {k: v for k, v in usage.items() if k in {st[0] for st in steps}}
+            for st in steps:
+                _span(r, st[1])
+                r["thinking_blocks"] += st[3]
+                r["web"] += st[4]
             for u in usage.values():
                 r["input"] += u.get("input_tokens") or 0
                 r["cache_read"] += u.get("cache_read_input_tokens") or 0
