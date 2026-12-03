@@ -51,3 +51,17 @@ def test_deep_rows_only_for_experts(tmp_path):
         (d / "outline_review.md").write_text(rows, encoding="utf-8")
         (d / "outline.md").write_text(f"聞き手のテーマへの詳しさ：{fam}\n", encoding="utf-8")
         assert cards.deep_rows(d, "outline") == want
+
+
+def test_landing_point_reaches_rules_and_briefs(capsys):
+    # 説明の着地点（底・向き・通貨）：1節に書く行、監査で底より下を穴にしないこと、両方の担当の依頼文に入ること
+    assert guide.main(["inference-distance", "1"]) == 0
+    s1 = capsys.readouterr().out
+    assert "聞き手の着地点：底＝" in s1 and "通貨" in s1
+    assert guide.main(["inference-distance", "3"]) == 0
+    s3 = capsys.readouterr().out
+    assert "底より下" in s3 and "向き違い" in s3 and "通貨のずれ" in s3
+    from pathlib import Path
+    briefs = Path(__file__).resolve().parents[1] / "assets" / "briefs"
+    assert "聞き手の着地点" in (briefs / "軽量の設計の担当.md").read_text(encoding="utf-8")
+    assert "着地点" in (briefs / "推論距離の担当.md").read_text(encoding="utf-8")

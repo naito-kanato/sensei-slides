@@ -131,7 +131,7 @@ def test_light_design_brief_does_not_grow_much(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "_work").mkdir()
     t = brief.build("軽量の設計の担当", str(tmp_path / "_work" / "X講座_01"), kind="講座")
-    assert len(t) < 25000
+    assert len(t) < 25500   # 着地点の行（任意）を足して 25000 から上げた。道具が出力をファイルに逃がすのは約30000字から
 
 
 def test_figure_step_is_only_for_answer_and_but_slides(root):
