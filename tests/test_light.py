@@ -44,7 +44,8 @@ def test_light_briefs_are_whole(tmp_path, monkeypatch):
     assert "4a. 設計メモの中身" in d and "4c. 担当の順" not in d   # 設計メモの中身だけを写す（担当の順は写さない）
     assert "inference-distance.md" in d and "書くときから避ける" in d
     m = brief.build("軽量の制作の担当", str(w), count=False)
-    assert "scaffold.py" in m and "--light" in m and "1回の応答で書く" in m and "3回まで" in m and "## 5. 描画して確認する" in m
+    assert "scaffold.py" in m and "--light" in m and "1回の応答で書く" in m and "3回まで" in m and "## 2. 描き方のルール" in m
+    assert "## 5. 描画して確認する" not in m   # 「WARN も直す」が依頼文の頭の「止める」と逆なので写さない
 
 
 def test_light_make_deck_cap(tmp_path):
