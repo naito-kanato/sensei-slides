@@ -340,7 +340,9 @@ def mismatches(prs, plan: dict, skip=()):
             out.append((i, f"案は判定の流れ図（{plan[i][:24]}）なのに{'・'.join(sorted(have)) or '図なし'}"))
         elif want in ("流れ図", "表") and not (have & {want, "図"}):
             out.append((i, f"案は{want}（{plan[i][:24]}）なのに{'・'.join(sorted(have)) or '図なし'}"))
-        elif want is None and "流れ図" in have:
+        elif want is None and "流れ図" in have and not any(sh.name.startswith("まとめの") for sh in sl.shapes):
+            # s.recap が組んだまとめの枚（問い→答え・筋の箱と矢印）は数えない。スクリプト自身の組みが ✘ になり、
+            # 制作の担当が ✘ の意味を調べに検査の中身まで読みに行った（12-03 の講座で制作の約16%）
             out.append((i, "図の案に無い流れ図"))
     return out
 

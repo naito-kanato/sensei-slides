@@ -96,13 +96,37 @@ def sourced(cells: dict) -> dict:
     return out
 
 
+def source_pdf(work) -> str:
+    """切り出す資料の PDF：設計メモ・構成案・講座の README（「資料の扱い」の行）に書いてある .pdf。見つからなければ「<資料.pdf>」。
+    名前を空けたままだと、制作の担当が前の講座や別のフォルダまで PDF を探し回った（12-03 の講座で制作の約24%）。"""
+    import re
+    work = Path(work)
+    root = work.parent.parent
+    files = [work / "memo.md", work / "outline.md", root / re.sub(r"_\d{2}$", "", work.name) / "00_README.md"]
+    for f in files:
+        try:
+            text = f.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        lines = sorted(text.splitlines(), key=lambda ln: "資料" not in ln)   # 「資料」の行を先に見る
+        for ln in lines:
+            for name in re.findall(r"[^\s`'\"「」（）()、，,：:*|]+\.pdf", ln, re.I):
+                for cand in (Path(name), root / name, root.parent / name):
+                    if cand.is_file():
+                        try:
+                            return cand.resolve().relative_to(root.resolve()).as_posix()
+                        except ValueError:
+                            return cand.resolve().as_posix()
+    return "<資料.pdf>"
+
+
 def crop_lines(work, src: dict) -> str:
     """切り出す図の指示（図の担当への出力）。"""
     if not src:
         return ""
     w = Path(work).as_posix()
     L = ["切り出す図（資料の図の枚。図の担当が2人なら1人目が切り出す）：",
-         f"`{w}/src/` の頁の画像（無ければ `pdf_pages.py extract <資料.pdf> {w}/src`）で図の場所を見て、話すパネル・部分だけを切り出す。"
+         f"`{w}/src/` の頁の画像（無ければ `pdf_pages.py extract {source_pdf(work)} {w}/src`）で図の場所を見て、話すパネル・部分だけを切り出す。"
          "**軸・目盛りの数字・軸の名前・凡例は残す**（グラフの途中で切ると、何の量か・どれくらいかが読めない）。"
          f"横に置くなら幅 {BESIDE_W:g} in で図の中の文字が {FONT_MIN:g}pt 以上になる大きさまで（--check が見積もる）。"
          "要らない凡例・別のパネル・図の番号は入れない。注目点の赤い輪・矢印は画像に描き込まない（制作役がスライドで s.oval・s.pointer で重ねる）。"]

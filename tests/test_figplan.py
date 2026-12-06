@@ -26,6 +26,8 @@ def test_course_example_follows_its_plan(built):
     plan[3] = "—"                                                           # 案から図を消すと…（図は残っていてよい）
     plan[5] = "—"                                                           # 案に無い流れ図は見つかる
     assert fp.mismatches(prs, plan, skip={1, 14, 15, 16, 17}) == [(5, "図の案に無い流れ図")]
+    prs.slides[4].shapes[-1].name = "まとめの地"                            # s.recap が組んだまとめの枚の箱と矢印は数えない
+    assert fp.mismatches(prs, plan, skip={1, 14, 15, 16, 17}) == []
 
 
 def test_too_many_flows_need_a_reason():
@@ -63,3 +65,16 @@ def test_decision_slide_kinds(tmp_path):
     kinds = figplan.actual_kinds(slide)
     assert "判定の流れ図" in kinds and "流れ図" not in kinds
     assert figplan.slide_type(slide, 1, 1) == "判定の流れ図"
+
+
+def test_crop_command_names_the_source_pdf(tmp_path):
+    """切り出すコマンドの PDF は、講座の README の「資料の扱い」の行から埋める（名前を空けると、制作の担当が PDF を探し回った）。"""
+    import figdraft
+    work = tmp_path / "_work" / "講座_01"
+    work.mkdir(parents=True)
+    (tmp_path / "paper.pdf").write_bytes(b"%PDF-1.4")
+    (tmp_path / "講座").mkdir()
+    (tmp_path / "講座" / "00_README.md").write_text("- 資料の扱い：土台。論文 PDF `paper.pdf`（作業ディレクトリ直下）\n", encoding="utf-8")
+    assert figdraft.source_pdf(work) == "paper.pdf"
+    assert "extract paper.pdf " in figdraft.crop_lines(work, {8: "資料の図：Fig.3a"})
+    assert figdraft.source_pdf(tmp_path / "_work" / "無い_01") == "<資料.pdf>"
