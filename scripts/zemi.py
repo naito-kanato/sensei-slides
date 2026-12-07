@@ -1278,7 +1278,7 @@ class Slide:
                 return yy
             head = head or ("持ち帰ること" if ja else "Take home")   # 線も箱も無い、白い地の文字の塊（区切りは余白）
             hb = label(x0, yy + 0.15, head)
-            b = words(x0, hb.bottom + 0.02, "\n".join(mark + wrap_to(p, W - 1.0, size) for p in items), size, "まとめの要点")
+            b = words(x0, hb.bottom + 0.02, "\n".join(mark + wrap_fit(p, W - 1.0, size) for p in items), size, "まとめの要点")
             return b.bottom
 
         def two_boxes(lt, rt, sz, names):
@@ -1299,7 +1299,7 @@ class Slide:
             top = y + lh(size) + 0.35   # 見出しと地の間（0.25 だと描画の検査の「縦の間隔が狭い」0.30 in を割った）
             cells, yy = [], top
             for left, right in list(rows)[:3]:
-                lt, rt = wrap_to(left, bw - 0.4, size), wrap_to(right, bw - 0.4, size)
+                lt, rt = wrap_fit(left, bw - 0.4, size), wrap_fit(right, bw - 0.4, size)
                 h = max(1.0, max(nlines(lt), nlines(rt)) * lh(size) + 0.45)
                 cells.append((yy, h, lt, rt))
                 yy += h
@@ -1318,8 +1318,9 @@ class Slide:
         if kind == "問い→答え":
             la, lb = labels or (("最初の問い", "答え") if ja else ("We asked", "Answer"))
             bw = (W - 0.9) / 2
-            bottom = two_boxes("{ab:" + la + "}\n" + wrap_to(opening or "", bw - 0.4, big),
-                               "{ab:" + lb + "}\n" + wrap_to(answer, bw - 0.4, big), big, ("まとめの問い", "まとめの答え"))
+            inner = bw - 2 * PAD + 2 * INSET_X - 0.15   # 箱の中の文字の幅（rect の余白 PAD）に少しゆとり。wrap_fit は INSET_X を引いて比べる
+            bottom = two_boxes("{ab:" + la + "}\n" + wrap_fit(opening or "", inner, big),
+                               "{ab:" + lb + "}\n" + wrap_fit(answer, inner, big), big, ("まとめの問い", "まとめの答え"))
             if points:
                 bottom = take_home(bottom + 0.55, points)
         elif kind in ("前と後", "選び方"):
@@ -1341,7 +1342,7 @@ class Slide:
             gap = 0.6 if panel else 0.85   # 箱を分けるときは、箱と箱の間に矢印が入る幅を
             px = pad if panel else 0.15    # 文字の左右の余白（地の内側。箱を分けるときは箱の内側）
             bw = (W - 2 * px - gap * (len(st) - 1)) / len(st)
-            texts = ["\n".join(wrap_to(ln, bw + 0.15, fs) for ln in t.split("\n")) for t in st]   # 行ごとに箱の幅で折る（英語は1行が長く、矢印にかかった）
+            texts = ["\n".join(wrap_fit(ln, bw + 0.15, fs) for ln in t.split("\n")) for t in st]   # 行ごとに箱の幅で折る（英語は1行が長く、矢印にかかった）
             last = texts[-1]
             texts[-1] = "{b:" + last + "}" if "{r:" in last else "{r:{b:" + last + "}}"   # 答えは赤の太字
             hh = lh(fs)
@@ -1364,7 +1365,7 @@ class Slide:
             if points:
                 bottom = take_home(bottom + 0.55, points)
         else:   # 次の一歩
-            t = wrap_to(answer, W - 0.8, big)
+            t = wrap_fit(answer, W - 0.8, big)
             bh = max(1.4, nlines(t) * lh(big) + 0.55)
             self.rect(x0, y, W, bh, fill=C.PALE, text=t, size=big, color=C.TEXT, align="l", anchor="m", name="まとめの答え")
             bottom = take_home(y + bh + 0.55, actions or points, head=(labels[0] if labels else ("明日からやること" if ja else "Next steps")),
@@ -2778,6 +2779,40 @@ def fold_jp(text: str, inner: float, size: float, bold: bool = False) -> str:
             t = t[k:].strip()
         out.append(t)
     return "\n".join(out)
+
+
+def wrap_fit(text: str, width: float, size: float, _depth: int = 0) -> str:
+    """どの行も幅 width (in) に入るまで折る（wrap_to は改行のある文をそのまま返し、2つに分けた行も入るか確かめない）。
+    行ごとに、入らなければ真ん中に近い「、」・助詞の後ろで分け、分けた行にも同じことをする。{r:…} の中では分けない。
+    まとめの枚で、手で入れた改行の2行目と2つに分けた答えの行が箱より広く、部品は2行と数えて箱を低くし、3行目が箱からはみ出した（12-07 の講座）。"""
+    if "\n" in text:
+        return "\n".join(wrap_fit(ln, width, size, _depth) for ln in text.split("\n"))
+    if _depth > 6 or len(text) < 4 or text_width_pt(parse_markup(text), size) / 72.0 + 2 * INSET_X <= width:
+        return text
+    depth, ok = 0, []
+    for i, ch in enumerate(text):
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth = max(0, depth - 1)
+        elif depth == 0 and 1 < i < len(text) - 1:
+            ok.append(i)
+    if not ok:
+        return text
+    mid = len(text) / 2
+    words = " " in text.strip() and not any(unicodedata.east_asian_width(c) in "WF" for c in text)
+    if words:
+        cands = [i for i in ok if text[i] == " "]
+    else:
+        cands = [i + 1 for i in ok if text[i] in "、，,・" or text[i] in "でとがはをにの"]
+    head_ng, tail_ng = "、。，,．.・）」』】？！?!ー々ゃゅょっャュョッ", "（「『【"   # 行の頭・終わりに来てはいけない字（禁則）
+    cands = ([k for k in cands if 0 < k < len(text) and text[k] not in head_ng and text[k - 1] not in tail_ng]
+             or [i for i in ok if text[i] not in head_ng and text[i - 1] not in tail_ng] or ok)
+    k = min(cands, key=lambda i: abs(i - mid))
+    a, b = text[:k], text[k:]
+    if words:
+        a, b = a.rstrip(), b.lstrip()
+    return wrap_fit(a, width, size, _depth + 1) + "\n" + wrap_fit(b, width, size, _depth + 1)
 
 
 def wrap_to(text: str, width: float, size: float) -> str:
