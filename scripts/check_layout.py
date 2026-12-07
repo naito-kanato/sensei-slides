@@ -419,7 +419,7 @@ def picture_fonts(pptx_path):
                 dpi = (sh.image.dpi or (72, 72))[0]
             except Exception:
                 continue
-            drawn = px_w / dpi if dpi and dpi >= 100 else None
+            drawn = px_w / dpi if dpi and dpi >= 99 else None
             sc = Emu(sh.width).inches / drawn if drawn else 1.0
             out.setdefault(i, []).append((sh.name, mf, sc))
     return out
@@ -539,7 +539,7 @@ def notes_where_mismatch(text, figs, W):
 
 
 def raster_fonts(pptx_path):
-    """スライド番号 → [(図形名, 測った文字の大きさ pt)]：figkit の記録（MinFontPt）が無い、高さ1in以上の画像（資料の図・写真）と、
+    """スライド番号 → [(図形名, 測った文字の大きさ pt, 置いた幅 in)]：figkit の記録（MinFontPt）が無い、高さ1in以上の画像（資料の図・写真）と、
     figkit の図に貼った資料の図（RasterFontPt）。"""
     out = {}
     try:
@@ -562,7 +562,7 @@ def raster_fonts(pptx_path):
                     meta = {**getattr(im, "text", {}), **{k: v for k, v in im.info.items() if isinstance(v, str)}}
                     px_w, dpi = im.size[0], (im.info.get("dpi") or (0, 0))[0]
                 if meta.get("RasterFontPt"):   # figkit の図に貼った資料の図（save が図を描いた大きさで測った）× 縮尺
-                    drawn = px_w / dpi if dpi and dpi >= 100 else None
+                    drawn = px_w / dpi if dpi and dpi >= 99 else None
                     pt = float(meta["RasterFontPt"]) * (Emu(sh.width).inches / drawn if drawn else 1.0)
                 elif meta.get("MinFontPt"):
                     continue
@@ -571,7 +571,7 @@ def raster_fonts(pptx_path):
             except Exception:
                 continue
             if pt is not None:
-                out.setdefault(i, []).append((sh.name, pt))
+                out.setdefault(i, []).append((sh.name, pt, Emu(sh.width).inches))
     return out
 
 
@@ -1574,11 +1574,11 @@ def main(path, pptx_path=None, template=None, lang=None):
                 msgs.append(("ERROR", f"図の文字が小さい（いちばん小さい字が置いた大きさで {eff:.1f}pt < {FIG_FONT_MIN:g}pt）: {name}"
                                       " → 置く大きさで描き直す（figs.py の fig() の幅を置く幅に合わせ、目盛り・注記の fontsize を 14 以上。"
                                       "入らなければラベルを減らす）"))
-        for name, pt in raster.get(i, []):   # 資料の図の切り出しなど、文字の大きさの記録の無い図は画像から測る
+        for name, pt, w_in in raster.get(i, []):   # 資料の図の切り出しなど、文字の大きさの記録の無い図は画像から測る
             if pt < RASTER_FONT_MIN:
+                from zemi import need_width_hint
                 msgs.append(("ERROR", f"図の文字が小さい（資料の図など、画像から測った文字が約 {pt:.0f}pt < {RASTER_FONT_MIN:g}pt）: {name}"
-                                     " → 話すパネル・部分だけを切り出し直して大きく置く（pdf_pages.py crop）。要る所が広くて大きくできないなら、"
-                                     "その部分だけ figkit で描き直す（元の図の出典は残す）"))
+                                     " → " + need_width_hint(w_in, pt, RASTER_FONT_MIN)))
         # 表の文字とマスの数（詰め込んだ表は、ぎっしり見えて読まれない）
         cells = [s for s in items if s.get("name") in TABLE_NAMES and s.get("text")]
         if cells and not cover:

@@ -128,7 +128,7 @@ def crop_lines(work, src: dict) -> str:
     L = ["切り出す図（資料の図の枚。図の担当が2人なら1人目が切り出す）：",
          f"`{w}/src/` の頁の画像（無ければ `pdf_pages.py extract {source_pdf(work)} {w}/src`）で図の場所を見て、話すパネル・部分だけを切り出す。"
          "**軸・目盛りの数字・軸の名前・凡例は残す**（グラフの途中で切ると、何の量か・どれくらいかが読めない）。"
-         f"横に置くなら幅 {BESIDE_W:g} in で図の中の文字が {FONT_MIN:g}pt 以上になる大きさまで（--check が見積もる）。"
+         f"横に置くなら幅 {BESIDE_W:g} in で図の中の文字が {FONT_MIN:g}pt 以上になる大きさまで（crop が「{FONT_MIN:g}pt にするには幅 約 X in」と出す。置く部品が読める幅まで自動で広げるので、dpi で大きさを合わせない）。"
          "要らない凡例・別のパネル・図の番号は入れない。注目点の赤い輪・矢印は画像に描き込まない（制作役がスライドで s.oval・s.pointer で重ねる）。"]
     for n, cell in src.items():
         L.append(f"- {n}枚目：{cell}\n  → `python <skill>/scripts/pdf_pages.py crop {w}/src/pNN.png {w}/figs/s{n:02d}.png --box x0 y0 x1 y1`"

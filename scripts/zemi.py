@@ -692,6 +692,43 @@ def _rule(name: str):
     return _RULES[name]
 
 
+BESIDE_MAX_W = 5.5   # 右に置く資料の図を、字が読める大きさまで広げる上限（in）。figdraft.BESIDE_W と同じ。これより広くは図が主役の型で
+
+
+def need_width_hint(w: float, pt: float, lim: float) -> str:
+    """置いた幅 w で字が pt のとき、lim にするのに要る幅と、それが入る型（KZ の講座で、要る幅が分からず dpi を変えて4回組み直した）。"""
+    need = w * lim / pt
+    head = f"{lim:g}pt にするには幅 約 {need:.1f} in 以上（今 {w:.1f} in）"
+    if need <= BESIDE_MAX_W + 0.05:
+        return head + f"。右に置くなら s.figure_beside(…, w={need:.1f})"
+    if need <= 8.0:
+        return head + f"。右の列には入らないので、図が主役の型 s.figure_main(…, w={need:.1f})（補足は右の細い列に）"
+    return head + "。1枚に入らないので、話すパネル・部分だけを切り出し直すか、その部分を figkit で描き直す（元の図の出典は残す）"
+
+
+def source_font(path, w: float):
+    """字の大きさの記録が無い画像（資料の図の切り出し・写真）を幅 w で置いたときの字の大きさ（pt）。記録のある図（figkit）・測れないときは None。"""
+    try:
+        with Image.open(path) as im:
+            meta = {**getattr(im, "text", {}), **{k: v for k, v in im.info.items() if isinstance(v, str)}}
+            px, py = im.size
+        if meta.get("MinFontPt") or meta.get("RasterFontPt"):
+            return None
+        from check_layout import glyph_pt
+        return glyph_pt(Path(path).read_bytes(), w * py / px)
+    except Exception:   # noqa: BLE001
+        return None
+
+
+def readable_width(path, w: float, cap: float) -> float:
+    """資料の図を、字が描画の検査の下限（12pt）に届く幅まで広げる（cap まで。もともと届いていれば w のまま）。"""
+    pt = source_font(path, w)
+    lim = _rule("RASTER_FONT_MIN")
+    if not pt or pt >= lim:
+        return w
+    return max(w, min(w * lim / pt * 1.03, cap))   # 測りの丸めで 12pt をわずかに切らないよう 3% 足す
+
+
 # ---- スライド ------------------------------------------------------------------
 class Slide:
     def __init__(self, deck: "Deck", slide):
@@ -917,7 +954,7 @@ class Slide:
         if w is None and h is None:
             # 幅を指定しなければ「描いた幅のまま」置く（figkit.save は 220 dpi で保存するので px/dpi が描いた幅）。
             # 幅を指定して拡大・縮小すると図の文字が本文と釣り合わなくなる（過去の質問回答デッキ、2026-10-21）
-            w = pw / dpi if dpi and dpi >= 100 else 4.5
+            w = pw / dpi if dpi and dpi >= 99 else 4.5
         if w is None:
             w = h * pw / ph
         if h is None:
@@ -1183,7 +1220,7 @@ class Slide:
         with Image.open(path) as im:
             pw, ph_ = im.size
             dpi = (im.info.get("dpi") or (0, 0))[0]
-        w = pw / dpi if dpi and dpi >= 100 else 8.0
+        w = pw / dpi if dpi and dpi >= 99 else 8.0
         wx0, wx1 = self.deck.wide
         # 柱のある構造では、本文は柱の中にあるので、図は右の白い所の上（本文の上端）から置く。カーソルの下に置くと、
         # 柱の文の下まで図が下がって右の上が空き、幅 8 in の図は柱にかかっていた（check_layout の構造の検査で見つけた）
@@ -1359,8 +1396,10 @@ class Slide:
             fw = a["right"] - fx
         else:
             fx = a["x"]
-            fw = w or (pw / dpi if dpi and dpi >= 100 else 7.6)
+            fw = w or (pw / dpi if dpi and dpi >= 99 else 7.6)
             fw = min(fw, 8.0, a["right"] - fx - gap - 4.2)
+            if w is None:   # 資料の図は、字が 12pt に届く幅まで広げる（右の列 4.2 in を残す幅まで）
+                fw = readable_width(path, fw, min(8.0, a["right"] - fx - gap - 4.2))
         room = self.deck.content_bottom - top - (0.4 if caption else 0)
         fh = fw * ph_ / pw
         if fh > room:                                # 縦に入らなければ高さに合わせる
@@ -1373,16 +1412,22 @@ class Slide:
         return b
 
     def figure_beside(self, path, y: float | None = None, caption: str | None = None, gap: float = 0.75,
-                      name: str = "右の図") -> Box:
+                      name: str = "右の図", w: float | None = None) -> Box:
         """左に文・右に図の型。図は描いた幅のまま、本文の右に置く（本文の右端から gap 以上空け、空きが大きければ
-        本文と図の間と図の右を半分ずつに）。柱のある構造では右の白い所（fig_x）から。y を省けば本文の上端。"""
+        本文と図の間と図の右を半分ずつに）。柱のある構造では右の白い所（fig_x）から。y を省けば本文の上端。
+        資料の図（字の大きさの記録が無い切り出し）は、字が 12pt に届く幅まで自動で広げる（5.5 in まで）。w を渡せばその幅。"""
         with Image.open(path) as im:
             pw, ph_ = im.size
             dpi = (im.info.get("dpi") or (0, 0))[0]
-        w = pw / dpi if dpi and dpi >= 100 else 5.0
         a = self.deck.area
         right = a["right"]
         fy = a["top"] if y is None else y
+        if w is None:
+            # 描いた幅（px/dpi）。dpi の記録が無い画像は image() と同じ 4.5 in（前はここだけ 5.0 で、置く所と大きさを別の幅で決めていた）。
+            # PNG の dpi は読み戻すと 99.9998 のようにわずかに減るので、境は 99（100 だと dpi=100 で保存した切り出しが記録なし扱いになっていた）
+            w = pw / dpi if dpi and dpi >= 99 else 4.5
+            room = self.deck.content_bottom - fy - (0.4 if caption else 0)
+            w = readable_width(path, w, min(BESIDE_MAX_W, max(w, room * pw / ph_)))
         fh = w * ph_ / pw
 
         def place_x():
@@ -1395,7 +1440,7 @@ class Slide:
         # （1行が長くて図に重なる・図との間隔が狭い、が1回目の ERROR の2割近くあった）
         if self._reflow_left_of(x, fy, fy + fh):
             x = place_x()
-        b = self.image(path, x, fy, name=name)
+        b = self.image(path, x, fy, w=w, name=name)
         if caption:
             self.caption(b, caption)
         return b
@@ -1965,7 +2010,7 @@ class Slide:
             with Image.open(p) as im:
                 pw, ph_ = im.size
                 dpi = (im.info.get("dpi") or (0, 0))[0]
-            w = pw / dpi if dpi and dpi >= 100 else 5.0
+            w = pw / dpi if dpi and dpi >= 99 else 5.0
             sizes.append((w, w * ph_ / pw))
         wx0, wx1 = self.deck.wide
         room_w = (wx1 - wx0 - gap) / 2
@@ -2028,7 +2073,7 @@ class Slide:
             mf = float(meta.get("MinFontPt"))
         except Exception:   # noqa: BLE001  記録の無い画像（資料の切り出し・写真）は上で画像から測った
             return
-        drawn = px / dpi if dpi and dpi >= 100 else None
+        drawn = px / dpi if dpi and dpi >= 99 else None
         eff = mf * (w / drawn if drawn else 1.0)
         lim = _rule("FIG_FONT_MIN")
         if eff < lim - 0.25:
@@ -2041,7 +2086,7 @@ class Slide:
         lim = _rule("RASTER_FONT_MIN")
         try:
             if meta.get("RasterFontPt"):
-                drawn = px / dpi if dpi and dpi >= 100 else None
+                drawn = px / dpi if dpi and dpi >= 99 else None
                 pt = float(meta["RasterFontPt"]) * (w / drawn if drawn else 1.0)
             elif not meta.get("MinFontPt"):
                 from check_layout import glyph_pt
@@ -2052,7 +2097,7 @@ class Slide:
             return
         if pt is not None and pt < lim:
             self.deck._notes.append((self._no(), f"資料の図の文字が小さい（{pic.name}：置いた大きさで約 {pt:.0f}pt < {lim:g}pt）"
-                                                  " → 話すパネルだけを切り出して大きく置く（元の図の1.5倍ほど。図が主役の枠）。読ませたい所は自分の大きな注記で"))
+                                                  " → " + need_width_hint(w, pt, lim)))
 
     def _body(self):
         """本文の図形：[(要素, Box, 種類, 名前)]。上の見出しの領域・結論の置き場・図に重ねる注目の印は除く。"""

@@ -44,3 +44,68 @@ def test_build_warns_when_the_pasted_paper_text_is_small(tmp_path):
     s.figure_beside(small)
     notes = " ".join(t for _, t in deck._notes)
     assert "資料の図の文字が小さい" in notes
+
+
+# ---- 資料の図を置く幅（KZ の講座で、要る幅が分からず dpi を 135→100→85→72 と変えて4回組み直した）
+
+def _crop(tmp_path, frac, name, dpi=None):
+    im = Image.open(PAGE).convert("RGB")
+    w, h = im.size
+    a = im.crop((int(w * frac[0]), int(h * frac[1]), int(w * frac[2]), int(h * frac[3])))
+    p = tmp_path / name
+    a.save(p, dpi=(dpi, dpi)) if dpi else a.save(p)
+    return p
+
+
+def test_need_width_hint_names_the_width_and_the_layout():
+    from zemi import need_width_hint
+    assert "w=4.9" in need_width_hint(4.5, 11.0, 12.0) and "figure_beside" in need_width_hint(4.5, 11.0, 12.0)
+    assert "figure_main" in need_width_hint(4.5, 8.0, 12.0)        # 6.8 in：右の列には入らない
+    assert "切り出し直す" in need_width_hint(4.5, 5.0, 12.0)        # 10.8 in：1枚に入らない
+
+
+def test_figure_beside_widens_a_small_source_figure_until_it_reads(tmp_path):
+    from zemi import Deck, source_font, BESIDE_MAX_W
+    p = _crop(tmp_path, (0.08, 0.08, 0.375, 0.30), "c.png", dpi=150)   # 12pt には約 4.6 in
+    with Image.open(p) as im:
+        drawn = im.size[0] / 150
+    deck = Deck(workdir=tmp_path / "build")
+    s = deck.slide("t", summary="論文の図")
+    s.heading("論文の図")
+    s.block("見る所：", ["左の軸と右の軸"])
+    b = s.figure_beside(p, caption="（出典）")
+    pt_drawn = source_font(p, drawn)
+    assert pt_drawn < 12                                   # 描いた幅のままでは読めない大きさ
+    assert drawn < b.w <= BESIDE_MAX_W + 1e-6
+    assert source_font(p, b.w) >= 12
+    assert not [t for _, t in deck._notes if "資料の図の文字が小さい" in t]
+
+
+def test_small_source_figure_notice_says_the_width_needed(tmp_path):
+    from zemi import Deck
+    p = _crop(tmp_path, (0.08, 0.08, 0.45, 0.30), "c.png")
+    deck = Deck(workdir=tmp_path / "build")
+    s = deck.slide("t", summary="論文の図")
+    s.heading("論文の図")
+    s.image(p, 7.0, 2.0, w=2.5)
+    notes = " ".join(t for _, t in deck._notes)
+    assert "資料の図の文字が小さい" in notes and "12pt にするには幅 約" in notes
+
+
+def test_png_saved_at_100_dpi_keeps_its_drawn_width(tmp_path):
+    from zemi import Deck
+    p = tmp_path / "plain.png"
+    Image.new("RGB", (300, 200), "white").save(p, dpi=(100, 100))   # 読み戻すと 99.9998
+    deck = Deck(workdir=tmp_path / "build")
+    s = deck.slide("t", summary="図")
+    s.heading("図")
+    assert abs(s.image(p, 1.0, 2.0).w - 3.0) < 1e-3
+
+
+def test_crop_reports_the_width_needed(tmp_path):
+    import pdf_pages
+    out = tmp_path / "c.png"
+    w, h = Image.open(PAGE).size
+    pdf_pages.crop(PAGE, out, [w * 0.08, h * 0.08, w * 0.45, h * 0.30])
+    note = pdf_pages.width_note(out)
+    assert note.startswith("字の大きさ：") and "幅 約" in note

@@ -18,6 +18,7 @@ Readツールで半ページ画像を見ると「Multiply coordinates by N」と
 """
 import argparse
 import io
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageOps
@@ -129,6 +130,30 @@ def crop(src, dst, box, frac=False, clean=True, do_trim=True):
     Path(dst).parent.mkdir(parents=True, exist_ok=True)
     im.save(dst)
     print(f"saved {dst} {im.size}")
+    print(width_note(dst))
+
+
+def width_note(png) -> str:
+    """切り出した図を何 in 幅で置けば字が 12pt に届くか（組んでから描画の検査で知ると、幅を変えて何度も組み直す。KZ の講座で4回）。"""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from check_layout import glyph_pt, RASTER_FONT_MIN
+        from zemi import BESIDE_MAX_W
+        with Image.open(png) as im:
+            w, h = im.size
+        pt = glyph_pt(Path(png).read_bytes(), BESIDE_MAX_W * h / w)
+    except Exception:   # noqa: BLE001
+        return "字の大きさ：測れなかった（組んだあと描画の検査が測る）"
+    if pt is None:
+        return "字の大きさ：文字が見つからない（写真・字の少ない図）"
+    need = BESIDE_MAX_W * RASTER_FONT_MIN / pt
+    if need <= BESIDE_MAX_W + 0.05:
+        how = "s.figure_beside で右に置けば、字が読める幅に自動で広がる"
+    elif need <= 8.0:
+        how = f"右の列には入らない → 図が主役の型 s.figure_main(…) で（幅 {need:.1f} in に自動で広がる）"
+    else:
+        how = "1枚に入らない → 話すパネル・部分だけに切り出し直すか、その部分を figkit で描き直す"
+    return f"字の大きさ：{RASTER_FONT_MIN:g}pt にするには幅 約 {need:.1f} in 以上。{how}"
 
 
 if __name__ == "__main__":
