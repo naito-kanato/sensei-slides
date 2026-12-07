@@ -248,7 +248,7 @@ main{position:relative}
     <h2>できること</h2>
     <p>テーマを言うか、教科書や論文の PDF を AI エージェント（Codex や Claude Code など）に渡して、「講座を作って」と頼みます。全体の地図（全何回で、何を学ぶか）を決めたあと、
       1回分ずつスライドと原稿が届きます。</p>
-    <p>原稿のページで疑問点にコメントを書き、確認問題に答えて渡すと、答えのデッキが届きます。つまずいた所は、次の回の冒頭で補われます。</p>
+    <p>原稿のページで疑問点にコメントを書き、確認問題に答えて渡すと、答えが同じページの右のサイドバーに入ります。つまずいた所は、次の回の冒頭で補われます。</p>
     <figure><img src="docs/course-notes.jpg" alt="原稿のページ：スライドと読み上げ原稿が横に並ぶ"><figcaption>原稿のページ（スライドと読み上げ原稿を横に並べて読む。コメントと確認問題の答えもここに書く）。見本は同梱の examples/course の AI活用講座 第1回「生成AIは何をしているか」、全17枚。</figcaption></figure>
     <details class="fold gallery">
       <summary><svg class="i"><use href="#i-chev"/></svg>見本のスライドを全部見る（17枚）</summary>
@@ -283,7 +283,7 @@ main{position:relative}
       <div class="b">全体の地図<small>あなたが確認</small></div><span class="a">→</span>
       <div class="b">第1回のスライドと原稿</div><span class="a">→</span>
       <div class="b">読む・コメント・答える</div><span class="a">→</span>
-      <div class="b">答えのデッキ</div><span class="a">→</span>
+      <div class="b">サイドバーの答え</div><span class="a">→</span>
       <div class="b last">次の回</div>
     </div>
     <p>あなたがするのは、地図の確認と、原稿を読んでコメントや答えを書くことだけです。</p>
@@ -296,7 +296,7 @@ main{position:relative}
       <tbody>
         <tr><td><code>〇〇_スライド.pptx</code></td><td>PowerPoint のスライド。発表者ノートに読み上げ原稿が入っています。</td></tr>
         <tr><td><code>〇〇_原稿.html</code></td><td>スライドの画像と原稿を横に並べたページ。ダブルクリックでブラウザが開きます。コメントと確認問題の答えもここに書きます。</td></tr>
-        <tr><td><code>〇〇_質問回答_スライド.pptx</code></td><td>コメントと確認問題の答えに返事をするデッキ。コメントを書き出して頼んだときだけ作られます。</td></tr>
+        <tr><td><code>〇〇_質問回答_スライド.pptx</code></td><td>答えをスライドでもらいたいときだけ作られるデッキ（「スライドで答えて」と頼んだとき）。ふだんの答えは原稿のページのサイドバーに入ります。</td></tr>
       </tbody>
     </table>
   </div>
@@ -310,7 +310,7 @@ main{position:relative}
     <h2>What it does</h2>
     <p>Name a topic, or give a textbook or paper PDF to an AI agent (such as Codex or Claude Code), and ask it to "make a course". Once the course map is set (how many lectures, and what you will learn),
       the slides and script arrive one lecture at a time.</p>
-    <p>On the script page, write comments where you are unsure and answer the quiz. Hand them back and you get an answer deck. Whatever you stumbled on is covered at the start of the next lecture.</p>
+    <p>On the script page, write comments where you are unsure and answer the quiz. Hand them back and the answers appear in a sidebar on the same page. Whatever you stumbled on is covered at the start of the next lecture.</p>
     <figure><img src="docs/en-course-notes.jpg" alt="The script page: slides and spoken script side by side"><figcaption>The script page (read the slides and the spoken script side by side; comments and quiz answers are written here too). The sample is lecture 1 of the AI course in the bundled examples/course_en, "What Generative AI Actually Computes", 18 slides. It was made by asking in English on the same topic as the Japanese sample (examples/course).</figcaption></figure>
     <details class="fold gallery">
       <summary><svg class="i"><use href="#i-chev"/></svg>See all the sample slides (18)</summary>
@@ -345,7 +345,7 @@ main{position:relative}
       <div class="b">Course map<small>you check it</small></div><span class="a">→</span>
       <div class="b">Lecture 1 slides and script</div><span class="a">→</span>
       <div class="b">Read, comment, answer</div><span class="a">→</span>
-      <div class="b">Answer deck</div><span class="a">→</span>
+      <div class="b">Answers in the sidebar</div><span class="a">→</span>
       <div class="b last">Next lecture</div>
     </div>
     <p>All you do is check the map, read the script, and write comments and answers.</p>
@@ -429,10 +429,10 @@ main{position:relative}
       <tbody>
         <tr><td><code>〇〇_スライド.pptx</code></td><td>PowerPoint のスライド。発表者ノートに読み上げ原稿が入っています。</td></tr>
         <tr><td><code>〇〇_原稿.html</code></td><td>スライドの画像と原稿を横に並べたページ。ダブルクリックでブラウザが開きます。発表の練習や、読み返しに使えます。</td></tr>
-        <tr><td><code>〇〇_質問回答_スライド.pptx</code></td><td>原稿のページに書いた疑問点に答えるデッキ。コメントを書き出して頼んだときだけ作られます。</td></tr>
+        <tr><td><code>〇〇_質問回答_スライド.pptx</code></td><td>答えをスライドでもらいたいときだけ作られるデッキ（「スライドで答えて」と頼んだとき）。ふだんの答えは原稿のページのサイドバーに入ります。</td></tr>
       </tbody>
     </table>
-    <p>できた原稿を読み、わからない所にコメントしておくと、答えのデッキで理解を固められます。</p>
+    <p>できた原稿を読み、わからない所にコメントしておくと、答えがその隣（右のサイドバー）に入り、理解を固められます。</p>
   </div>
 </div>
 <div class="en">
@@ -500,7 +500,7 @@ main{position:relative}
       </tbody>
     </table>
     <p>For a deck in Japanese the names end in <code>_スライド.pptx</code>, <code>_原稿.html</code> and <code>_質問回答_スライド.pptx</code> instead.</p>
-    <p>Read the finished script and comment where you do not understand; the answer deck helps you firm up your understanding.</p>
+    <p>Read the finished script and comment where you do not understand; the answers appear next to your comments (in the sidebar) and help you firm up your understanding.</p>
   </div>
 </div>
 </section>
@@ -746,7 +746,7 @@ main{position:relative}
       <li><b>全体の地図を確認する</b>回ごとの題と「この回で言えるようになること」の表が出ます。回数や順番を直すならここで言います。</li>
       <li><b>第1回が届く</b>スライドと原稿のページが届きます。届くまでに、数字と事実の探しと確かめ、描画の検査と直しが済んでいます。本文が10〜15枚に収まっているか、出典から資料を特定できるかも、設計の段階でプログラムが確かめています。</li>
       <li><b>読んで、コメントと答えを書く</b>原稿のページで、わからない所にコメントし、確認問題に答えます。</li>
-      <li><b>「コメントした」と伝える</b>答えのデッキが届きます。そのあと「次の回を作って」と頼むと、つまずいた所を冒頭で補った次の回が作られます。</li>
+      <li><b>「コメントした」と伝える</b>答えが原稿のページの右のサイドバーに入ります（ページを開き直す）。そのあと「次の回を作って」と頼むと、つまずいた所を冒頭で補った次の回が作られます。</li>
     </ol>
   </div>
 
@@ -811,7 +811,7 @@ main{position:relative}
       <li><b>Check the course map</b>A table appears with each lecture's title and "what you will be able to explain after this lecture". If you want to change the number or order of lectures, say so here.</li>
       <li><b>Lecture 1 arrives</b>You get the slides and the script page. Before that, the search for numbers and facts and their checking, and the render checks and fixes, are all done. At the design stage, programs also check that the body fits in 10–15 slides and that each source can be traced to its document.</li>
       <li><b>Read, then write comments and answers</b>On the script page, comment where you are unsure and answer the quiz.</li>
-      <li><b>Say "I commented"</b>The answer deck arrives. Then ask "Make the next lecture", and you get the next lecture with what you stumbled on covered at the start.</li>
+      <li><b>Say "I commented"</b>The answers appear in the sidebar of the script page (reopen it). Then ask "Make the next lecture", and you get the next lecture with what you stumbled on covered at the start.</li>
     </ol>
   </div>
 
@@ -1233,7 +1233,7 @@ main{position:relative}
 <div class="ja">
   <p class="eyebrow">使い方</p>
   <h1>質問に答えてもらう</h1>
-  <p class="lead">コメントを書き出して「コメントした」と伝えると、答えのデッキが届きます。</p>
+  <p class="lead">コメントを書き出して「コメントした」と伝えると、答えが原稿のページの右のサイドバーに、コメントと1組で入ります。</p>
 
   <div class="card">
     <h2>流れ</h2>
@@ -1241,24 +1241,25 @@ main{position:relative}
       <div class="b">原稿にコメント</div><span class="a">→</span>
       <div class="b">書き出し</div><span class="a">→</span>
       <div class="b">「コメントした」と伝える</div><span class="a">→</span>
-      <div class="b last">答えのデッキ</div>
+      <div class="b last">サイドバーの答え</div>
     </div>
     <ol class="steps">
       <li><b>書き出す</b>原稿のページで「書き出し」を押します。ファイルはダウンロードフォルダに入ります。</li>
       <li><b>伝える</b>エージェントに「コメントした」と言います。ファイルの場所を言わなくても、ダウンロードフォルダから新しいものを探してくれます。</li>
-      <li><b>受け取る</b><code>〇〇_質問回答_スライド.pptx</code> と <code>〇〇_質問回答_原稿.html</code> が届きます。
-        質問ごとに1〜2枚（同じ点への質問はまとめて1枚）で、どのスライドのどこへの質問かが本文の1行目に書いてあります。</li>
+      <li><b>読む</b>原稿のページを開き直すと、右のサイドバーにコメントと答えが1組で並びます。答えは短い文（2〜5文ほど）で、要るときだけ図が1枚付きます（押すと大きくなります）。
+        本文の番号の印は、緑＝答えあり・青＝まだ読んでいない答え・橙＝まだ答えなし。印を押すとサイドバーのその答えへ、答えを押すと本文の場所へ移ります。狭い画面では、印を押すと下から出てきます。</li>
     </ol>
   </div>
 
   <div class="card">
-    <h2>答えのデッキでわかること</h2>
+    <h2>答えでわかること</h2>
     <ul>
-      <li>質問ごとの答え（資料にない話は「資料外」と分けて書かれます）</li>
-      <li class="only-course">確認問題の答えの添削（○・△・× と、足りない点）。元の問題文も一緒に載ります</li>
-      <li>元のスライドや原稿に誤りがあったときは、元のデッキをどう直したか</li>
+      <li>質問ごとの答え（出典は「※出典」、資料にない話は「※資料外」の行に書かれます）</li>
+      <li class="only-course">確認問題の答えの添削（○・△・× と、足りない点）。「1-1 に答える」の横に「添削あり」の札が付きます</li>
+      <li>元のスライドや原稿に誤りがあったときは、正しい言い方</li>
     </ul>
-    <p>答えのデッキにもコメントできます。続きの質問は、同じ答えのデッキの最後に足されます（新しいデッキは増えません）。</p>
+    <p>続けて質問するときは、また同じページにコメントして書き出すだけです。答えはたまっていき、前の答えは消えません（ブラウザのコメントを消しても、答えはページに残ります）。
+      長い説明がほしいときは「スライドで答えて」と頼むと、答えのデッキ（<code>〇〇_質問回答_スライド.pptx</code>）を作ります。</p>
   </div>
 
   <div class="card">
@@ -1279,7 +1280,7 @@ main{position:relative}
 <div class="en">
   <p class="eyebrow">User guide</p>
   <h1>Getting answers</h1>
-  <p class="lead">Export your comments and say "I commented", and an answer deck arrives.</p>
+  <p class="lead">Export your comments and say "I commented", and the answers appear in a sidebar on the script page, each next to its comment.</p>
 
   <div class="card">
     <h2>How it goes</h2>
@@ -1287,24 +1288,25 @@ main{position:relative}
       <div class="b">Comment on the script</div><span class="a">→</span>
       <div class="b">Export</div><span class="a">→</span>
       <div class="b">Say "I commented"</div><span class="a">→</span>
-      <div class="b last">Answer deck</div>
+      <div class="b last">Answers in the sidebar</div>
     </div>
     <ol class="steps">
       <li><b>Export</b>Press "Export" on the script page. The file goes into your Downloads folder.</li>
       <li><b>Tell the agent</b>Say "I commented" to the agent. You do not need to say where the file is; it finds the newest one in your Downloads folder.</li>
-      <li><b>Receive</b>You get <code>…_質問回答_スライド.pptx</code> and <code>…_質問回答_原稿.html</code>.
-        Each question gets 1–2 slides (questions on the same point share one), and the first line of the body says which slide and which part the question is about.</li>
+      <li><b>Read</b>Reopen the script page: the sidebar on the right lists each comment with its answer. Answers are short (about 2–5 sentences), with one figure only when it helps (click it to enlarge).
+        The numbered marks in the text are green when answered, blue when the answer is new to you, and orange when not answered yet. Click a mark to jump to its answer, or an answer to jump to the text. On a narrow screen, clicking a mark slides the sidebar up from the bottom.</li>
     </ol>
   </div>
 
   <div class="card">
-    <h2>What the answer deck tells you</h2>
+    <h2>What the answers tell you</h2>
     <ul>
-      <li>The answer to each question (points that are not in the material are marked separately as "outside the material")</li>
-      <li class="only-course">Marking of your quiz answers (○, △, × and what was missing), with the original question</li>
-      <li>If the original slides or script had an error, how the original deck was fixed</li>
+      <li>The answer to each question (sources on a "※" line; points that are not in the material are marked "outside the material")</li>
+      <li class="only-course">Marking of your quiz answers (○, △, × and what was missing). A "Feedback" tag appears next to the answer button</li>
+      <li>If the original slides or script had an error, the correct wording</li>
     </ul>
-    <p>You can comment on the answer deck too. Follow-up questions are added to the end of the same answer deck (no new deck is made).</p>
+    <p>To ask more, just comment on the same page again and export. Answers add up and earlier ones are kept (even if you delete the comments in your browser, the answers stay in the page).
+      If you want a longer explanation, ask "answer with slides", and an answer deck (<code>…_answers_slides.pptx</code>) is made.</p>
   </div>
 
   <div class="card">

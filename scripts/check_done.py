@@ -264,6 +264,13 @@ def check(pptx: Path, work: Path | None, record: bool = True):
                     "notes_html.py を走らせる（PowerPoint が止められるなら、ユーザーの許可を得てサンドボックスの外で動かす）"))
     else:
         res.append(("✔", "原稿のページ", html.name))
+        # コメントへの答え（answers_add.py が入れた分）：作り直しで落ちていないか
+        store = (work / "質問回答" / "answers.json") if work and not qa else None
+        if store and store.exists():
+            import answers_add
+            missing = set(answers_add.load_answers(store.parent)) - answers_add.page_ids(html)
+            res.append(("✘", "コメントへの答え", f"原稿のページに無い答えが {len(missing)} 件（answers_add.py {store.parent.as_posix()} で入れ直す）")
+                       if missing else ("✔", "コメントへの答え", f"{len(answers_add.load_answers(store.parent))} 件がサイドバーに入っている"))
 
     # 5. 完成後のレビュー（担当2人の回＝講座・発表は省く。検査のスクリプトで代える。質問回答のデッキだけ要る）
     review = work / "review.md" if work else None

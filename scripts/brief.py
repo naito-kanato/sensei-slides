@@ -7,6 +7,7 @@
     python <skill>/scripts/brief.py --list                       # 担当の一覧
     python <skill>/scripts/brief.py 軽量の設計の担当 _work/〇〇講座_01
     python <skill>/scripts/brief.py 地図の担当 X講座 --note "学習者：…／回数：3"
+    python <skill>/scripts/brief.py 回答の担当 _work/X講座_01/質問回答   # コメントへの答え（既定）：原稿のページの右のサイドバーに入れる
     python <skill>/scripts/brief.py 制作役 _work/X講座_01/質問回答 --part 1/2   # 質問回答のデッキ：本文が8枚以上なら2人（next_step が言う）と、図の担当（brief.py 図の担当 <work>。自分で描く図が8枚以上なら --part 1/2・2/2 の2人）
     python <skill>/scripts/brief.py 軽量の制作の担当 _work/X講座_01 --over      # 回数の上限を超えて起動する（ユーザーが許したときだけ）
 
@@ -31,7 +32,7 @@ if hasattr(sys.stdout, "reconfigure"):
 SKILL = Path(__file__).resolve().parents[1]
 BRIEFS = SKILL / "assets" / "briefs"
 NO_WORK = ("地図の担当",)
-FIRST_ROLES = ("軽量の設計の担当",)   # 作業フォルダがまだ無くても起動できる担当
+FIRST_ROLES = ("軽量の設計の担当", "回答の担当")   # 作業フォルダがまだ無くても起動できる担当（回答の担当は <回の作業フォルダ>/質問回答 を作る）
 QA_DIR = "質問回答"   # 質問回答のデッキの作業フォルダ：<回の作業フォルダ>/質問回答（references/answer-deck.md）
 SPLIT_AT = 8   # カードがこの枚数以上なら、制作役（質問回答のデッキ）を前半と後半の2人に分ける（1つの会話が長くなると、呼び出しごとに読み直す量が増える）
 
@@ -212,7 +213,7 @@ def build(role: str, target: str, kind: str | None = None, n: str = "1", note: s
                      "ほかの人の図・figs_N.py は読まない・書かない")
     vals = {"skill": rel(SKILL), "work": Path(work).as_posix(), "course": course, "plan_name": plan_name,
             "review_name": review_name, "n": n, "role": role, "kind": f"{k}の質問回答" if qa else k, "cwd": Path.cwd().as_posix(),
-            "cards": cards, "part_note": part_note, "figfile": figfile, "figpart": figpart,
+            "cards": cards, "part_note": part_note, "parent": rel(base) if role not in NO_WORK else "", "figfile": figfile, "figpart": figpart,
             "check_kind": "memo" if k == "講座" else "outline"}
     text = HEAD.format(**vals) + "\n" + "\n".join(lines).format(**vals)
     root = Path(target).resolve().parents[2 if qa else 1] if role not in NO_WORK else None   # 作業ディレクトリ（_work/ の上）

@@ -204,9 +204,65 @@ def light_steps(work: Path, kind: str):
                  "新しい担当を起動しない：起動のたびに資料と設計メモを読み直す分が丸ごと増える）")
 
 
+def deck_answers_chosen(work: Path) -> bool:
+    """オプション「コメントへの答え」が「スライドの回答デッキ」か（回の作業フォルダの設定。既定は原稿に差し込む）。"""
+    try:
+        import slide_profile
+        v = slide_profile.option(slide_profile.load_profile(Path(work).parent), "コメントへの答え", "") or ""
+    except Exception:
+        v = ""
+    return "スライド" in v or "デッキ" in v or "slide" in v.lower()
+
+
+def inline_answer_steps(work: Path):
+    """既定の答え方：コメントへの答えを原稿のページの右のサイドバーに入れる（references/answer-deck.md）。回答の担当1人 → 渡す。"""
+    import answers_add
+    out = []
+
+    def add(ok, step, msg=""):
+        out.append((ok, step, msg))
+        return ok
+
+    w = _shown(work)
+    start = (f"回答の担当1人を起動（`brief.py 回答の担当 {w}`）。コメントを読む（comments_read.py）→ 答えの下書き（answers_add.json。"
+             "目安2〜5文・要るときだけ図1枚）→ answers_add.py で原稿のページのサイドバーに入れる → つまずき一覧")
+    data = answers_add.load_comments(work)
+    if not add(bool(data), "コメントを読む（comments/comments.json）", "" if data else "まだ読んでいない"):
+        return out, start
+    comments = data.get("comments", [])
+    answers = answers_add.load_answers(work)
+    left = answers_add.unanswered(comments, answers)
+    add(not left, "答え（answers.json）", "" if not left else f"まだ {len(left)} 件：" + "・".join(f"#{c['n']}" for c in left[:12]))
+    html = answers_add.html_of(work, data)
+    missing = set(answers) - (answers_add.page_ids(html) if html else set())
+    add(bool(html) and not missing, "原稿のページに入れた（サイドバー）",
+        "原稿のページが見つからない" if not html else f"ページに無い答え {len(missing)} 件" if missing else "")
+    try:
+        import budget
+        launched = {r.get("role") for r in budget.load(work)}
+    except Exception:
+        launched = set()
+    if left:
+        if "回答の担当" in launched and (work / answers_add.DRAFT).exists() and (work / answers_add.DRAFT).read_text(encoding="utf-8").strip() not in ("", "{}"):
+            return out, f"回答の担当が書き終えるのを待つ。担当がもう戻っていて残っているなら、回答の担当に【続けて頼む】（`answers_add.py {w}` の ✘ を直して取りこむ）"
+        return out, start if "回答の担当" not in launched else (
+            f"まだ答えていないコメントが残っている（{'・'.join('#' + str(c['n']) for c in left[:12])}）。回答の担当に【続けて頼む】（戻っていれば新しく起動：`brief.py 回答の担当 {w}`）")
+    if not html or missing:
+        return out, f"python {SKILL}/scripts/answers_add.py {w}（答えを原稿のページに入れ直す。ページが見つからなければ --html で指定）"
+    return out, ("ユーザーに渡す：原稿のページを開き直すと、右のサイドバーにコメントと答えが1組で出る（本文の印は緑＝答えあり・青＝未読）。"
+                 "何件答えたか・資料外で答えた所・元の原稿の誤りがあればそれを1〜2行で伝える。"
+                 "もっと詳しく聞きたいコメントは「スライドで答えて」と言えば回答デッキにできる")
+
+
 def steps_for(work: Path):
     """[(済んだか, 手順, 説明)] と 次の手順の文。"""
     work = Path(work)
+    if work.name == "質問回答" and not (work / "answers.md").exists():
+        if deck_answers_chosen(work) and not (work / "answers.json").exists():
+            return [(False, "回答の方針（answers.md）", "オプション「コメントへの答え：スライドの回答デッキ」")], (
+                "スライドの回答デッキ（references/answer-deck.md「オプション：スライドの回答デッキ」）：comments_read.py でコメントを読み、"
+                "answers.md（回答の方針）を書いてから next_step をもう一度")
+        return inline_answer_steps(work)
     kind = "answers" if (work / "answers.md").exists() else "memo" if (work / "memo.md").exists() else "outline"
     if kind != "answers":
         if kind == "outline" and re.search(r"_\d{2}$", work.name):
@@ -407,6 +463,9 @@ def main(argv=None):
         print(start_text(kind, sets))
         return 0
     p = Path(argv[0]) if argv else Path.cwd()
+    if not p.exists() and p.name == "質問回答" and p.parent.exists():   # コメントへの答えの作業フォルダは、回答の担当が作る
+        print(f"次：回答の担当1人を起動（`brief.py 回答の担当 {_shown(p)}`）。コメントを読み、答えを原稿のページのサイドバーに入れる")
+        return 0
     if not p.exists():
         print(f"{p} が無い")
         return 1
@@ -420,7 +479,7 @@ def main(argv=None):
         print(f"\n次：{nxt}")
         return 0
     short = "--short" in argv
-    if any((p / f).exists() for f in ("outline.md", "memo.md", "answers.md", "build.py")) or p.parent.name == "_work":
+    if any((p / f).exists() for f in ("outline.md", "memo.md", "answers.md", "build.py")) or p.parent.name == "_work" or p.name == "質問回答":
         steps, nxt = steps_for(p)
         if short:   # メイン用：止める理由と次の1手だけ（メインは担当が戻るたびに走らせるので、会話を太らせない）
             try:

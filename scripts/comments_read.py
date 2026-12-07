@@ -5,6 +5,10 @@
     （JSON を指定して読むと、ダウンロードフォルダにある同じ講座IDのコメントを全部、その講座の README の保存先へ移してから読む）
     python comments_read.py "<資料名>_コメント.json" --out <work>/comments
     python comments_read.py <json> --deck "<資料名>_スライド.pptx" --out <dir>   # デッキの場所を指定
+    python comments_read.py <json> --out <回の作業フォルダ>/質問回答/comments --all   # 答え済みのコメントも全部出す
+
+- --out を指定すると、読んだ書き出しを <out>/comments.json に写す（answers_add.py が読む）。
+  <out> の1つ上に answers.json（答え済み）があれば、まだ答えていないコメント（新しい・答えたあとで直された）だけを出す
 
 - デッキ（pptx と PDF）は JSON に記録された原稿HTMLの場所から探す（<資料名>_原稿.html → <資料名>_スライド.pptx / .pdf）
 - スライドの範囲へのコメントは、PDF からその範囲を少し広めに切り抜き、囲んだ範囲に赤枠を描いて
@@ -147,7 +151,8 @@ def main():
     ap.add_argument("--find", action="store_true", help="ダウンロードフォルダの新しいコメントJSONを表示")
     ap.add_argument("--collect", metavar="ID", help="講座ID（GA など）のコメントを、ダウンロードからその講座の保存先へまとめて移す")
     ap.add_argument("--deck", help="スライドの pptx（省略時は JSON の原稿HTMLの場所から探す）")
-    ap.add_argument("--out", help="範囲コメントの切り抜きの出力先（省略時は JSON の隣の <名前>_切り抜き）")
+    ap.add_argument("--out", help="範囲コメントの切り抜きの出力先（省略時は JSON の隣の <名前>_切り抜き）。指定すると書き出しを <out>/comments.json に写す")
+    ap.add_argument("--all", action="store_true", help="答え済みのコメントも出す")
     a = ap.parse_args()
     if a.collect:
         collect(a.collect)
@@ -161,6 +166,15 @@ def main():
     cm = data.get("comments", [])
     pptx, pdf = deck_paths(data, a.deck)
     out = Path(a.out) if a.out else jp.with_name(jp.stem + "_切り抜き")
+    done_n, answers = 0, {}
+    if a.out:   # 答えの作業フォルダ（<回の作業フォルダ>/質問回答/comments）：書き出しを写し、答え済みを省く
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "comments.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        import answers_add
+        answers = answers_add.load_answers(out.parent)
+        if answers and not a.all:
+            left = answers_add.unanswered(cm, answers)
+            done_n, cm = len(cm) - len(left), left
 
     tmp = None
     if not pdf.exists() and pptx.exists() and any(c["kind"] == "region" for c in cm):
@@ -180,6 +194,10 @@ def main():
 
     print(f"# コメント：{data.get('deck', jp.stem)}（{len(cm)}件、書き出し {data.get('exported', '')[:16]}）")
     print(f"デッキ: {pptx}")
+    if done_n:
+        print(f"答え済みの {done_n} 件は省いた（全部見るなら --all）。出すのは、まだ答えていない {len(cm)} 件")
+    if a.out and not cm:
+        print("まだ答えていないコメントはありません")
     last = None
     for c in sorted(cm, key=lambda c: (c["slide"], c["n"])):
         s = c["slide"]
@@ -201,6 +219,9 @@ def main():
             else:
                 print(f"- #{c['n']} スライドの範囲（{where}）※PDFがないので切り抜きなし")
         print(("  答え：" if c["kind"] == "answer" else "  コメント：") + c["comment"].replace("\n", "\n  　　　　　"))
+        if c.get("id") in answers:
+            print("  ※答えたあとでコメントを直した（answers_add.py --replace で答え直す）"
+                  if answers[c["id"]].get("comment") != c["comment"] else "  ※答え済み")
     if tmp:
         import shutil
         shutil.rmtree(tmp, ignore_errors=True)

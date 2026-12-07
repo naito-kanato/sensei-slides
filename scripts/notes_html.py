@@ -11,12 +11,14 @@
 - ←/→ または j/k でスライド単位に移動、上部の番号から直接飛べる。ブラウザの印刷で PDF にもできる（1スライドずつ改ページ）
 - コメントモード（C キーか上部の「コメント」ボタン）：原稿の文章を選ぶ／スライドをドラッグで囲むと、その場所にコメントできる。
   コメントはブラウザ（localStorage）に保存され、「一覧」→「書き出し」で <資料名>_コメント.json になる。
-  それを comments_read.py で読み、回答スライドと原稿を作る（SKILL.md の手順8）
+  それを comments_read.py で読み、答えを answers_add.py がこのページの右のサイドバーに入れる（コメントと1組。references/answer-deck.md）。
+  作り直すときは、前のページに入っていた答え（と作業フォルダの 質問回答/answers.json）を引き継ぐ
 """
 import argparse
 import base64
 import html
 import io
+import json
 import re
 import unicodedata
 import sys
@@ -223,7 +225,7 @@ body.cm-on .notes{cursor:text}
 .cm-pop .row{display:flex;gap:6px;justify-content:flex-end;align-items:center;margin-top:6px}
 .cm-pop .row .del{margin-right:auto;color:#b91c1c}
 .cm-pop .hint{font-size:11px;color:var(--muted);margin-right:auto}
-.cm-panel{position:fixed;top:0;right:0;bottom:0;width:min(400px,92vw);z-index:25;background:#fff;border-left:1px solid var(--line);box-shadow:-6px 0 20px rgba(0,0,0,.08);transform:translateX(105%);transition:transform .18s;display:flex;flex-direction:column}
+.cm-panel{position:fixed;top:0;right:0;bottom:0;width:min(440px,92vw);z-index:25;background:#fff;border-left:1px solid var(--line);box-shadow:-6px 0 20px rgba(0,0,0,.08);transform:translateX(105%);transition:transform .18s;display:flex;flex-direction:column}
 .cm-panel.open{transform:none}
 .cm-panel .hd{padding:10px 14px;border-bottom:1px solid var(--line)}
 .cm-panel .hd b{color:var(--band)}
@@ -238,6 +240,42 @@ body.cm-on .notes{cursor:text}
 .cm-item .q{font-size:12px;color:#7c5a1a;margin:2px 0}
 .cm-item .lost{color:#b91c1c;font-size:12px}
 .cm-item .t{white-space:pre-wrap;color:var(--ink)}
+/* ---- 答え（右のサイドバーにコメントと1組。answers_add.py がページに入れる） ---- */
+:root{--ok:#3f8a36;--okbg:#e6f4e3}
+@media (min-width:900px){body.panel-open header,body.panel-open main{margin-right:440px}}
+@media (max-width:899px){.navrow{flex-wrap:wrap}.cm-panel{top:auto;left:0;width:100%;height:62vh;border-left:none;border-top:1px solid var(--line);border-radius:12px 12px 0 0;transform:translateY(105%)}}
+.cm-filt{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.cm-panel .cm-filt button.on{background:var(--band);border-color:var(--band);color:#fff}
+.cm-item.sel{border-color:var(--band);box-shadow:0 0 0 2px rgba(33,95,153,.15)}
+.cm-item.page{background:#fafafa}
+.cm-item.st-ans .k b,.cm-item.st-unread .k b{color:var(--ok)}
+.cm-item .tagn{margin-left:6px;font-size:11px;color:var(--cm);border:1px solid currentColor;border-radius:3px;padding:0 4px}
+.cm-item .pg{font-size:11px;color:var(--muted);margin-top:4px}
+.cm-item .acts{margin-top:4px;text-align:right}
+.ans{margin-top:6px;border-top:1px dashed var(--line);padding-top:4px}
+.cm-panel .ans-h{display:flex;gap:6px;align-items:baseline;width:100%;text-align:left;border:none;background:none;padding:2px 0;cursor:pointer;font-size:13px}
+.cm-panel .ans-h::before{content:'▸';color:var(--muted)}
+.cm-panel .ans.open .ans-h::before{content:'▾'}
+.ans-h b{color:var(--ok);flex-shrink:0}
+.ans-h .sum{color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1;min-width:0}
+.ans.open .ans-h .sum{display:none}
+.ans-h .new{font-size:11px;color:#fff;background:var(--accent);border-radius:8px;padding:0 6px;flex-shrink:0}
+.ans-h .figmark{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:0 4px;flex-shrink:0}
+.ans-b{display:none;color:var(--ink);font-size:13.5px;line-height:1.75;background:#f3f8f1;border-left:3px solid #6aa84f;border-radius:3px;padding:6px 10px;margin-top:4px}
+.ans.open .ans-b{display:block}
+.ans-b p{margin:0 0 .4em}
+.ans-b p.aside{color:var(--extra);font-size:12px}
+.ans-fig{display:block;max-width:100%;max-height:260px;width:auto;height:auto;margin:6px auto 2px;border:1px solid var(--line);border-radius:4px;background:#fff;cursor:zoom-in}
+mark.cm-hl.st-ans,mark.cm-hl.st-unread{background:var(--okbg);border-bottom-color:#5aa350}
+mark.cm-hl.st-ans.last::after{color:var(--ok)}
+mark.cm-hl.st-unread.last::after{color:var(--accent)}
+.cm-rect.st-ans,.cm-rect.st-unread{border-color:#5aa350;background:rgba(90,163,80,.08)}
+.cm-rect.st-ans::after{background:#5aa350}
+.cm-rect.st-unread::after{background:var(--accent)}
+.qa-badge{font:inherit;font-size:12px;margin-left:8px;padding:1px 8px;border:1px solid #5aa350;border-radius:4px;background:var(--okbg);color:var(--ok);cursor:pointer}
+.cm-zoom{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;cursor:zoom-out}
+.cm-zoom.open{display:flex}
+.cm-zoom img{max-width:94vw;max-height:92vh;background:#fff;border-radius:6px}
 .cm-toast{position:fixed;right:16px;bottom:16px;z-index:40;max-width:min(460px,92vw);background:#1f2a36;color:#fff;font-size:13px;line-height:1.6;padding:8px 14px;border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.2);opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
 .cm-toast.open{opacity:1;transform:none}
 /* 確認問題に答える欄 */
@@ -250,13 +288,14 @@ body.cm-on .notes{cursor:text}
 .qa-ans{white-space:pre-wrap;font-size:14px;line-height:1.7;color:var(--ink);background:#f3f8f1;border-left:3px solid #6aa84f;border-radius:3px;padding:4px 10px;margin-top:5px}
 .qa-ans:empty{display:none}
 @media (max-width:900px){section{grid-template-columns:1fr}.img{position:static}.notes p{font-size:15px}main{padding:12px 12px 40vh}header{padding:8px 12px}}
-@media print{header{position:static}nav,.help,.tools,.cm-banner,.cm-pop,.cm-panel,.cm-layer,.qa-btn{display:none}mark.cm-hl{background:none;border:none}mark.cm-hl.last::after{content:none}main{padding:0}section{break-inside:avoid;break-after:page;border:none;box-shadow:none;grid-template-columns:1fr;gap:10px}.img{position:static}.img img{max-height:45vh;width:auto;margin:0 auto}body{background:#fff}}
+@media print{header{position:static}nav,.help,.tools,.cm-banner,.cm-pop,.cm-panel,.cm-layer,.qa-btn,.qa-badge,.cm-zoom{display:none}body.panel-open header,body.panel-open main{margin-right:0}mark.cm-hl{background:none;border:none}mark.cm-hl.last::after{content:none}main{padding:0}section{break-inside:avoid;break-after:page;border:none;box-shadow:none;grid-template-columns:1fr;gap:10px}.img{position:static}.img img{max-height:45vh;width:auto;margin:0 auto}body{background:#fff}}
 """
 
 JS = r"""
 const secs=[...document.querySelectorAll('section')],links=[...document.querySelectorAll('nav a')];
 let cur=0;
-function mark(i){cur=i;secs.forEach((s,k)=>s.classList.toggle('cur',k===i));links.forEach((a,k)=>a.classList.toggle('on',k===i));}
+function mark(i){cur=i;secs.forEach((s,k)=>s.classList.toggle('cur',k===i));links.forEach((a,k)=>a.classList.toggle('on',k===i));
+ try{follow(i)}catch(e){}}   // 右のサイドバーも、読んでいる枚のコメントへ付いていく（初めの1回は、まだ定義の前）
 function go(i){i=Math.max(0,Math.min(secs.length-1,i));secs[i].scrollIntoView({block:'start'});mark(i);history.replaceState(null,'','#s'+(i+1));}
 const tgt=e=>e.target instanceof Element?e.target:document.body;
 document.addEventListener('keydown',e=>{if(tgt(e).closest('input,textarea')||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -272,7 +311,10 @@ const h=location.hash.match(/^#s(\d+)$/);if(h)go(+h[1]-1);else mark(0);
    保存はこのブラウザの localStorage。「一覧」→「書き出し」で JSON にして AI に渡す */
 const KEY='zemi-comments:'+document.title;
 const $=s=>document.querySelector(s);
-let C=[],on=false,drag=null,pop=null;
+let C=[],on=false,drag=null,pop=null,IT=[];
+const A=(()=>{try{return JSON.parse(document.getElementById('cm-answers').textContent).answers||[]}catch(e){return[]}})(),
+  AM=Object.fromEntries(A.map(a=>[a.id,a])),SEENKEY='zemi-seen:'+document.title,PANELKEY='zemi-panel:'+document.title,opened=new Set();
+let seen={},filt='all',selId=null,touched=0;try{seen=JSON.parse(localStorage.getItem(SEENKEY)||'{}')}catch(e){}
 function load(){try{C=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){C=[]}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){alert('ブラウザに保存できませんでした。「書き出し」でファイルに残してください。')}}
 function nextN(){return C.reduce((m,c)=>Math.max(m,c.n),0)+1}
@@ -303,25 +345,29 @@ function wrap(root,a,b,c){
   while((n=tw.nextNode())){const L=n.nodeValue.length,s=Math.max(a,pos),e=Math.min(b,pos+L);
     if(s<e&&n.nodeValue.slice(s-pos,e-pos).trim())parts.push([n,s-pos,e-pos]);pos+=L;if(pos>=b)break;}
   parts.forEach(([n,x,y],k)=>{let t=n;if(x>0)t=t.splitText(x);if(y-x<t.nodeValue.length)t.splitText(y-x);
-    const m=document.createElement('mark');m.className='cm-hl'+(k===parts.length-1?' last':'');
+    const m=document.createElement('mark');m.className='cm-hl st-'+stOf(c)+(k===parts.length-1?' last':'');
     m.dataset.id=c.id;m.dataset.n=c.n;m.title='#'+c.n+' '+c.comment;t.parentNode.insertBefore(m,t);m.appendChild(t);});
 }
 function render(){
   document.querySelectorAll('mark.cm-hl').forEach(m=>m.replaceWith(...m.childNodes));
   secs.forEach(s=>{const r=s.querySelector('.notes');if(r)r.normalize();const l=s.querySelector('.cm-layer');if(l)l.innerHTML='';});
-  [...C].sort((p,q)=>p.n-q.n).forEach(c=>{
+  IT=items();
+  [...IT].sort((p,q)=>p.n-q.n).forEach(c=>{
     const i=c.slide-1;if(!secs[i]||c.kind==='answer')return;
     if(c.kind==='text'){const root=notesOf(i),pos=locate(root,c);c.lost=!pos;if(pos)wrap(root,pos[0],pos[1],c);}
-    else{const d=document.createElement('div');d.className='cm-rect';d.dataset.id=c.id;d.dataset.n=c.n;d.title='#'+c.n+' '+c.comment;
+    else{const d=document.createElement('div');d.className='cm-rect st-'+stOf(c);d.dataset.id=c.id;d.dataset.n=c.n;d.title='#'+c.n+' '+c.comment;
       const [x,y,w,hh]=c.rect;Object.assign(d.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:hh*100+'%'});
       shotOf(i).querySelector('.cm-layer').appendChild(d);}
   });
-  $('#cm-count').textContent=C.length;renderList();renderAnswers();
+  $('#cm-count').textContent=IT.length;renderList();renderAnswers();
 }
 function kindLabel(c){return c.kind==='text'?'原稿':c.kind==='answer'?c.q+' への答え':'スライドの範囲'}
 function renderAnswers(){document.querySelectorAll('.qa-row').forEach(r=>{
-  const c=C.find(c=>c.kind==='answer'&&c.q===r.dataset.q),b=r.querySelector('.qa-btn');
-  r.querySelector('.qa-ans').textContent=c?c.comment:'';b.textContent=c?r.dataset.q+' の答えを直す':r.dataset.q+' に答える';b.classList.toggle('done',!!c);});}
+  const c=C.find(c=>c.kind==='answer'&&c.q===r.dataset.q),b=r.querySelector('.qa-btn'),
+    a=(c&&AM[c.id])||(!c&&A.find(a=>a.kind==='answer'&&a.q===r.dataset.q));
+  r.querySelector('.qa-ans').textContent=c?c.comment:a?a.comment:'';b.textContent=c?r.dataset.q+' の答えを直す':r.dataset.q+' に答える';b.classList.toggle('done',!!c);
+  let g=r.querySelector('.qa-badge');if(a&&!g){g=document.createElement('button');g.className='qa-badge';g.textContent=L.badge;b.after(g);}
+  if(g){g.style.display=a?'':'none';if(a)g.dataset.id=a.id;}});}
 
 /* ---- 入力欄（新規・編集） ---- */
 function openPop(x,y,opt){
@@ -389,23 +435,58 @@ function endDrag(e){
 /* ---- 既存のコメントを開く ---- */
 document.addEventListener('click',e=>{
   const t=tgt(e).closest('mark.cm-hl,.cm-rect:not(.tmp)');if(!t||(on&&!getSelection().isCollapsed))return;
-  editC(t.dataset.id,e.clientX+12,e.clientY+12);
+  selectItem(t.dataset.id);
 });
 
 /* ---- 一覧・書き出し・読み込み ---- */
+function pass(c){return filt==='all'||(filt==='none'&&(!ansOf(c)||stale(c)))||(filt==='unread'&&unread(c))}
+function ansHtml(c){const a=ansOf(c);if(!a)return '';const op=opened.has(c.id)||unread(c);
+  const body=a.text.split('\n').filter(l=>l.trim()).map(l=>l.trim().startsWith('※')?`<p class="aside">${esc(l.trim())}</p>`:`<p>${esc(l)}</p>`).join('');
+  const fig=a.img?`<img class="ans-fig" src="${a.img}" alt="${esc(a.alt||'')}"${a.w?` width="${a.w}" height="${a.h}"`:''}>`:'';
+  return `<div class="ans${op?' open':''}"><button class="ans-h"><b>${L.answer}</b>${unread(c)?`<span class="new">${L.unread}</span>`:''}`
+    +`<span class="sum">${esc(a.text.split('\n')[0].slice(0,60))}</span>${a.img?`<span class="figmark">${L.fig}</span>`:''}</button><div class="ans-b">${body}${fig}</div></div>`;}
 function renderList(){
-  const L=$('#cm-list');
-  if(!C.length){L.innerHTML='<p class="note">まだコメントはありません。「コメント」ボタン（C キー）でコメントモードにして、原稿の文章を選ぶか、スライドをドラッグで囲んでください。</p>';return;}
-  L.innerHTML=[...C].sort((p,q)=>p.slide-q.slide||p.n-q.n).map(c=>`<div class="cm-item" data-id="${c.id}">
-   <div class="k"><b>#${c.n}</b>　スライド ${c.slide}・${kindLabel(c)}</div>
+  const L2=$('#cm-list'),all=IT,nNone=all.filter(c=>!ansOf(c)||stale(c)).length,nNew=all.filter(unread).length;
+  $('#cm-filt').innerHTML=[['all',L.all,all.length],['none',L.none,nNone],['unread',L.unread,nNew]]
+    .map(([k,t,n])=>`<button data-f="${k}" class="${filt===k?'on':''}">${t} ${n}</button>`).join('');
+  if(!all.length){L2.innerHTML='<p class="note">まだコメントはありません。「コメント」ボタン（C キー）でコメントモードにして、原稿の文章を選ぶか、スライドをドラッグで囲んでください。</p>';return;}
+  L2.innerHTML=all.filter(pass).sort((p,q)=>p.slide-q.slide||p.n-q.n).map(c=>`<div class="cm-item st-${stOf(c)}${c.id===selId?' sel':''}${c.page?' page':''}" data-id="${c.id}" data-slide="${c.slide}">
+   <div class="k"><b>#${c.n}</b>　スライド ${c.slide}・${kindLabel(c)}${!ansOf(c)?`<span class="tagn">${L.none}</span>`:''}</div>
    ${c.kind!=='region'?`<div class="q">「${esc(c.quote.length>60?c.quote.slice(0,60)+'…':c.quote)}」</div>`:''}
    ${c.lost?'<div class="lost">原稿が変わって、選んだ文章が見つかりません</div>':''}
-   <div class="t">${esc(c.comment)}</div></div>`).join('');
+   <div class="t">${esc(c.comment)}</div>${stale(c)?`<div class="lost">${L.stale}</div>`:''}${ansHtml(c)}
+   ${c.page?`<div class="pg">${L.page}</div>`:`<div class="acts"><button class="ed">${L.edit}</button></div>`}</div>`).join('')||`<p class="note">${L.empty}</p>`;
 }
-$('#cm-list').addEventListener('click',e=>{const it=e.target.closest('.cm-item');if(!it)return;
-  const c=C.find(c=>c.id===it.dataset.id);go(c.slide-1);
-  setTimeout(()=>document.querySelectorAll(`[data-id="${c.id}"]`).forEach(el=>{if(el.classList.contains('cm-item'))return;
+$('#cm-filt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filt=b.dataset.f;touched=Date.now();renderList();});
+$('#cm-list').addEventListener('click',e=>{touched=Date.now();const it=e.target.closest('.cm-item');if(!it)return;
+  const id=it.dataset.id,c=IT.find(c=>c.id===id);if(!c)return;
+  const f=e.target.closest('.ans-fig');if(f){zoom(f);return;}
+  if(e.target.closest('.ed')){const r=e.target.getBoundingClientRect();editC(id,r.left-260,r.bottom+6);return;}
+  if(e.target.closest('.ans-h')){const op=!it.querySelector('.ans').classList.contains('open');setSeen(id);
+    if(op)opened.add(id);else opened.delete(id);selId=id;render();return;}
+  if(getSelection&&!getSelection().isCollapsed)return;   // 答えの文を選んで写すときは移らない
+  selId=id;if(ansOf(c)){opened.add(id);setSeen(id);}render();go(c.slide-1);
+  setTimeout(()=>document.querySelectorAll(`[data-id="${id}"]`).forEach(el=>{if(el.classList.contains('cm-item'))return;
     el.classList.add('flash');el.scrollIntoView({block:'center'});setTimeout(()=>el.classList.remove('flash'),1600);}),350);});
+/* ---- 答え（answers_add.py がページの <script id="cm-answers"> に入れる。ブラウザのコメントを消しても、別のブラウザでも出る） ---- */
+function ansOf(c){return AM[c.id]||null}
+function unread(c){const a=ansOf(c);return !!a&&seen[c.id]!==a.at}
+function stale(c){const a=ansOf(c);return !!a&&!c.page&&a.comment!==c.comment}
+function stOf(c){return !ansOf(c)||stale(c)?'none':unread(c)?'unread':'ans'}
+function items(){const ids=new Set(C.map(c=>c.id));return [...C,...A.filter(a=>!ids.has(a.id)).map(a=>Object.assign({page:true},a))]}
+function setSeen(id){const a=AM[id];if(a&&seen[id]!==a.at){seen[id]=a.at;try{localStorage.setItem(SEENKEY,JSON.stringify(seen))}catch(e){}}}
+function panelOpen(){return $('#cm-panel').classList.contains('open')}
+function setPanel(v,remember){$('#cm-panel').classList.toggle('open',v);document.body.classList.toggle('panel-open',v);
+  if(remember)try{localStorage.setItem(PANELKEY,v?'open':'closed')}catch(e){}}
+function selectItem(id){const c=IT.find(c=>c.id===id);if(!c)return;selId=id;touched=Date.now();setPanel(true);
+  if(!pass(c))filt='all';if(ansOf(c)){opened.add(id);setSeen(id);}render();
+  const el=document.querySelector(`.cm-item[data-id="${id}"]`);if(el){el.scrollIntoView({block:'nearest'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1200);}}
+function follow(i){if(!panelOpen()||Date.now()-touched<2500)return;const el=document.querySelector(`.cm-item[data-slide="${i+1}"]`);if(!el)return;
+  const L2=$('#cm-list');L2.scrollTo({top:el.offsetTop-L2.offsetTop-6,behavior:'smooth'});}
+function zoom(img){const z=$('#cm-zoom');z.querySelector('img').src=img.src;z.querySelector('img').alt=img.alt;z.classList.add('open');}
+$('#cm-zoom').onclick=()=>$('#cm-zoom').classList.remove('open');
+$('#cm-list').addEventListener('scroll',()=>{touched=Date.now()},{passive:true});
+document.addEventListener('click',e=>{const g=tgt(e).closest('.qa-badge');if(g)selectItem(g.dataset.id);});
 function exportData(){return{format:'zemi-comments',version:1,deck:document.title.replace(/ 原稿$/,''),
   html:decodeURIComponent(location.pathname),course_id:document.body.dataset.courseId||'',
   slides:secs.length,exported:new Date().toISOString(),
@@ -471,8 +552,8 @@ document.addEventListener('click',e=>{const b=tgt(e).closest('.qa-btn');if(!b)re
   openPop(bb.left,bb.bottom+6,{id:c&&c.id,text:c?c.comment:'',quote:r.dataset.text,label:r.dataset.q+' への答え（スライド '+(i+1)+'）',
     data:{slide:i+1,kind:'answer',q:r.dataset.q,quote:r.dataset.text}});});
 $('#cm-mode').onclick=()=>setMode(!on);
-$('#cm-open').onclick=()=>$('#cm-panel').classList.toggle('open');
-$('#cm-close').onclick=()=>$('#cm-panel').classList.remove('open');
+$('#cm-open').onclick=()=>setPanel(!panelOpen(),true);
+$('#cm-close').onclick=()=>setPanel(false,true);
 $('#cm-pop .ok').onclick=commitPop;$('#cm-pop .cancel').onclick=closePop;
 $('#cm-pop .del').onclick=()=>{if(pop&&pop.id&&confirm('このコメントを消しますか？')){delC(pop.id);closePop();}};
 document.addEventListener('keydown',e=>{
@@ -480,10 +561,12 @@ document.addEventListener('keydown',e=>{
     if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();commitPop();}return;}
   if(tgt(e).closest('input,textarea')||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==='c'||e.key==='C'){e.preventDefault();setMode(!on);}
-  if(e.key==='l'||e.key==='L'){e.preventDefault();$('#cm-panel').classList.toggle('open');}
-  if(e.key==='Escape'){if(pop)closePop();else if($('#cm-panel').classList.contains('open'))$('#cm-panel').classList.remove('open');else if(on)setMode(false);}
+  if(e.key==='l'||e.key==='L'){e.preventDefault();setPanel(!panelOpen(),true);}
+  if(e.key==='Escape'){if($('#cm-zoom').classList.contains('open'))$('#cm-zoom').classList.remove('open');else if(pop)closePop();else if(panelOpen())setPanel(false);else if(on)setMode(false);}
 });
 load();render();
+/* 広い画面では、コメントか答えがあればサイドバーを開いて始める（閉じたら覚える）。狭い画面は閉じて始め、印を押すと下から出る */
+try{if(matchMedia('(min-width:900px)').matches&&localStorage.getItem(PANELKEY)!=='closed'&&IT.length)setPanel(true);}catch(e){}
 """
 
 
@@ -615,7 +698,18 @@ def localize(page: str, lang=None) -> str:
     return re.sub(r'(<button class="qa-btn">)([^<]+?) に答える</button>', r"\1Answer \2</button>", page)
 
 
-def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None):
+EMPTY_ANSWERS = '{"answers":[]}'
+# サイドバーの答えの言葉（日本語でないデッキは英語）
+WORDS_JA = {"answer": "答え", "unread": "未読", "none": "未回答", "all": "すべて", "fig": "図", "edit": "直す", "badge": "添削あり",
+            "stale": "答えたあとでコメントを直した（次の「コメントした」で答え直す）",
+            "page": "ページに入っている答え（このブラウザにはコメントが無い）", "empty": "当てはまるコメントはありません"}
+WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "All", "fig": "Figure", "edit": "Edit", "badge": "Feedback",
+            "stale": "You edited this comment after it was answered (it is answered again next time)",
+            "page": "Answer saved in the page (this browser has no copy of the comment)", "empty": "No matching comments"}
+
+
+def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None, answers=None):
+    """answers：答えの欄に入れる JSON（answers_add.page_block）。None なら空（answers_add.py があとで書き換える）。"""
     n = len(items)
     ja = language.is_japanese(lang)
     save_name = (save or ("", ""))[0]   # 名前だけ（絶対パスはページに入れない）
@@ -645,10 +739,11 @@ def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None):
 <aside id="cm-panel" class="cm-panel"><div class="hd"><button id="cm-close" class="x">閉じる</button><b>コメント一覧</b>
 <div class="row"><button id="cm-export" title="JSON ファイルに書き出す（AI に渡す用）">書き出し</button><button id="cm-where" title="任意：一度フォルダを許可すると、以後はダウンロードを通さず直接そこへ保存する">保存先フォルダを登録</button><button id="cm-copy">文章でコピー</button>
 <button id="cm-import">読み込み</button><button id="cm-clear">全部消す</button><input id="cm-file" type="file" accept=".json,application/json" hidden></div>
-<p class="note" id="cm-msg" style="margin:6px 0 0">コメントはこのブラウザに自動で保存されます。全部書いたら「書き出し」で AI に渡します。</p></div>
+<p class="note" id="cm-msg" style="margin:6px 0 0">コメントはこのブラウザに自動で保存されます。全部書いたら「書き出し」で AI に渡します。</p><div class="cm-filt" id="cm-filt"></div></div>
 <div class="list" id="cm-list"></div></aside>
-<div id="cm-toast" class="cm-toast"></div>
-<script>{JS}</script></body></html>""", lang)
+<div id="cm-toast" class="cm-toast"></div><div id="cm-zoom" class="cm-zoom"><img alt=""></div>
+<script id="cm-answers" type="application/json">{answers or EMPTY_ANSWERS}</script>
+<script>const L={json.dumps(WORDS_JA if ja else WORDS_EN, ensure_ascii=False)};{JS}</script></body></html>""", lang)
 
 
 def python_images(pptx, width=1400, quality=82):
@@ -698,6 +793,24 @@ def export_temp_pdf(pptx, tmpdir):
         sys.exit(f"スライド画像を作れませんでした。{msg}LibreOffice でも書き出せない：{e}")
 
 
+def carried_answers(pptx, out):
+    """(件数, 答えの欄の JSON)：前のページに入っていた答えと、作業フォルダの 質問回答/answers.json（あればこちらが先）。
+    作り直しても答えが消えない（ブラウザのコメントは、ページの題が同じなのでそのまま残る）。"""
+    import answers_add
+    prev = answers_add.read_page_answers(out)
+    qa, stored = None, {}
+    try:
+        import check_done
+        w = check_done.find_work(pptx.resolve())
+        if w is not None and w.name != "質問回答" and (w / "質問回答" / answers_add.STORE).exists():
+            qa = w / "質問回答"
+            stored = answers_add.load_answers(qa)
+    except Exception:
+        pass
+    merged = {**prev, **stored}
+    return len(merged), answers_add.page_block(qa, merged)
+
+
 def main():
     import tempfile
     import pymupdf as fitz
@@ -723,7 +836,11 @@ def main():
     deck_title = prs.core_properties.title or items[0][0] or stem
     save, cid = save_setting(pptx), course_id(pptx)
     lang = language.name_of_code(prs.core_properties.language)   # zemi.Deck が書いた言語の印（無ければ日本語）
-    out.write_text(build_html(deck_title, items, imgs, slide_questions(prs), save, cid, lang=lang), encoding="utf-8")
+    answers = carried_answers(pptx, out)
+    out.write_text(build_html(deck_title, items, imgs, slide_questions(prs), save, cid, lang=lang,
+                              answers=answers[1] if answers[0] else None), encoding="utf-8")
+    if answers[0]:
+        print(f"コメントへの答え {answers[0]} 件を入れた（前のページと 質問回答/answers.json から）")
     if save:
         print(f"コメントの保存先（README の指定）: {save[1]}" + (f"　講座ID: {cid}" if cid else ""))
     print(f"saved {out} ({len(items)} slides, {out.stat().st_size // 1024} KB)")
