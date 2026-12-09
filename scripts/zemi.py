@@ -1319,8 +1319,8 @@ class Slide:
             la, lb = labels or (("最初の問い", "答え") if ja else ("We asked", "Answer"))
             bw = (W - 0.9) / 2
             inner = bw - 2 * PAD + 2 * INSET_X - 0.15   # 箱の中の文字の幅（rect の余白 PAD）に少しゆとり。wrap_fit は INSET_X を引いて比べる
-            bottom = two_boxes("{ab:" + la + "}\n" + wrap_fit(opening or "", inner, big),
-                               "{ab:" + lb + "}\n" + wrap_fit(answer, inner, big), big, ("まとめの問い", "まとめの答え"))
+            bottom = two_boxes("{ab:" + la + "}\n" + wrap_fit(opening or "", inner, big, reflow=True),
+                               "{ab:" + lb + "}\n" + wrap_fit(answer, inner, big, reflow=True), big, ("まとめの問い", "まとめの答え"))
             if points:
                 bottom = take_home(bottom + 0.55, points)
         elif kind in ("前と後", "選び方"):
@@ -1365,7 +1365,7 @@ class Slide:
             if points:
                 bottom = take_home(bottom + 0.55, points)
         else:   # 次の一歩
-            t = wrap_fit(answer, W - 0.8, big)
+            t = wrap_fit(answer, W - 0.8, big, reflow=True)
             bh = max(1.4, nlines(t) * lh(big) + 0.55)
             self.rect(x0, y, W, bh, fill=C.PALE, text=t, size=big, color=C.TEXT, align="l", anchor="m", name="まとめの答え")
             bottom = take_home(y + bh + 0.55, actions or points, head=(labels[0] if labels else ("明日からやること" if ja else "Next steps")),
@@ -2781,15 +2781,21 @@ def fold_jp(text: str, inner: float, size: float, bold: bool = False) -> str:
     return "\n".join(out)
 
 
-def wrap_fit(text: str, width: float, size: float, _depth: int = 0) -> str:
+def wrap_fit(text: str, width: float, size: float, _depth: int = 0, reflow: bool = False) -> str:
     """どの行も幅 width (in) に入るまで折る（wrap_to は改行のある文をそのまま返し、2つに分けた行も入るか確かめない）。
     行ごとに、いちばん少ない行数で、折る所の良さ（「、」の後ろ＞助詞の後ろ＞かなと漢字の境＞語の途中）と行の長さのそろいで選ぶ。
     {r:…} の中・英数字の並びの中・括弧の中（なるべく）では折らない。行の頭と終わりの禁則を守る。
     まとめの枚で、手で入れた改行の2行目と2つに分けた答えの行が箱より広く、部品は2行と数えて箱を低くし、3行目が箱からはみ出した（12-07 の講座）。
-    前の版は真ん中で2つに分けるのをくり返し、1行で入る長さを4行に折り、括弧の中（「（I₀ の／下がり」）で折った（12-08 の輪読版）。"""
-    if "\n" in text:
-        return "\n".join(wrap_fit(ln, width, size) for ln in text.split("\n"))
+    前の版は真ん中で2つに分けるのをくり返し、1行で入る長さを4行に折り、括弧の中（「（I₀ の／下がり」）で折った（12-08 の輪読版）。
+    行数は少ないほど良いが、語の途中（「3役はど／れも」）で折るよりは1行増やす。
+    reflow=True：手で入れた改行のどこかが入らないときは、改行を外して全体を折り直す（「電圧標準の／3役を…」のような短い行を作らない）。"""
     room = width - 2 * INSET_X
+    if "\n" in text:
+        parts = text.split("\n")
+        if reflow and "{" not in text and any(text_width_pt(parse_markup(p), size) / 72.0 > room for p in parts):
+            spaced = not any(unicodedata.east_asian_width(c) in "WF" for c in text)
+            return wrap_fit((" " if spaced else "").join(p.strip() for p in parts), width, size)
+        return "\n".join(wrap_fit(ln, width, size) for ln in parts)
     cache: dict = {}
 
     def w(s):
@@ -2852,7 +2858,7 @@ def wrap_fit(text: str, width: float, size: float, _depth: int = 0) -> str:
             slack = max(0.0, room - sw) / room
             bad = bad_i + cost.get(j, 0.0) + (3.0 * slack ** 2 if j < n else (2.0 if slack > 0.75 else 0.0))
             cand = (lines_i + 1, bad, i)
-            if j not in best or cand[:2] < best[j][:2]:
+            if j not in best or 4.0 * cand[0] + cand[1] < 4.0 * best[j][0] + best[j][1]:   # 1行増やす＝悪さ4（語の途中で折るのは6）
                 best[j] = cand
             if sw > room:
                 break

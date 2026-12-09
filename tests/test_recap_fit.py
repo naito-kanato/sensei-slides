@@ -53,8 +53,16 @@ def test_wrap_fit_uses_fewest_lines_and_avoids_bad_breaks():
                 n, cur = n + 1, ch
             else:
                 cur += ch
-        assert len(out) == n, out
+        assert n <= len(out) <= n + 1, out   # 語の途中で折るより1行増やすことはある
         assert not any(ln.startswith(("を", "の", "が", "、", "・", "）")) for ln in out), out
     q = wrap_fit("直流の特性で読む接合で、どうやって高周波を測り・混ぜ・電圧を決めるのか？", 4.9, 24).split("\n")
     assert q[0].endswith("、"), q            # 「、」の後ろで折る
     assert any("測り・混ぜ・電圧" in ln for ln in q), q   # 「・」の並びは1行に
+
+
+def test_recap_reflows_manual_break_and_keeps_words():
+    """12-08：手で入れた改行の2行目が入らず「電圧標準の／3役を…」と短い行ができ、答えは「3役はど／れも」と語の途中で折れた。"""
+    s = _recap()
+    texts = {sh.name: sh.text_frame.text.split("\n")[1:] for sh in s.slide.shapes if sh.name in ("まとめの問い", "まとめの答え")}
+    assert not any(ln.endswith("ど") or ln.startswith("れも") for ln in texts["まとめの答え"]), texts
+    assert "電圧標準の" not in texts["まとめの問い"], texts
