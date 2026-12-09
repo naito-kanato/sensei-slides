@@ -35,3 +35,26 @@ def test_wrap_fit_keeps_kinsoku_and_markup():
     out = wrap_fit("{r:高周波で I-V が変わり}、3役はどれもその変わり方を直流で読む", 4.0, 26)
     assert "{r:高周波で I-V が変わり}" in out.replace("\n", "") and out.count("{") == out.count("}")
     assert all(ln.count("{") == ln.count("}") for ln in out.split("\n"))
+
+
+def test_wrap_fit_uses_fewest_lines_and_avoids_bad_breaks():
+    """前の版は真ん中で2つに分けるのをくり返し、3行で入る答えを4行にし、括弧の中（「（I₀ の／下がり」）で折った（12-08 の輪読版）。"""
+    from zemi import wrap_fit, text_width_pt, parse_markup, INSET_X
+    t = "高周波が直流特性に残す3つの跡（I₀ の下がり・直流のずれ・段の電圧）を、直流で読む"
+    for width in (4.9, 5.3, 6.5):
+        out = wrap_fit(t, width, 24).split("\n")
+        assert "".join(out).replace(" ", "") == t.replace(" ", "")
+        room = width - 2 * INSET_X
+        assert all(text_width_pt(parse_markup(ln), 24) / 72.0 <= room for ln in out)
+        # 字で詰めて折ったときの行数（いちばん少ない行数）と同じ
+        n, cur = 1, ""
+        for ch in t:
+            if text_width_pt(parse_markup(cur + ch), 24) / 72.0 > room:
+                n, cur = n + 1, ch
+            else:
+                cur += ch
+        assert len(out) == n, out
+        assert not any(ln.startswith(("を", "の", "が", "、", "・", "）")) for ln in out), out
+    q = wrap_fit("直流の特性で読む接合で、どうやって高周波を測り・混ぜ・電圧を決めるのか？", 4.9, 24).split("\n")
+    assert q[0].endswith("、"), q            # 「、」の後ろで折る
+    assert any("測り・混ぜ・電圧" in ln for ln in q), q   # 「・」の並びは1行に

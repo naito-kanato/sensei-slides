@@ -2783,36 +2783,91 @@ def fold_jp(text: str, inner: float, size: float, bold: bool = False) -> str:
 
 def wrap_fit(text: str, width: float, size: float, _depth: int = 0) -> str:
     """どの行も幅 width (in) に入るまで折る（wrap_to は改行のある文をそのまま返し、2つに分けた行も入るか確かめない）。
-    行ごとに、入らなければ真ん中に近い「、」・助詞の後ろで分け、分けた行にも同じことをする。{r:…} の中では分けない。
-    まとめの枚で、手で入れた改行の2行目と2つに分けた答えの行が箱より広く、部品は2行と数えて箱を低くし、3行目が箱からはみ出した（12-07 の講座）。"""
+    行ごとに、いちばん少ない行数で、折る所の良さ（「、」の後ろ＞助詞の後ろ＞かなと漢字の境＞語の途中）と行の長さのそろいで選ぶ。
+    {r:…} の中・英数字の並びの中・括弧の中（なるべく）では折らない。行の頭と終わりの禁則を守る。
+    まとめの枚で、手で入れた改行の2行目と2つに分けた答えの行が箱より広く、部品は2行と数えて箱を低くし、3行目が箱からはみ出した（12-07 の講座）。
+    前の版は真ん中で2つに分けるのをくり返し、1行で入る長さを4行に折り、括弧の中（「（I₀ の／下がり」）で折った（12-08 の輪読版）。"""
     if "\n" in text:
-        return "\n".join(wrap_fit(ln, width, size, _depth) for ln in text.split("\n"))
-    if _depth > 6 or len(text) < 4 or text_width_pt(parse_markup(text), size) / 72.0 + 2 * INSET_X <= width:
+        return "\n".join(wrap_fit(ln, width, size) for ln in text.split("\n"))
+    room = width - 2 * INSET_X
+    cache: dict = {}
+
+    def w(s):
+        if s not in cache:
+            cache[s] = text_width_pt(parse_markup(s), size) / 72.0
+        return cache[s]
+
+    if len(text) < 4 or w(text) <= room:
         return text
-    depth, ok = 0, []
-    for i, ch in enumerate(text):
-        if ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth = max(0, depth - 1)
-        elif depth == 0 and 1 < i < len(text) - 1:
-            ok.append(i)
-    if not ok:
-        return text
-    mid = len(text) / 2
+    n = len(text)
     words = " " in text.strip() and not any(unicodedata.east_asian_width(c) in "WF" for c in text)
-    if words:
-        cands = [i for i in ok if text[i] == " "]
-    else:
-        cands = [i + 1 for i in ok if text[i] in "、，,・" or text[i] in "でとがはをにの"]
     head_ng, tail_ng = "、。，,．.・）」』】？！?!ー々ゃゅょっャュョッ", "（「『【"   # 行の頭・終わりに来てはいけない字（禁則）
-    cands = ([k for k in cands if 0 < k < len(text) and text[k] not in head_ng and text[k - 1] not in tail_ng]
-             or [i for i in ok if text[i] not in head_ng and text[i - 1] not in tail_ng] or ok)
-    k = min(cands, key=lambda i: abs(i - mid))
-    a, b = text[:k], text[k:]
-    if words:
-        a, b = a.rstrip(), b.lstrip()
-    return wrap_fit(a, width, size, _depth + 1) + "\n" + wrap_fit(b, width, size, _depth + 1)
+    alnum = re.compile(r"[A-Za-z0-9.\-+/^′″'_₀-₉⁰-⁹µ×]")
+    brace = paren = 0
+    cost: dict[int, float] = {}   # k：text[k] の前で折れる所 → 折る悪さ
+    for k in range(1, n):
+        ch = text[k - 1]
+        brace += (ch == "{") - (ch == "}")
+        paren += (ch in "（(") - (ch in "）)")
+        if brace > 0:
+            continue
+        a, b = text[k - 1], text[k]
+        if words:
+            if b == " ":
+                cost[k] = 0.0
+            continue
+        if b in head_ng or a in tail_ng or (alnum.match(a) and alnum.match(b)) or b == " ":
+            continue
+        if a in "、，,":
+            c = 0.0
+        elif b in "（「『(" and paren == 0:
+            c = 1.0
+        elif text[max(0, k - 2):k] in ("から", "まで", "ので", "ため", "より") or a == " ":
+            c = 0.5
+        elif a == "・":
+            c = 2.5   # 「測り・混ぜ・電圧」のような並びは、なるべく1行に
+        elif a in "でとがはをにもへや" and not re.match(r"[ぁ-ん]", b):
+            c = 1.0
+        elif a == "の" and not re.match(r"[ぁ-ん]", b):
+            c = 2.0   # 「3つの／跡」のように、の の後ろは語の結びつきが強い
+        elif re.match(r"[ぁ-ん]", a) and re.match(r"[一-龥ァ-ヶA-Za-z0-9]", b):
+            c = 2.5
+        else:
+            c = 6.0
+        cost[k] = c + (4.0 if paren > 0 else 0.0)
+    ends = sorted(cost) + [n]
+    best: dict[int, tuple] = {0: (0, 0.0, None)}   # 折る所 → (行数, 悪さ, 前の折る所)
+    for i in [0] + sorted(cost):
+        if i not in best:
+            continue
+        lines_i, bad_i, _ = best[i]
+        first = min(e for e in ends if e > i)
+        for j in ends:
+            if j <= i:
+                continue
+            seg = text[i:j].strip()
+            sw = w(seg)
+            if sw > room and j != first:
+                break   # 入らない（次の折る所までは、入らなくても1行にする）
+            slack = max(0.0, room - sw) / room
+            bad = bad_i + cost.get(j, 0.0) + (3.0 * slack ** 2 if j < n else (2.0 if slack > 0.75 else 0.0))
+            cand = (lines_i + 1, bad, i)
+            if j not in best or cand[:2] < best[j][:2]:
+                best[j] = cand
+            if sw > room:
+                break
+    if n not in best:
+        return text
+    cuts, j = [], n
+    while j:
+        cuts.append(j)
+        j = best[j][2]
+    cuts.reverse()
+    out, i = [], 0
+    for j in cuts:
+        out.append(text[i:j].strip())
+        i = j
+    return "\n".join(out)
 
 
 def wrap_to(text: str, width: float, size: float) -> str:
