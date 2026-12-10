@@ -559,7 +559,7 @@ def figs_py(work: Path, rows, text: str) -> str:
         L.append("")
         if vals:
             unit = d["fields"].get("単位", "")
-            unit = (re.match(r"[^\s（(／、,]*", unit.strip()).group(0) or "")   # 「cm（何の深さ）」→「cm」（ASCII の / は単位の中：zW/√Hz が「zW」になった。12-09）
+            unit = (re.match(r"(?:[^\s（(／、,]|(?<=/)\([^)\s]*\))*", unit.strip()).group(0) or "").rstrip("/")   # 「cm（何の深さ）」→「cm」（ASCII の / は単位の中：zW/√Hz が「zW」になった。12-09）
             unit = "%" if unit in ("％", "%") else ("" if len(unit) > 8 else unit)
             tail = d["fields"].get("驚き", "").split("実際")[-1]   # 驚きの文で「実際」のあとに先に出る値の棒を強調（ラベルは前半にも出る）
             pos = sorted((tail.find(f"{v:g}"), i) for i, (_, v) in enumerate(vals) if tail.find(f"{v:g}") >= 0)
@@ -814,7 +814,8 @@ def note_phrases(text: str = "") -> dict:
         return NOTE_PHRASES["ja"]
 
 
-WORK_FILE = re.compile(r"`|(?<![\w/.:])(?:00_README|memo|script|notes|outline|data_\d+|memo_review)\.md\b")   # 作業用のファイル（URL の中は除く）
+WORK_FILE = re.compile(r"(?<![A-Za-z0-9_.])(?:00_README|memo|script|notes|outline|data_\d+|memo_review)\.md\b")   # 作業用のファイル（URL は先に外して見る）
+URL = re.compile(r"\S*(?:://|www\.)\S*")
 
 
 def note_sources(text: str, cells: str) -> list:
@@ -840,12 +841,14 @@ def note_sources(text: str, cells: str) -> list:
         else:
             continue
         src = clean_source(src)
-        if not src or src.strip("「」 ") in ("一般", "general", "—", "-") or WORK_FILE.search(src):
+        if not src or src.strip("「」 ") in ("一般", "general", "—", "-") or WORK_FILE.search(URL.sub(" ", src)):
             continue   # 「一般」（確かめの欄の値）と作業用のファイル名（`00_README.md` など）は出典の行にしない（12-09 の輪読版の原稿に出た）
         line = note_phrases(text)["src"].format(src)
         if line not in out:
             out.append(line)
-    return out
+    toks = [(x, set(re.findall(r"[^\s、，,。・／/「」（）()]+", x))) for x in out]
+    # ほかの行に語が全部入っている短い行（「教科書 p.264」と「教科書 8.3節…p.264…」）は外す（同じ出典が2行に出た。12-09）
+    return [x for x, t in toks if not any(y != x and t and t < u for y, u in toks)]
 
 
 def notes_md(kind, rows, care, minutes=None, text: str = "") -> str:
@@ -1234,8 +1237,17 @@ def spoken(text: str, src_tags: bool = False) -> str:
     return t.strip()
 
 
-SRC_LINE = re.compile(r"^\s*※ 出典：", re.M)                        # スクリプトが入れた出典の行（note_sources）
-WRITER_SRC = re.compile(r"^\s*※\s*[（(]出典[)）].*$\n?", re.M)     # 書き手が原稿に書いた出典の行
+SRC_LINE = re.compile(r"^\s*※ (?:出典：|Source: )", re.M)            # スクリプトが入れた出典の行（note_sources。日本語・英語）
+KEY_REF = re.compile(r"pp?\.\s?\d+(?:[–-]\d+)?|式\s?\(\d+(?:\.\d+)*\)|[Ee]q\.?\s?\(?\d+(?:\.\d+)*\)?|図\s?\d+(?:[.\-]\d+)*|Fig\.?\s?\d+|arXiv:\S+|10\.\d{4,}/\S+|[A-Z][a-z]{3,}|\d{4}")
+
+
+def same_source(writer: str, script_lines: list) -> bool:
+    """書き手の出典の行の決め手の語（頁・式・図・arXiv・DOI・人名・年）が、どれもスクリプトの出典の行に入っているか。
+    表に無い出典だけを書いた行（決め手が無い・ほかの語がある）は残す（course.md：表に無い出典だけ ※（出典） で足す）。"""
+    keys = set(KEY_REF.findall(writer))
+    have = " ".join(script_lines)
+    return bool(keys) and all(k in have for k in keys)
+WRITER_SRC = re.compile(r"^\s*※\s*[（(](?:出典|Source)[)）].*$\n?", re.M)     # 書き手が原稿に書いた出典の行
 
 
 def fill_notes(work: Path, src: Path):
@@ -1251,8 +1263,9 @@ def fill_notes(work: Path, src: Path):
         if n in new and TODO_LINE.search(body):
             done.append(n)
             t = new[n]
-            if SRC_LINE.search(body):   # スクリプトが表から出典の行を入れた枚は、書き手の「※（出典）」の行を外す（同じ出典が2回出た。12-09 の輪読版の4〜14枚目）
-                t = WRITER_SRC.sub("", t).strip()
+            got = [l for l in body.splitlines() if SRC_LINE.match(l)]
+            if got:   # スクリプトが表から出典の行を入れた枚は、同じ出典を言う書き手の「※（出典）」の行を外す（同じ出典が2回出た。12-09 の輪読版の4〜14枚目）
+                t = WRITER_SRC.sub(lambda m: "" if same_source(m.group(0), got) else m.group(0), t).strip()
             body = TODO_LINE.sub(lambda _: t, body, count=1)
         return f"## {m.group(1)}\n" + body
     text = NOTE_SEC.sub(put, text)

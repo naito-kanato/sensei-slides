@@ -598,8 +598,11 @@ def quiz_links(text: str, kind: str = "memo"):
     return [("✔", "確認問題のひもづけ", f"{len(items)}問すべてにゴール・根拠の枚・解答の要素")]
 
 
-BAND_SIMILAR = 0.30   # 青帯の文の2字組みの重なり（Jaccard）。_work の33デッキでは、0.30 以上で間が3枚以内の組はほぼ全部が本当の言い直し
+BAND_SIMILAR = 0.30   # 隣の枚との青帯の文の2字組みの重なり（Jaccard）。これ以上なら言い直し（12-09 の輪読版の 15・16枚目は 0.32、ほかの隣どうしは 0.12 まで）
+BAND_SAME = 0.50      # 間が3枚以内なら、これ以上で言い直し（ほぼ同じ文。手元のデッキで 1.0 が3組）。0.30〜0.50 で離れた組は、
+                      # まとめの枚で大事な点をわざと繰り返していることが多いので数えない（同梱の講座の見本の10・13枚目は 0.34）
 BAND_NEAR = 3         # 何枚離れた組まで比べるか
+EN_STOP = {"the", "a", "an", "of", "to", "in", "on", "at", "and", "or", "is", "are", "be", "by", "for", "with", "it", "its", "as", "that", "this"}
 
 
 def band_texts(prs) -> dict:
@@ -615,20 +618,21 @@ def band_texts(prs) -> dict:
                 continue
             t = sh.text_frame.text.strip()
             if sh.name in ("青帯", "結論の一文") or (sh.is_placeholder and idx is not None and sh.placeholder_format.idx == idx) \
+                    or (sh.name == "結論の囲み" and sh.top is not None and sh.top / 914400 >= zemi.BOX_TOP - 0.1) \
                     or (sh.name == "見出し" and not t.startswith(("●", "■"))):
                 out[i] = t
                 break
     return out
 
 
-def similar_bands(prs, limit: float = BAND_SIMILAR, near: int = BAND_NEAR) -> list:
-    """[(枚, 枚, 重なり)]：近い枚どうしで青帯の文が似すぎている組。2字組み（英語などは語）の Jaccard。
+def similar_bands(prs, limit: float = BAND_SIMILAR, same: float = BAND_SAME, near: int = BAND_NEAR) -> list:
+    """[(枚, 枚, 重なり)]：青帯の文の言い直し。隣の枚どうしで limit 以上か、間が near 枚以内で same 以上。2字組み（英語などはよく出る語を除いた語）の Jaccard。
     12-09 の輪読版で、15枚目（小節のまとめ）と16枚目（まとめ）が同じことを言っていた（0.32。ほかの隣どうしは 0.12 まで）。"""
     import unicodedata
 
     def grams(t):
         if not any(unicodedata.east_asian_width(c) in "WF" for c in t):
-            return set(re.findall(r"[a-z0-9]+", t.lower()))
+            return set(re.findall(r"[a-z0-9]+", t.lower())) - EN_STOP
         t = re.sub(r"[\s、。，．,.・：:（）()「」『』—―\-→⇒]", "", t)
         return {t[k:k + 2] for k in range(len(t) - 1)}
     b = {i: grams(t) for i, t in band_texts(prs).items()}
@@ -637,7 +641,7 @@ def similar_bands(prs, limit: float = BAND_SIMILAR, near: int = BAND_NEAR) -> li
         for j in sorted(b):
             if i < j <= i + near and b[i] and b[j]:
                 jac = len(b[i] & b[j]) / len(b[i] | b[j])
-                if jac >= limit:
+                if jac >= (limit if j == i + 1 else same):
                     out.append((i, j, round(jac, 2)))
     return out
 
