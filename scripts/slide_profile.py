@@ -143,8 +143,9 @@ def author(p):
         import language as LG
         course, total = p["_course"]
         who = named("学習者の名前")
-        if LG.is_japanese(option(p, LANG_KEY)):
-            head = f"{course}（全{total}回）" if total else course
+        if LG.is_japanese(option(p, LANG_KEY)):   # フォルダ名の「_」は空白に、全1回は回数を書かない（表紙に「高周波_輪読（全1回）」と出た。12-09）
+            name = course.replace("_", " ")
+            head = f"{name}（全{total}回）" if total and total > 1 else name
             return named("発表者名") or (f"{head}・{who}さん向け" if who else head)
         name = course.replace("_", " ")
         head = f"{name} ({total} lecture{'s' if total != 1 else ''})" if total else name

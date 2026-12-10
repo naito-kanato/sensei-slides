@@ -28,6 +28,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_done import vague_sources  # noqa: E402
+import check_layout  # noqa: E402  字数の目安（TEXT_AIM）はここの1か所から
 
 BODY_MIN, BODY_MAX = 10, 15                  # 講座の1回の本文の枚数（references/course.md の既定）
 
@@ -556,14 +557,14 @@ def thin_amount(rows, talk=False, what="設計メモ2節"):
     if not body:
         return None
     if bare:
-        aim = "80〜120字" if talk else "100〜150字"
+        aim = check_layout.TALK_AMOUNT["TEXT_AIM"] if talk else check_layout.COURSE_AMOUNT["TEXT_AIM"]   # 目安は check_layout の1か所から
         return ("✘", "本文の量", f"要点の字数が {floor}字未満の本文の枚：{'・'.join(bare[:10])}"
                 + (f"（ほかに {AMOUNT_MIN}字未満：{'・'.join(short[:10])}）" if short else "")
                 + f"。画面だけでは何の話か分からない。{what}の要点を 1枚 {aim}に：「見出し：中身」の中身に、根拠の数値・理由・例・限りまで書く"
                 "（言い換えや中身の無い句で埋めない。文字が少ないのが形の枚なら、図で見せるものを「大きな数字」か「図が主役」に）")
     if short:
         return ("△", "本文の量", f"要点の字数が {AMOUNT_MIN}字未満の枚：{'・'.join(short[:10])}。要点はそのまま画面に載る。"
-                "学習者が画面だけで概要をつかめるよう、1枚 100〜150字に：「見出し：中身」の中身に、根拠の数値・理由・例・限りまで書く"
+                "学習者が画面だけで概要をつかめるよう、1枚 " + check_layout.COURSE_AMOUNT["TEXT_AIM"] + "に：「見出し：中身」の中身に、根拠の数値・理由・例・限りまで書く"
                 "（言い換えや中身の無い句で埋めない）")
     return ("✔", "本文の量", f"本文 {body}枚のうち、要点が {AMOUNT_MIN}字未満の枚は {len(short)}枚")
 

@@ -357,7 +357,7 @@ def main(argv=None):
     # 構成案・設計メモどおりに組んだか（渡す前の確認と同じ項目。仕上げの1周目で気づけるように）
     import check_done
     PLAN_ITEMS = ("役割と結論", "図の案どおりか", "図の無いスライド", "本文の形", "流れ図の数", "スライドの型",
-                  "原稿と図の色")   # 原稿の「赤い棒」が画面では青い、を組んだその場で直せるように（check_colors.py）
+                  "原稿と図の色", "青帯の言い直し")   # 原稿の「赤い棒」が画面では青い、を組んだその場で直せるように（check_colors.py）
     try:
         plan_rows = [(mk, item, msg) for mk, item, msg in check_done.check(pptx, work, record=False)
                      if item in PLAN_ITEMS and mk in ("✘", "△")]

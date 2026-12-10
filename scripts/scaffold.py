@@ -34,8 +34,8 @@ EMPTY = ("", "—", "-", "－", "なし")
 
 
 def q(s: str) -> str:
-    """Python の文字列の中身に（" と \\ を逃がす）。"""
-    return (s or "").replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+    """Python の文字列の中身に（" と \\ と改行を逃がす）。設計メモの文がコードの記号として入らないように（fit_estimate が exec する）。"""
+    return (s or "").replace("\\", "\\\\").replace('"', '\\"').replace("\r", "").replace("\n", "\\n")
 
 
 def items_of(cell: str):
@@ -559,8 +559,8 @@ def figs_py(work: Path, rows, text: str) -> str:
         L.append("")
         if vals:
             unit = d["fields"].get("単位", "")
-            unit = (re.match(r"[^\s（(／/、,]*", unit.strip()).group(0) or "")   # 「cm（何の深さ）」→「cm」
-            unit = "%" if unit in ("％", "%") else ("" if len(unit) > 4 else unit)
+            unit = (re.match(r"[^\s（(／、,]*", unit.strip()).group(0) or "")   # 「cm（何の深さ）」→「cm」（ASCII の / は単位の中：zW/√Hz が「zW」になった。12-09）
+            unit = "%" if unit in ("％", "%") else ("" if len(unit) > 8 else unit)
             tail = d["fields"].get("驚き", "").split("実際")[-1]   # 驚きの文で「実際」のあとに先に出る値の棒を強調（ラベルは前半にも出る）
             pos = sorted((tail.find(f"{v:g}"), i) for i, (_, v) in enumerate(vals) if tail.find(f"{v:g}") >= 0)
             hi = pos[0][1] if pos else next((i for i, (lab, _) in enumerate(vals) if lab and lab in tail), None)
@@ -814,6 +814,9 @@ def note_phrases(text: str = "") -> dict:
         return NOTE_PHRASES["ja"]
 
 
+WORK_FILE = re.compile(r"`|(?<![\w/.:])(?:00_README|memo|script|notes|outline|data_\d+|memo_review)\.md\b")   # 作業用のファイル（URL の中は除く）
+
+
 def note_sources(text: str, cells: str) -> list:
     """本文の要点・図の案の〔事実N〕〔データN〕から、3節・3b節の出典の「※ 出典：…」の行（スクリプトが原稿に入れる）。"""
     out = []
@@ -837,8 +840,10 @@ def note_sources(text: str, cells: str) -> list:
         else:
             continue
         src = clean_source(src)
+        if not src or src.strip("「」 ") in ("一般", "general", "—", "-") or WORK_FILE.search(src):
+            continue   # 「一般」（確かめの欄の値）と作業用のファイル名（`00_README.md` など）は出典の行にしない（12-09 の輪読版の原稿に出た）
         line = note_phrases(text)["src"].format(src)
-        if src and line not in out:
+        if line not in out:
             out.append(line)
     return out
 
@@ -1229,6 +1234,10 @@ def spoken(text: str, src_tags: bool = False) -> str:
     return t.strip()
 
 
+SRC_LINE = re.compile(r"^\s*※ 出典：", re.M)                        # スクリプトが入れた出典の行（note_sources）
+WRITER_SRC = re.compile(r"^\s*※\s*[（(]出典[)）].*$\n?", re.M)     # 書き手が原稿に書いた出典の行
+
+
 def fill_notes(work: Path, src: Path):
     """「## N」ごとの原稿を、notes.md のその枚の TODO の行に入れる（ほかの行はそのまま）。入れた枚と、まだ TODO の枚を返す。"""
     f = work / "notes.md"
@@ -1241,7 +1250,10 @@ def fill_notes(work: Path, src: Path):
         n, body = int(m.group(1)), m.group(2)
         if n in new and TODO_LINE.search(body):
             done.append(n)
-            body = TODO_LINE.sub(lambda _: new[n], body, count=1)
+            t = new[n]
+            if SRC_LINE.search(body):   # スクリプトが表から出典の行を入れた枚は、書き手の「※（出典）」の行を外す（同じ出典が2回出た。12-09 の輪読版の4〜14枚目）
+                t = WRITER_SRC.sub("", t).strip()
+            body = TODO_LINE.sub(lambda _: t, body, count=1)
         return f"## {m.group(1)}\n" + body
     text = NOTE_SEC.sub(put, text)
     f.write_text(text, encoding="utf-8")

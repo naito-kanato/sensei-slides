@@ -1,8 +1,9 @@
 # sensei-slides の Python 依存（pip install -r requirements.txt）
 # PowerPoint 本体（Windows）は render_check.ps1 / export_pdf.ps1 だけが使う。pptx の生成はこれだけで動く。
-python-pptx
-PyMuPDF>=1.24.3
-Pillow
-matplotlib
-numpy
+# 版の上限：大きな版（API が変わりうる）が出ても、確かめるまでは入れない
+python-pptx>=1.0,<2
+PyMuPDF>=1.24.3,<2
+Pillow>=10,<13
+matplotlib>=3.8,<4
+numpy>=1.26,<3
 # scipy は figkit.random_network（ガラスの網目の図）だけが使う。要るときだけ入れる

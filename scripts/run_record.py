@@ -56,7 +56,7 @@ def _inside(cwd, root: Path | None) -> bool:
         return False
 
 
-def _since(work: Path) -> float:
+def start_time(work: Path) -> float:
     ts = [p.stat().st_mtime for p in Path(work).rglob("*") if p.is_file()]
     return (min(ts) if ts else time.time()) - LOOKBACK_DAYS * 86400
 
@@ -351,7 +351,7 @@ def antigravity_rows(work: Path, since: float, root_dir: Path | None = None):
 
 
 def collect(work: Path, since: float | None = None, any_cwd: bool = False):
-    since = _since(work) if since is None else since
+    since = start_time(work) if since is None else since
     root_dir = None if any_cwd else project_root(work)
     rows = claude_rows(work, since, root_dir) + codex_rows(work, since, root_dir) + antigravity_rows(work, since, root_dir)
     rows.sort(key=lambda r: (r["kind"] != "メイン", r["start"] or 0))

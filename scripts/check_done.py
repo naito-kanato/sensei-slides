@@ -301,6 +301,11 @@ def check(pptx: Path, work: Path | None, record: bool = True):
         res.append(("✘" if bad_roles else "✔", "役割と結論",
                     "；".join(f"[{i}] {m}" for i, m in bad_roles[:6]) if bad_roles
                     else f"{psrc.name} の役割どおり（本文の枚には結論の一文、ほかの枚には無い）"))
+        twins = structures.similar_bands(prs)
+        res.append(("△" if twins else "✔", "青帯の言い直し",
+                    "；".join(f"{i}枚目と{j}枚目の青帯が似ている（重なり {x}）" for i, j, x in twins[:4])
+                    + "。同じことを2回言っていないか（まとめの枚と最後の本文の枚に多い）：1枚にまとめるか、片方を次の段（答え・持ち帰ること）に進める"
+                    if twins else "近い枚どうしで同じ結論を言い直していない"))
     elif psrc:   # 構成案・設計メモはあるのに役割の列が無い（質問回答のデッキは対象外）
         res.append(("✘", "役割と結論", f"{psrc.name} の表に「役割」の列が無い（枚ごとに {'・'.join(structures.ROLES)} から選ぶ）"))
 

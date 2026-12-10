@@ -76,7 +76,7 @@ def usage_line(work: Path):
     """この作業フォルダを扱った Codex の会話で、枠の％がいくつ動いたか（記録が無ければ None）。"""
     try:
         import run_record
-        rows = run_record.codex_rows(work, run_record._since(work), run_record.project_root(work))
+        rows = run_record.codex_rows(work, run_record.start_time(work), run_record.project_root(work))
     except Exception:
         return None
     import budget

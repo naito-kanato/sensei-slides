@@ -575,7 +575,15 @@ def quiz_links(text: str, kind: str = "memo"):
     badslide = [k for k, v in items.items() if v[2] is not None and body and v[2] not in body]
     fewel = [k for k, v in items.items() if len(v[4]) < 2]
     missing_goal = [g for g in range(1, goals + 1) if not any(v[1] == g for v in items.values())] if goals else []
+    by_slide = {}
+    for k, v in items.items():   # 題の問いの問題（まとめの枚に戻る）は除く
+        if v[2] is not None and "題の問い" not in v[0]:
+            by_slide.setdefault(v[2], []).append(k)
+    same = {s: ks for s, ks in by_slide.items() if len(ks) > 1}
     notes = []
+    if same:   # 12-09 の輪読版：1-2 と 1-5 がどちらも7枚目の式(8.9)の2乗則を問うていた
+        notes.append("根拠の枚が同じ問題：" + "、".join(f"{'・'.join(ks)}（{s}枚目）" for s, ks in same.items())
+                     + "。同じことを2回問うていないか（別の枚の要点を問う問題に替えるか、違う型で問うなら解答の要素を分ける）")
     if notag:
         notes.append(f"問題に〔ゴールN・M枚目〕が無い：{'・'.join(notag)}")
     if badslide:
@@ -588,6 +596,50 @@ def quiz_links(text: str, kind: str = "memo"):
         return [("△", "確認問題のひもづけ", "。".join(notes) + "（6節。問題の後ろに〔ゴール1・2枚目〕、解答の後ろに〔要素：…／…〕。"
                  "カードが、解答の原稿で戻る枚と、削ってはいけない要素を書き手に渡す）")]
     return [("✔", "確認問題のひもづけ", f"{len(items)}問すべてにゴール・根拠の枚・解答の要素")]
+
+
+BAND_SIMILAR = 0.30   # 青帯の文の2字組みの重なり（Jaccard）。_work の33デッキでは、0.30 以上で間が3枚以内の組はほぼ全部が本当の言い直し
+BAND_NEAR = 3         # 何枚離れた組まで比べるか
+
+
+def band_texts(prs) -> dict:
+    """{枚: 結論の一文}：下の帯（枠・「青帯」・「結論の一文」）か、上の結論の一文（●■で始まらない「見出し」）。zemi.has_conclusion と同じ置き場。"""
+    import zemi
+    out = {}
+    for i, sl in enumerate(prs.slides, 1):
+        if getattr(sl, "name", "") == zemi.PLAIN_MARK or sl.slide_layout.name == zemi.PLAIN_LAYOUT_NAME:
+            continue
+        idx = zemi.band_placeholder_idx(sl.slide_layout, prs.slide_height)
+        for sh in sl.shapes:
+            if not (getattr(sh, "has_text_frame", False) and sh.has_text_frame and sh.text_frame.text.strip()):
+                continue
+            t = sh.text_frame.text.strip()
+            if sh.name in ("青帯", "結論の一文") or (sh.is_placeholder and idx is not None and sh.placeholder_format.idx == idx) \
+                    or (sh.name == "見出し" and not t.startswith(("●", "■"))):
+                out[i] = t
+                break
+    return out
+
+
+def similar_bands(prs, limit: float = BAND_SIMILAR, near: int = BAND_NEAR) -> list:
+    """[(枚, 枚, 重なり)]：近い枚どうしで青帯の文が似すぎている組。2字組み（英語などは語）の Jaccard。
+    12-09 の輪読版で、15枚目（小節のまとめ）と16枚目（まとめ）が同じことを言っていた（0.32。ほかの隣どうしは 0.12 まで）。"""
+    import unicodedata
+
+    def grams(t):
+        if not any(unicodedata.east_asian_width(c) in "WF" for c in t):
+            return set(re.findall(r"[a-z0-9]+", t.lower()))
+        t = re.sub(r"[\s、。，．,.・：:（）()「」『』—―\-→⇒]", "", t)
+        return {t[k:k + 2] for k in range(len(t) - 1)}
+    b = {i: grams(t) for i, t in band_texts(prs).items()}
+    out = []
+    for i in sorted(b):
+        for j in sorted(b):
+            if i < j <= i + near and b[i] and b[j]:
+                jac = len(b[i] & b[j]) / len(b[i] | b[j])
+                if jac >= limit:
+                    out.append((i, j, round(jac, 2)))
+    return out
 
 
 def role_mismatches(prs, roles: dict):

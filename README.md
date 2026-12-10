@@ -42,7 +42,7 @@ The samples were not picked for quality: we chose a topic, asked once in English
 
 ## Same request, without the skill
 
-We gave the talk sample's request (same paper, same audience, 20 minutes) to an AI agent without the skill, once in English and once in Japanese. Only two lines changed: "use your own design" instead of the template, and "put a read-aloud script in the speaker notes", so that both decks come with a script. Each deck was then scored on a 100-point rubric for how easily the audience can follow: what they don't know yet, links between slides, how much is on each slide, figures and labels, and the conclusion. Two AI raters scored each deck without knowing how it was made, and the table shows their average. One run each.
+We gave the talk sample's request (same paper, same audience, 20 minutes) to an AI agent without the skill, once in English and once in Japanese. Only two lines changed: "use your own design" instead of the template, and "put a read-aloud script in the speaker notes", so that both decks come with a script. Each deck was then scored on a 100-point rubric for how easily the audience can follow: what they don't know yet, links between slides, how much is on each slide, figures and labels, and the conclusion. Two AI raters scored each deck without knowing how it was made, and the table shows their average. One run each, with no human raters; the rubric is close to the ideas behind this skill, so take the numbers as a rough guide.
 
 | | Without the skill | sensei-slides |
 |---|---|---|

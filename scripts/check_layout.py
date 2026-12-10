@@ -56,7 +56,7 @@ if hasattr(sys.stdout, "reconfigure"):  # cp932 の端末でも 𝑑 などの�
 PT = 72.0
 BAND_TOP = 487.0        # 青帯の上端 (pt)
 MARGIN = 0.25 * PT
-TEXT_TARGET_CHARS = 140  # これを超えたら「目安超え」（目安は80〜120字。2026-11-13 に狭めた：3本の比べで文が多いと減点され、AI は引き算が苦手。前の目安は80〜120字。輪読・論文紹介の実際のデッキの実測：中央値 120字前後、多い1割が170字超）
+TEXT_TARGET_CHARS = 140  # これを超えたら「目安超え」（目安は TEXT_AIM。2026-11-13 に狭めた：3本の比べで文が多いと減点され、AI は引き算が苦手。輪読・論文紹介の実際のデッキの実測：中央値 120字前後、多い1割が170字超）
 TEXT_TARGET_LINES = 8    # これを超えたら「目安超え」
 TEXT_MAX_CHARS = 170     # 本文の字数の上限（前は実測の最大 約210字。狭めた）
 TEXT_MIN_CHARS = 60      # 本文の枚で、これより少なければ「本文が少ない」（見本の中央値は 90〜100字。1行だけの枚が出た）
@@ -585,6 +585,9 @@ SOURCE_NOTE = re.compile(r"資料外|(?:発表者|講師)の(?:計算|概算|読
 SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺"
 
 
+RAW_SUB = re.compile(r"(?<![\w/.\\-])[A-Za-zα-ωΑ-Ωµ][₀-₉⁰-⁹²³]?_[A-Za-z0-9]{1,3}(?![\w])")   # 下付きにならず「_」のまま残った添字
+
+
 def text_marks(pptx_path):
     """スライド番号 → {"notes": [出どころの断りのある行], "subs": [下付きになっていない文字（x²n の n）]}。pptx が読めなければ空。
     subs は、文字の右肩（⁻¹ や ^{…}）のすぐ後ろに、下付きでない小文字1字が続く所（前は英字。10⁻⁵m のような単位と、p(θ) のような関数は数えない）。
@@ -605,6 +608,8 @@ def text_marks(pptx_path):
                 mo = SOURCE_NOTE.search(t)
                 if mo:   # 断りの前後だけ（行の頭の出典名で切れて、断りが見えなかった）
                     notes.append(("…" if mo.start() > 10 else "") + t[max(0, mo.start() - 10):mo.end() + 4].strip())
+                bare = re.sub(r"\S*(?:://|www\.)\S*", " ", t)   # URL の中の「_」は数えない
+                subs += RAW_SUB.findall(bare)   # 「I_b」「V_D」「ν_J」：下付きの書き方（_{…}）を使わず「_」のまま出た（12-09 の輪読版）
                 chars = []   # (文字, 右肩か, 下付きか)
                 for r in para.runs:
                     bl = int(r._r.rPr.get("baseline", "0")) if r._r.rPr is not None else 0
