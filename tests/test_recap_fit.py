@@ -57,7 +57,8 @@ def test_wrap_fit_uses_fewest_lines_and_avoids_bad_breaks():
         assert not any(ln.startswith(("を", "の", "が", "、", "・", "）")) for ln in out), out
     q = wrap_fit("直流の特性で読む接合で、どうやって高周波を測り・混ぜ・電圧を決めるのか？", 4.9, 24).split("\n")
     assert q[0].endswith("、"), q            # 「、」の後ろで折る
-    assert any("測り・混ぜ・電圧" in ln for ln in q), q   # 「・」の並びは1行に
+    if text_width_pt(parse_markup("測り・混ぜ・電圧を決めるのか？"), 24) / 72.0 <= 4.9 - 2 * INSET_X:
+        assert any("測り・混ぜ・電圧" in ln for ln in q), q   # 「・」の並びは1行に（3行で入るとき。MS PGothic より広い書体では入らない）
 
 
 def test_recap_reflows_manual_break_and_keeps_words():

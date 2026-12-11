@@ -35,10 +35,13 @@ def keep_body_rows(memo, n):
     memo.write_text("".join(out), encoding="utf-8")
 
 
-def test_example_memo_is_ready(memo):
+def test_example_memo_is_ready(memo, has_ref_font):
     assert cm.body_rows(memo.read_text(encoding="utf-8"))[0] == "あなたの予想"
     assert len(cm.body_rows(memo.read_text(encoding="utf-8"))) == 11    # 表紙・まとめ・確認問題・解答の行は数えない
-    assert set(marks(cm.check(memo)).values()) <= {"✔", "・"}   # 「・」＝レビュー前（memo_review.md を写していない）
+    res = marks(cm.check(memo))
+    if not has_ref_font:   # 入りの見込みは MS PGothic の字の幅で測る。無い環境では代わりの書体で広めに出る（conftest の has_ref_font）
+        res = {k: v for k, v in res.items() if not k.startswith("入りの見込み")}
+    assert set(res.values()) <= {"✔", "・"}   # 「・」＝レビュー前（memo_review.md を写していない）
     assert cm.main([str(memo)]) == 0
 
 

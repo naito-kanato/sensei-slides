@@ -32,6 +32,20 @@ def root():
 
 
 @pytest.fixture(scope="session")
+def has_ref_font():
+    """同梱のテンプレートの和文の書体（MS PGothic）があるか。
+
+    入るか・はみ出すかの判定は、この書体の字の幅で PowerPoint と突き合わせて決めた。無い環境（Linux の CI など）では
+    代わりの書体（Noto Sans CJK など。かなが全角の幅で、MS PGothic より広い）で測るので、見本も「入らない見込み」に寄る。
+    その環境では、PowerPoint と同じ結果になるかの確かめだけを飛ばし、ほかの確かめは同じように行う。"""
+    import render_check_py as rp
+    try:
+        return rp.find_face("ms pgothic", False, False) is not None
+    except Exception:   # noqa: BLE001
+        return False
+
+
+@pytest.fixture(scope="session")
 def built(tmp_path_factory):
     """リポジトリの scripts・assets・examples を写し、見本（ゼミ・講座・テンプレート・型）の figs.py と build.py を走らせる。"""
     src = Path(__file__).resolve().parents[1]

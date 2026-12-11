@@ -178,9 +178,10 @@ def memo(root, tmp_path):
     return dst
 
 
-def test_memo_fit_estimate_warns_before_building(memo):
+def test_memo_fit_estimate_warns_before_building(memo, has_ref_font):
     """設計メモの時点で、骨組みと同じ部品・幅で組んで、本文の場所に入らない枚を △（✘ にはしない）で出す。"""
-    assert dict((i, m) for m, i, _ in cm.check(memo))["入りの見込み"] == "✔"   # 見本は入る
+    if has_ref_font:   # 見本は入る（MS PGothic の字の幅で。無い環境では代わりの書体で広めに出る。conftest の has_ref_font）
+        assert dict((i, m) for m, i, _ in cm.check(memo))["入りの見込み"] == "✔"
     text = memo.read_text(encoding="utf-8")
     rows = [l for l in text.splitlines() if re.match(r"\|\s*4\s*\|", l)]
     assert rows

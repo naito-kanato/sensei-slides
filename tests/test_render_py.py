@@ -180,7 +180,7 @@ def test_images_and_slide_number(tmp_path):
     assert lo < 128 < hi                                     # 白一色ではない
 
 
-def test_examples_render_like_powerpoint(built, tmp_path, capsys):
+def test_examples_render_like_powerpoint(built, tmp_path, capsys, has_ref_font):
     """講座の見本を新しい描画で描くと、PowerPoint と同じく ERROR 0（作者の手元で PowerPoint と突き合わせたときの結果）。"""
     for pptx, n in ((built / "examples" / "course" / "AI活用講座" / "01_生成AIは何をしているか_スライド.pptx", 17),):
         out = tmp_path / pptx.stem
@@ -192,6 +192,8 @@ def test_examples_render_like_powerpoint(built, tmp_path, capsys):
         assert len(list(out.glob("slide-*.png"))) == n
         # 全ての文字の図形に範囲がある（ps1 と同じく、表・グループの中は対象外）
         assert all(s["tw"] is not None for s in data["shapes"] if s["text"])
+        if not has_ref_font:   # ERROR 0 は MS PGothic の字の幅で PowerPoint と突き合わせた結果（conftest の has_ref_font）
+            pytest.skip("MS PGothic が無いので、PowerPoint と同じ ERROR 0 になるかは確かめない（描けることまでは確かめた）")
         capsys.readouterr()
         assert check_layout.main(str(out / "shapes.json"), str(pptx)) == 0
         out_text = capsys.readouterr().out

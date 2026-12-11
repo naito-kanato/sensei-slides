@@ -2828,8 +2828,8 @@ def wrap_fit(text: str, width: float, size: float, _depth: int = 0, reflow: bool
             c = 0.0
         elif b in "（「『(" and paren == 0:
             c = 1.0
-        elif text[max(0, k - 2):k] in ("から", "まで", "ので", "ため", "より") or a == " ":
-            c = 0.5
+        elif text[max(0, k - 2):k] in ("から", "まで", "ので", "ため", "より") or (a == " " and not re.match(r"[ぁ-ん]", b)):
+            c = 0.5   # 空白の後ろでも、かな（「I₀ の下がり」の の）から行を始めない：助詞が行の頭に来る（Noto Sans CJK の幅で出た）
         elif a == "・":
             c = 2.5   # 「測り・混ぜ・電圧」のような並びは、なるべく1行に
         elif a in "でとがはをにもへや" and not re.match(r"[ぁ-ん]", b):
