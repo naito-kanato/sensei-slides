@@ -96,10 +96,29 @@ def sourced(cells: dict) -> dict:
     return out
 
 
+URL = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://[^\s`'\"「」『』（）()、，,*|<>]*")   # 出典の欄の Web の場所（https://…/x.pdf など）
+PDF_NAME = re.compile(r"[^\s`'\"「」『』（）()、，,：:*|]+\.pdf", re.I)
+
+
+def pdf_names(text: str) -> list:
+    """文に書いてある PDF の名前（手元のファイルの候補）。Web の場所（URL）は先に外す。
+    「https://host/a/b.pdf」は「:」で切れて「//host/a/b.pdf」になり、Windows はこれを共有フォルダ（\\\\host\\a\\b.pdf）として
+    ネットワークへ探しに行く。設計メモの3節の出典に PDF への URL がある講座で、ここで OSError（WinError 1920）になり図の下書きが止まった。"""
+    return PDF_NAME.findall(URL.sub(" ", text or ""))
+
+
+def is_local_file(p) -> bool:
+    """手元にあるファイルか。開けない場所（つながらない共有フォルダ・使えない名前）は、無いのと同じに扱う（止めない）。"""
+    try:
+        return Path(p).is_file()
+    except (OSError, ValueError):
+        return False
+
+
 def source_pdf(work) -> str:
     """切り出す資料の PDF：設計メモ・構成案・講座の README（「資料の扱い」の行）に書いてある .pdf。見つからなければ「<資料.pdf>」。
-    名前を空けたままだと、制作の担当が前の講座や別のフォルダまで PDF を探し回った（12-03 の講座で制作の約24%）。"""
-    import re
+    名前を空けたままだと、制作の担当が前の講座や別のフォルダまで PDF を探し回った（12-03 の講座で制作の約24%）。
+    出典の URL の PDF は手元のファイルではないので見ない（pdf_names）。"""
     work = Path(work)
     root = work.parent.parent
     files = [work / "memo.md", work / "outline.md", root / re.sub(r"_\d{2}$", "", work.name) / "00_README.md"]
@@ -110,9 +129,9 @@ def source_pdf(work) -> str:
             continue
         lines = sorted(text.splitlines(), key=lambda ln: "資料" not in ln)   # 「資料」の行を先に見る
         for ln in lines:
-            for name in re.findall(r"[^\s`'\"「」（）()、，,：:*|]+\.pdf", ln, re.I):
+            for name in pdf_names(ln):
                 for cand in (Path(name), root / name, root.parent / name):
-                    if cand.is_file():
+                    if is_local_file(cand):
                         try:
                             return cand.resolve().relative_to(root.resolve()).as_posix()
                         except ValueError:

@@ -250,9 +250,10 @@ def source_text_line(course_dir, note: str = "") -> str:
     pdfs = []
     if course_dir and Path(course_dir).is_dir():
         pdfs += sorted((Path(course_dir) / "資料").rglob("*.pdf"))
-    for name in re.findall(r"[^\s`「」『』（）()：:、,]+\.pdf", note or ""):
+    import figdraft
+    for name in figdraft.pdf_names(note):   # 補足に URL の PDF（https://…/x.pdf）があっても、手元のファイルとして探さない
         p = Path(name)
-        if p.exists() and p.resolve() not in [x.resolve() for x in pdfs]:
+        if figdraft.is_local_file(p) and p.resolve() not in [x.resolve() for x in pdfs]:
             pdfs.append(p)
     if not pdfs:
         return ""
