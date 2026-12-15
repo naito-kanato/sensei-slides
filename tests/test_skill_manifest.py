@@ -25,6 +25,16 @@ def test_line_endings_do_not_count(root, tmp_path):
     """Windows で取り出したときの改行（CRLF）の違いは、書き換えとみなさない"""
     for d in ("scripts", "assets"):
         shutil.copytree(root / d, tmp_path / d, ignore=shutil.ignore_patterns("__pycache__"))
-    p = tmp_path / "scripts" / "zemi.py"
-    p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    for p in sm.targets(tmp_path):   # 文字のファイルは全部（git から LF で取り出しても、Windows で CRLF でも同じ指紋）
+        if p.suffix.lower() not in sm.BINARY:
+            p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
     assert sm.changes(tmp_path) == ([], [], [])
+    for p in sm.targets(tmp_path):
+        if p.suffix.lower() not in sm.BINARY:
+            p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n"))
+    assert sm.changes(tmp_path) == ([], [], [])
+
+
+def test_every_part_is_text_or_binary(root):
+    """部品の種類は、改行を数えない文字（TEXT）か、そのまま比べる絵・pptx（BINARY）のどちらか。どちらでもない種類を足したら、ここで止まる"""
+    assert {p.suffix.lower() for p in sm.targets(root)} <= sm.TEXT | sm.BINARY

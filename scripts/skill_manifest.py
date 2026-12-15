@@ -12,7 +12,8 @@ from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[1]
 MANIFEST = SKILL / "scripts" / "MANIFEST.txt"
-TEXT = {".py", ".ps1", ".md", ".rules", ".txt", ".json"}
+TEXT = {".py", ".ps1", ".md", ".rules", ".txt", ".json", ".js", ".bat", ".sh"}   # 改行の形（CRLF/LF）を数えない。部品に新しい種類の文字のファイルを足したらここにも（test_line_endings_do_not_count が見張る）
+BINARY = {".pptx", ".png", ".jpg", ".jpeg", ".gif"}
 
 
 def targets(root: Path = SKILL):
