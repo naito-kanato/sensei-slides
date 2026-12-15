@@ -1,0 +1,230 @@
+:root{--band:#215F99;--text:#3d3d3e;--ink:#1f2a36;--muted:#8c8c8c;--line:#e3e8ef;--bg:#f6f8fb;--card:#fff;--extra:#7a7a7a;--check:#b45309;--accent:#005AFF}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif;line-height:1.85}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 20px}
+header h1{margin:0;font-size:18px;color:var(--band)}
+header .sub{font-size:12px;color:var(--muted);margin-left:10px;font-weight:normal}
+nav{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+nav a{font-size:12px;min-width:28px;text-align:center;padding:2px 6px;border:1px solid var(--line);border-radius:4px;color:var(--text);text-decoration:none}
+nav a.on{background:var(--band);color:#fff;border-color:var(--band)}
+main{margin:0 auto;padding:14px 16px 60vh}
+section{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:22px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px;margin:0 0 18px;scroll-margin-top:96px}
+section.cur{border-color:var(--band);box-shadow:0 0 0 2px rgba(33,95,153,.15)}
+.img{position:sticky;top:110px;align-self:start}
+.img img{width:100%;display:block;border:1px solid var(--line);border-radius:4px}
+.meta{font-size:13px;color:var(--muted);margin-bottom:16px}
+h2{font-size:21px;margin:2px 0 8px;color:var(--text)}
+h2 .dot{color:var(--accent)}
+.band{display:inline-block;background:var(--band);color:#fff;font-weight:bold;font-size:15px;padding:4px 12px;border-radius:4px;margin-bottom:10px}
+/* 原稿はスライドの本文（20pt）より少し小さく、墨色でスライドの文字と見分ける（フォントはゴシックのまま。明朝はユーザーの好みでなかった）。
+   スライド画像の幅は画面幅に比例するので、文字も vw で追従させる（画像列≈画面の62%、20pt≈スライド幅の2.1% ⇒ 本文≈1.3vw） */
+.notes{color:var(--ink)}
+.notes p{margin:0 0 .7em;font-size:clamp(13px,1.0vw,18px);line-height:1.9}
+.notes p.extra{color:var(--extra);font-size:.88em}
+.notes p.fig{color:var(--extra);font-size:.88em}
+.notes p.check{color:var(--check)}
+.notes .tag{font-size:12px;border:1px solid currentColor;border-radius:3px;padding:0 4px;margin-right:6px;white-space:nowrap}
+.notes p.empty{color:var(--muted)}
+.notes p.aside{font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif;color:var(--extra);font-size:clamp(12px,.82vw,14.5px);line-height:1.7;border-left:3px solid var(--line);padding-left:10px;margin-top:.9em}
+.notes details.src{margin-top:.9em;color:var(--extra);font-size:clamp(12px,.82vw,14.5px)}
+.notes details.src summary{cursor:pointer;width:max-content}
+.notes details.src p.aside{margin:.4em 0 0}
+.notes p.aside.check{color:var(--check);border-left-color:#f3c48b}
+.help{font-size:12px;color:var(--muted);margin-left:auto}
+/* ---- コメント機能 ---- */
+:root{--cm:#c2410c;--cmbg:#fff1d6}
+.navrow{display:flex;align-items:flex-start;gap:12px;margin-top:6px}
+.navrow nav{flex:1;margin-top:0}
+.tools{display:flex;gap:6px;flex-shrink:0}
+.tools button,.cm-pop button,.cm-panel button{font:inherit;font-size:12px;line-height:1.6;padding:2px 10px;border:1px solid #cfd6e0;border-radius:4px;background:#fff;color:var(--text);cursor:pointer}
+.tools button:hover,.cm-pop button:hover,.cm-panel button:hover{border-color:var(--band)}
+.tools button.on{background:var(--cm);border-color:var(--cm);color:#fff}
+.tools kbd{font-family:inherit;font-size:11px;opacity:.75;margin-left:4px}
+.cm-banner{display:none;margin-top:6px;font-size:12px;color:var(--cm);background:var(--cmbg);border-radius:4px;padding:3px 10px}
+body.cm-on .cm-banner{display:block}
+body.cm-on section{border-color:#f0c99a}
+.shot{position:relative;user-select:none}
+body.cm-on .shot{cursor:crosshair}
+.cm-layer{position:absolute;inset:0}
+.cm-rect{position:absolute;border:2px solid var(--cm);background:rgba(194,65,12,.07);border-radius:2px;cursor:pointer}
+.cm-rect.tmp{border-style:dashed;pointer-events:none}
+.cm-rect::after{content:attr(data-n);position:absolute;top:-11px;left:-11px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--cm);color:#fff;font-size:11px;line-height:20px;text-align:center}
+.cm-rect.tmp::after{content:none}
+mark.cm-hl{background:var(--cmbg);color:inherit;border-bottom:2px solid #f59e0b;cursor:pointer;padding:0}
+mark.cm-hl.last::after{content:attr(data-n);font-size:10px;font-weight:bold;vertical-align:super;color:var(--cm);margin-left:1px}
+mark.cm-hl.flash,.cm-rect.flash{outline:3px solid #f59e0b;outline-offset:1px}
+body.cm-on .notes{cursor:text}
+.cm-pop{position:fixed;z-index:30;width:340px;max-width:92vw;background:#fff;border:1px solid #d0d7e2;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:10px 12px;display:none}
+.cm-pop.open{display:block}
+.cm-pop .k{font-size:12px;color:var(--muted);margin-bottom:4px}
+.cm-pop .q{font-size:12px;color:#7c5a1a;background:var(--cmbg);border-radius:4px;padding:3px 6px;max-height:4.8em;overflow:auto;margin-bottom:6px}
+.cm-pop textarea{width:100%;min-height:84px;font:inherit;font-size:14px;line-height:1.6;border:1px solid #cfd6e0;border-radius:4px;padding:6px 8px;resize:vertical}
+.cm-pop .row{display:flex;gap:6px;justify-content:flex-end;align-items:center;margin-top:6px}
+.cm-pop .row .del{margin-right:auto;color:#b91c1c}
+.cm-pop .hint{font-size:11px;color:var(--muted);margin-right:auto}
+.cm-panel{position:fixed;top:0;right:0;bottom:0;width:min(var(--listw),92vw);z-index:25;background:#fff;border-left:1px solid var(--line);box-shadow:-6px 0 20px rgba(0,0,0,.08);transform:translateX(105%);transition:transform .18s;display:flex;flex-direction:column}
+.cm-panel.open{transform:none}
+.cm-panel .hd{padding:10px 14px;border-bottom:1px solid var(--line)}
+.cm-panel .hd b{color:var(--band)}
+.cm-panel .hd .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.cm-panel .hd .x{float:right}
+.cm-panel .list{overflow:auto;padding:10px 14px;flex:1}
+.cm-panel .note{font-size:12px;color:var(--muted);margin:0 0 8px}
+.cm-item{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-bottom:8px;font-size:13px;line-height:1.6;cursor:pointer}
+.cm-item:hover{border-color:var(--band)}
+.cm-item .k{font-size:12px;color:var(--muted)}
+.cm-item .k b{color:var(--cm)}
+.cm-item .q{font-size:12px;color:#7c5a1a;margin:2px 0}
+.cm-item .lost{color:#b91c1c;font-size:12px}
+.cm-item .t{white-space:pre-wrap;color:var(--ink)}
+/* ---- 答え（右のサイドバーにコメントと1組。answers_add.py がページに入れる） ---- */
+:root{--ok:#3f8a36;--okbg:#e6f4e3;--listw:440px;--ls:1}
+@media (min-width:900px){body.panel-open header,body.panel-open main{margin-right:var(--listw)}}
+@media (max-width:899px){header{padding-right:104px!important}header h1{cursor:pointer;font-size:16px}header h1::after{content:" ▾";font-size:12px;color:var(--muted)}header.open h1::after{content:" ▴"}header:not(.open) .sub,header:not(.open) .help,header:not(.open) nav{display:none}header.open .sub{display:block;margin-left:0}.navrow{flex-wrap:wrap;margin-top:0}.tools{position:absolute;top:6px;right:8px;flex-direction:column;gap:3px}.tools button{font-size:11px;line-height:1.5;padding:1px 8px}.cm-panel{top:auto;left:0;width:100%;height:62vh;border-left:none;border-top:1px solid var(--line);border-radius:12px 12px 0 0;transform:translateY(105%)}#cm-grip{display:none}}
+.cm-filt{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.cm-panel .cm-filt button.on{background:var(--band);border-color:var(--band);color:#fff}
+.cm-item.sel{border-color:var(--band);box-shadow:0 0 0 2px rgba(33,95,153,.15)}
+.cm-item.page{background:#fafafa}
+.cm-item.st-ans .k b,.cm-item.st-unread .k b{color:var(--ok)}
+.cm-item .tagn{margin-left:6px;font-size:11px;color:var(--cm);border:1px solid currentColor;border-radius:3px;padding:0 4px}
+.cm-item .pg{font-size:11px;color:var(--muted);margin-top:4px}
+.cm-item .acts{margin-top:4px;text-align:right}
+.ans{margin-top:6px;border-top:1px dashed var(--line);padding-top:4px}
+.cm-panel .ans-h{display:flex;gap:6px;align-items:baseline;width:100%;text-align:left;border:none;background:none;padding:2px 0;cursor:pointer;font-size:13px}
+.cm-panel .ans-h::before{content:'▸';color:var(--muted)}
+.cm-panel .ans.open .ans-h::before{content:'▾'}
+.ans-h b{color:var(--ok);flex-shrink:0}
+.ans-h .sum{color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1;min-width:0}
+.ans.open .ans-h .sum{display:none}
+.ans-h .new{font-size:11px;color:#fff;background:var(--accent);border-radius:8px;padding:0 6px;flex-shrink:0}
+.ans-h .figmark{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:0 4px;flex-shrink:0}
+.ans-b{display:none;color:var(--ink);font-size:13.5px;line-height:1.75;background:#f3f8f1;border-left:3px solid #6aa84f;border-radius:3px;padding:6px 10px;margin-top:4px}
+.ans.open .ans-b{display:block}
+.ans-b p{margin:0 0 .4em}
+.ans-b p.aside{color:var(--extra);font-size:12px}
+.ans-fig{display:block;max-width:100%;max-height:260px;width:auto;height:auto;margin:6px auto 2px;border:1px solid var(--line);border-radius:4px;background:#fff;cursor:zoom-in}
+mark.cm-hl.st-ans,mark.cm-hl.st-unread{background:var(--okbg);border-bottom-color:#5aa350}
+mark.cm-hl.st-ans.last::after{color:var(--ok)}
+mark.cm-hl.st-unread.last::after{color:var(--accent)}
+.cm-rect.st-ans,.cm-rect.st-unread{border-color:#5aa350;background:rgba(90,163,80,.08)}
+.cm-rect.st-ans::after{background:#5aa350}
+.cm-rect.st-unread::after{background:var(--accent)}
+.qa-badge{font:inherit;font-size:12px;margin-left:8px;padding:1px 8px;border:1px solid #5aa350;border-radius:4px;background:var(--okbg);color:var(--ok);cursor:pointer}
+.cm-zoom{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;cursor:zoom-out}
+.cm-zoom.open{display:flex}
+.cm-zoom img{max-width:94vw;max-height:92vh;background:#fff;border-radius:6px}
+/* 動かせる図（答えの js）：図は canvas、その下につまみの列（▶・名前・つまみ・値）。図の幅は、高さが一覧の図の上限（260px）に収まるように、図の横÷縦（--ar）から決める */
+.jsbox{--ar:1.6}
+.ans-shot.jsw{width:min(100%,calc(260px*var(--ls)*var(--ar)))}
+.ans-shot.jsw .ans-fig{display:block;width:100%;height:auto;max-height:none}
+canvas.ans-fig{background:#fff;cursor:zoom-in}
+body.cm-on .ans-shot canvas.ans-fig{cursor:crosshair}
+.jsctl{width:min(100%,calc(260px*var(--ls)*var(--ar)));margin:2px auto 6px;font-size:calc(12px*var(--ls));color:var(--muted)}
+.jsrow{display:flex;align-items:center;gap:8px;margin:2px 0;cursor:default}
+.jsrow .jsplay{flex:none;width:26px;height:22px;padding:0;border:1px solid #cfd6e0;border-radius:4px;background:#fff;color:var(--ink);font-size:11px;line-height:1;cursor:pointer}
+.jsrow .jsplay.none{border:0;background:none}
+.jsrow .jsl{flex:none;max-width:46%}
+.jsrow input[type=range]{flex:1;min-width:60px;accent-color:var(--band);cursor:pointer}
+.jsrow output{flex:none;min-width:2.6em;text-align:right;font-variant-numeric:tabular-nums}
+.jsrow output:empty{display:none}
+.figwait{display:block;text-align:center;font-size:calc(11px*var(--ls));color:var(--muted)}
+.cm-zoom .jsbig{display:none;width:min(1100px,94vw,calc((100vh - 170px)*var(--ar,1.5)));cursor:default}
+.cm-zoom .jsbig canvas{display:block;width:100%;height:auto;background:#fff;border-radius:6px}
+.cm-zoom .jsbig .jsctl{width:auto;margin:10px 0 0;padding:8px 12px;border-radius:6px;background:#fff;color:var(--ink);font-size:14px}
+.cm-toast{position:fixed;right:16px;bottom:16px;z-index:40;max-width:min(460px,92vw);background:#1f2a36;color:#fff;font-size:13px;line-height:1.6;padding:8px 14px;border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.2);opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+.cm-toast.open{opacity:1;transform:none}
+/* 確認問題に答える欄 */
+.qa{margin-top:18px;border-top:1px dashed var(--line);padding-top:12px}
+.qa-h{font-size:13px;color:var(--band);font-weight:bold;margin-bottom:8px}
+.qa-row{margin-bottom:10px}
+.qa-btn{font:inherit;font-size:13px;padding:3px 12px;border:1px solid var(--band);border-radius:4px;background:#fff;color:var(--band);cursor:pointer}
+.qa-btn:hover{background:#eef4fb}
+.qa-btn.done{border-color:#cfd6e0;color:var(--muted)}
+.qa-ans{white-space:pre-wrap;font-size:14px;line-height:1.7;color:var(--ink);background:#f3f8f1;border-left:3px solid #6aa84f;border-radius:3px;padding:4px 10px;margin-top:5px}
+.qa-ans:empty{display:none}
+/* ライブ（live_server.py で開いているとき）：件数の横の「● ライブ」、止まった・新しい版の知らせ、回答中・順番待ちの印 */
+#live-dot{align-self:center;font-size:12px;font-weight:bold;color:var(--ok);white-space:nowrap}
+#live-dot.bad{color:#b91c1c}
+#live-dot[hidden],.live-st[hidden]{display:none}
+.live-st{margin-top:6px;font-size:12px;color:var(--ok);background:var(--okbg);border-radius:4px;padding:3px 10px}
+.live-st.bad{color:#b91c1c;background:#fde8e8;font-weight:bold}
+.live-st button{font:inherit;font-size:12px;padding:0 10px;margin-left:6px;border:1px solid var(--ok);border-radius:4px;background:#fff;color:var(--ok);cursor:pointer}
+body.live #cm-export2{display:none}
+.cm-item .tagn.work{color:var(--ok)}
+.cm-item .tagn.wait{color:var(--muted)}
+.ansload{margin-top:6px;padding:6px 10px 8px;border-left:3px solid #6aa84f;border-radius:3px;background:#f3f8f1;font-size:12px;font-weight:bold;color:var(--ok)}
+.ansload .sp{display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ansspin .8s linear infinite}
+.ansload .sk{height:8px;margin-top:7px;border-radius:4px;background:linear-gradient(90deg,#dfe9dc 25%,#c9dcc4 50%,#dfe9dc 75%);background-size:200% 100%;animation:ansshim 1.3s linear infinite}
+.ansload .sk:nth-of-type(2){width:92%}
+.ansload .sk:nth-of-type(3){width:64%}
+@keyframes ansspin{to{transform:rotate(360deg)}}
+@keyframes ansshim{from{background-position:200% 0}to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.ansload .sp,.ansload .sk{animation:none}}
+/* 答えの式：文字の並びではなく、組んだ式で出す。ansMath が TeX に近い書き方を MathML に直す（ブラウザがそのまま組む。外の部品は要らず、オフラインで開ける）。
+   [式] の行は白い帯、文の中の $…$ はその場に。答えの中の #12（#12-3）は、押すとそのコメントへ移る */
+.ans-b .fx{margin:.5em 0;padding:.45em .6em;text-align:center;color:var(--ink);background:#fff;border-radius:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.ans-b .fx .fxl+.fxl{margin-top:.4em}
+.ans-b math{font-family:"Cambria Math","STIX Two Math","Latin Modern Math",math;font-size:1.1em}
+.ans-b .fx math{font-size:1.2em}
+.ans-b math mtext{font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:.86em}
+.ans-b a.rf{color:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer;white-space:nowrap}
+.ans-b a.rf:hover{color:var(--ok)}
+/* 一覧の幅（左の縁をドラッグ。ダブルクリックで元の幅）と、一覧の文字の大きさ（A− A＋）。どちらもブラウザが覚え、ほかのデッキのページでも同じになる */
+#cm-grip{position:absolute;top:0;bottom:0;left:-5px;width:11px;cursor:ew-resize;z-index:2;touch-action:none}
+#cm-grip::after{content:"";position:absolute;top:0;bottom:0;left:4px;width:3px;background:var(--band);opacity:0;transition:opacity .15s}
+#cm-grip:hover::after,body.cm-drag #cm-grip::after{opacity:.55}
+.cm-panel:not(.open) #cm-grip{display:none}
+body.cm-drag{cursor:ew-resize;-webkit-user-select:none;user-select:none}
+body.cm-drag .cm-panel{transition:none}
+.cm-panel .hd .fs{float:right;display:flex;gap:4px;margin-right:6px}
+.cm-panel .hd .fs button{font-weight:bold;padding:2px 8px}
+.cm-panel .hd .fs button:disabled{opacity:.35;cursor:default}
+.cm-item{font-size:calc(13px*var(--ls))}
+.cm-item .k,.cm-item .q,.cm-item .lost{font-size:calc(12px*var(--ls))}
+.cm-item .tagn,.cm-item .pg{font-size:calc(11px*var(--ls))}
+.cm-panel .ans-h{font-size:calc(13px*var(--ls))}
+.ans-h .new,.ans-h .figmark{font-size:calc(11px*var(--ls))}
+.ans-b{font-size:calc(13.5px*var(--ls))}
+.ans-b p.aside{font-size:calc(12px*var(--ls))}
+.ans-fig{max-height:calc(260px*var(--ls))}
+.ansload{font-size:calc(12px*var(--ls))}
+/* コメントの目次：一覧を開いていてコメントがあるあいだ、上の枚の番号の列の代わりに出す（枚ごとに、枚の番号とコメントの番号を並べる）。
+   番号の色は本文の印と同じ：緑＝答えあり・青＝未読の答え・橙＝まだ答えなし。押すと一覧と本文がそのコメントへ移る。左の小さなボタンで枚の目次に戻せる */
+.navbox{flex:1;min-width:0;display:flex;align-items:flex-start;gap:6px}
+#snav[hidden],.ctoc[hidden],.toc-sw[hidden]{display:none}
+.toc-sw{flex:none;font:inherit;font-size:11px;line-height:1.6;margin-top:2px;padding:1px 6px;border:1px dashed #cfd6e0;border-radius:4px;background:#fff;color:var(--band);cursor:pointer;white-space:nowrap}
+.toc-sw:hover{border-color:var(--band)}
+.ctoc{position:relative;flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 3px;max-height:58px;overflow-y:auto;scrollbar-width:thin;line-height:1.5;padding:1px 2px}
+.ctoc a{text-decoration:none;cursor:pointer}
+.ctoc .g{font-size:12px;min-width:28px;text-align:center;padding:1px 6px;margin-left:8px;border:1px solid var(--line);border-radius:4px;color:var(--muted)}
+.ctoc .g:first-child{margin-left:0}
+.ctoc .g.cur{border-color:var(--band);color:var(--band);font-weight:bold}
+.ctoc .c{font-size:12px;font-weight:bold;padding:0 6px;border-radius:9px;border:1px solid transparent}
+.ctoc .c.st-ans{color:var(--ok);background:var(--okbg)}
+.ctoc .c.st-unread{color:#fff;background:var(--accent)}
+.ctoc .c.st-none{color:var(--cm);background:var(--cmbg)}
+.ctoc .c.top{border-color:currentColor}
+.ctoc .c.st-unread.top{border-color:#1f2a36}
+.ctoc .c.sel{box-shadow:0 0 0 2px rgba(33,95,153,.45)}
+.ctoc .none{font-size:12px;color:var(--muted)}
+.ctoc .c.r{font-weight:normal;font-size:11px;padding:0 4px}
+/* コメントへのコメント（追加のコメント #3-1）：もとのコメントと答えの下に、右へ下げて左に線を引く（答えの箱と見分けがつくよう 18px） */
+.cm-item .rp{margin:8px 0 0 18px;padding:4px 6px 4px 10px;border-left:2px solid #cfd6e0;cursor:pointer}
+.cm-item .rp.sel{background:#eef4fb;border-left-color:var(--band);border-radius:0 4px 4px 0}
+.cm-item .rp.flash{outline:3px solid #f59e0b;outline-offset:1px}
+.cm-item .rp.st-none .k b{color:var(--cm)}
+.cm-item .rp.st-ans .k b,.cm-item .rp.st-unread .k b{color:var(--ok)}
+.cm-item .more{margin-top:6px}
+.cm-panel .rp-add{border-style:dashed;color:var(--band)}
+.cm-item a.rf{color:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+.rgn{position:relative;overflow:hidden;width:min(180px,100%);margin:3px 0;border:1px solid var(--line);border-radius:3px;background:#fff}
+.rgn img{position:absolute;max-width:none;display:block}
+/* 答えの図：コメントモードで囲むと、その範囲への追加のコメント（囲んだ範囲は図の上に枠と番号で出す） */
+.ans-shot{position:relative;display:block;width:fit-content;max-width:100%;margin:6px auto 2px}
+.ans-shot .ans-fig{margin:0}
+.ans-shot .cm-layer{pointer-events:none}
+.ans-shot .cm-rect{pointer-events:auto}
+body.cm-on .ans-shot,body.cm-on .ans-shot .ans-fig{cursor:crosshair;-webkit-user-select:none;user-select:none}
+@media (max-width:900px){section{grid-template-columns:1fr}.img{position:static}.notes p{font-size:15px}main{padding:12px 12px 40vh}header{padding:8px 12px}}
+@media print{header{position:static}nav,.ctoc,.toc-sw,.help,.tools,.live-st,.cm-banner,.cm-pop,.cm-panel,.cm-layer,.qa-btn,.qa-badge,.cm-zoom,.jsctl{display:none}body.panel-open header,body.panel-open main{margin-right:0}mark.cm-hl{background:none;border:none}mark.cm-hl.last::after{content:none}main{padding:0}section{break-inside:avoid;break-after:page;border:none;box-shadow:none;grid-template-columns:1fr;gap:10px}.img{position:static}.img img{max-height:45vh;width:auto;margin:0 auto}body{background:#fff}}

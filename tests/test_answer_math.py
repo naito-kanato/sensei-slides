@@ -1,6 +1,6 @@
 """答えの式・#番号のリンク・一覧の幅と文字の大きさ・コメントの目次（原稿のページ。references/answer-deck.md「答えの書き方」）。
 
-答えの文の `[式]` の行と `$…$` は、ページ（notes_html.py の ansMath）が MathML に組む（外の部品は読みこまない）。
+答えの文の `[式]` の行と `$…$` は、ページ（assets/notes_page/page.js の ansMath）が MathML に組む（外の部品は読みこまない）。
 answers_add.py は、ページが組めない式（$ や { } が対でない・知らない命令）を ✘ で止め、文字で並べた式を WARN にする。
 """
 import json

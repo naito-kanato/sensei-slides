@@ -56,7 +56,7 @@ KEEP = ("id", "n", "slide", "kind", "quote", "start", "end", "prefix", "suffix",
 RKEEP = ("rn", "parent", "of", "on", "pc", "knobs")   # knobs＝動かせる図を囲んだときの、つまみの値（ページが書き出しに入れる）
 LIB = Path(__file__).resolve().parent.parent / "assets" / "jsfig.js"   # 動かせる図の描画部品
 MAX_SENT, MAX_CHARS = 5, 200
-# 答えの式で使える命令（notes_html.py の ansMath が組めるもの。足すときは両方に）
+# 答えの式で使える命令（原稿のページの assets/notes_page/page.js の ansMath が組めるもの。足すときは両方に）
 MATH_CMD = set("""frac dfrac tfrac sqrt overline bar dot ddot hat widehat tilde widetilde vec mathcal mathscr left right quad qquad text mathrm mathit mathbf operatorname
 alpha beta gamma delta epsilon varepsilon zeta eta theta kappa lambda mu nu xi pi rho sigma tau phi varphi chi psi omega
 Gamma Delta Theta Lambda Sigma Phi Psi Omega hbar infty partial ell

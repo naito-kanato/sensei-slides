@@ -22,7 +22,7 @@
 | `scripts/make_deck.py` | 図→組む→描く→検査を1回で（render_check_py.py・render_check.ps1・check_layout.py・grid.py・check_notes.py・check_colors.py をまとめて呼ぶ） |
 | `scripts/check_colors.py` | 原稿が言う色（「赤い棒」「blue line」）が、その枚の図・図形（画像の画素と図形の塗り・線。文字の色は数えない）にあるか。無ければ △「原稿と図の色」（make_deck.py・check_done.py が呼ぶ） |
 | `scripts/render_check_py.py` | PowerPoint を使わない描画（pptx だけから render_check.ps1 と同じ形の shapes.json と画像を作る。make_deck.py がふだん使う） |
-| `scripts/notes_html.py`・`set_notes.py` | 原稿HTML・notes.md を発表者ノートに入れる |
+| `scripts/notes_html.py`・`set_notes.py` | 原稿HTML（ページの骨組み・CSS・JS は `assets/notes_page/`）・notes.md を発表者ノートに入れる |
 | `scripts/budget.py` | 回数の予算：担当の起動と make_deck の回数、上限（オプション「回数の上限」「使用量の上限」） |
 | `scripts/check_done.py` | 渡す前の確認（手順7）。最後に作った記録も残す（`build_log.py`：make_deck の回数と作り直した枚、`run_record.py`：会話ごとのモデル・思考の強さ・トークン → `<work>/run_record.md`） |
 | `scripts/comments_read.py` | 原稿HTMLのコメントを読む（手順8） |
