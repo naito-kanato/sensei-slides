@@ -14,7 +14,7 @@
 依頼文を出すたびに、その担当の起動を1回と数える（budget.py。上限なら依頼文を出さずに ✘ で止まる）。
 メインが中身を確かめるだけなら --peek（数えない）。担当を起動したあと作業フォルダに何も書かれていなければ、次の起動と同じ1回とみなす。
 
-雛形の書き方：{skill}・{work}・{course}・{plan_name}・{review_name}・{n} を埋める。
+雛形の書き方：{skill}・{work}・{course}・{plan_name}・{review_name}・{n}・{script_aim}（講座の原稿の1枚の字数の目安）を埋める。
 `[節] steps 5 6 ／ tools コマンドの書き方` の行は、その手順書の節（guide.py と同じ切り方）を依頼文の終わりに写す
 （担当が guide.py を呼ぶ回数を減らす。呼ぶたびに、それまでの会話をまるごと読み直すため）。行の頭が [発表] か [講座] の行は、
 その種類のときだけ残す。[直す] の行は推論距離を直す回だけ、[測る] の行は「推論距離：測るだけ」の回だけ残す（種類の印のあとに付けてよい）。全部の担当に共通の頭（ユーザーに質問しない・scripts の中身を読まない・作業フォルダの置き場所）と、
@@ -211,10 +211,11 @@ def build(role: str, target: str, kind: str | None = None, n: str = "1", note: s
         part_note = (f"図の担当は {n_part} 人で、あなたは {k_part} 人目。描くのは {'・'.join(f'{x}枚目' for x in mine_f) or '（無し）'} の図だけ"
                      f"（`{figfile}` に書き、作業フォルダで `python figs_{k_part}.py` を走らせて描く。figs.py は2人分を動かすだけなので書き換えない）。"
                      "ほかの人の図・figs_N.py は読まない・書かない")
+    import check_memo   # 講座の原稿の字数の目安（{script_aim}）は check_memo.SCRIPT_AIM の1か所から
     vals = {"skill": rel(SKILL), "work": Path(work).as_posix(), "course": course, "plan_name": plan_name,
             "review_name": review_name, "n": n, "role": role, "kind": f"{k}の質問回答" if qa else k, "cwd": Path.cwd().as_posix(),
             "cards": cards, "part_note": part_note, "parent": rel(base) if role not in NO_WORK else "", "figfile": figfile, "figpart": figpart,
-            "check_kind": "memo" if k == "講座" else "outline"}
+            "check_kind": "memo" if k == "講座" else "outline", "script_aim": check_memo.SCRIPT_AIM}
     text = HEAD.format(**vals) + "\n" + "\n".join(lines).format(**vals)
     root = Path(target).resolve().parents[2 if qa else 1] if role not in NO_WORK else None   # 作業ディレクトリ（_work/ の上）
     readme = (root / course / "00_README.md") if root is not None and k == "講座" else None
@@ -259,20 +260,23 @@ def source_text_line(course_dir, note: str = "") -> str:
         return ""
     import io
     from contextlib import redirect_stdout
-    out = []
+    out, glyph = [], False
     for p in pdfs[:4]:
         try:
             import pdf_pages
             with redirect_stdout(io.StringIO()):
                 pdf_pages.text(p)
-            out.append(f"`{rel(p.with_name(p.stem + '_text'))}/`（目次 index.md・頁ごとの pNN.txt）")
+            d = p.with_name(p.stem + '_text')
+            out.append(f"`{rel(d)}/`（目次 index.md・頁ごとの pNN.txt）")
+            glyph = glyph or "△字形" in (d / "index.md").read_text(encoding="utf-8")
         except Exception:
             continue
     if not out:
         return ""
     return ("- **資料の文**：" + "・".join(out) + "。まず目次 index.md を読み、要る頁の pNN.txt だけ開く（`python \"" + rel(SKILL) +
             "/scripts/pdf_pages.py\" text <PDF> --pages 3-5` でも出る）。**PDF を Read で開かない・読み出しのコードを自分で書かない**"
-            "（文字の無い頁と、図を見るときだけ `pdf_pages.py extract` の画像）")
+            "（文字の無い頁と、図を見るときだけ `pdf_pages.py extract` の画像）"
+            + ("。目次の **△字形** の行（数式の記号の化けの疑い）の頁の式・値は、頁の画像で確かめてから写す" if glyph else ""))
 
 
 def main(argv=None):

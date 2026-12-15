@@ -111,6 +111,8 @@ def test_light_presentation_shows_the_outline_first(tmp_path):
     for f in ("outline.md", "data_1.md", "outline_review.md"):
         if (root / "examples" / "zemi" / f).exists():
             shutil.copy(root / "examples" / "zemi" / f, w / f)
+    rv = w / "outline_review.md"   # 根の担当も済んだ回（見本の review は根の担当の前の版）
+    rv.write_text(rv.read_text(encoding="utf-8") + "\n## 根\n- なし（試し）\n", encoding="utf-8")
     p = w / "outline.md"
     t = p.read_text(encoding="utf-8")
     assert "| 軽さ |" not in t and "| 構成案の確認 | 任せる |\n" in t   # 見本は標準（軽さの行は無くなった）・任せる
@@ -306,7 +308,7 @@ def test_copying_the_bundled_example_is_stopped(tmp_path, monkeypatch):
     w.mkdir(parents=True)
     shutil.copy(root / "examples" / "zemi" / "outline.md", w / "outline.md")
     assert "見本の写し" in {item for mk, item, _ in check_outline.check(w / "outline.md") if mk == "✘"}
-    assert "見本の写し" not in {item for _, item, _ in check_outline.check(root / "examples" / "zemi" / "outline.md")}
+    assert {(mk, item) for mk, item, _ in check_outline.check(root / "examples" / "zemi" / "outline.md") if item == "見本の写し"} == {("・", "見本の写し")}   # 見本そのものは見ずに、そう言う
     cw = _course(tmp_path / "c") if (tmp_path / "c").mkdir() is None else None
     shutil.copy(root / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md", cw / "memo.md")
     assert "見本の写し" in {item for mk, item, _ in check_memo.check(cw / "memo.md") if mk == "✘"}

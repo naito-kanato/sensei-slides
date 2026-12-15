@@ -6,7 +6,7 @@
 
 ![From one request: the AI plans the storyline and links, inference-distance and checks fix the gaps, slides and a script are built, a comment on the script page gets an answer slide, and the next lecture follows (the course example, animated)](docs/flow-en.gif)
 
-Version 0.11.0 (2026-12-07). **[Download the latest release](https://github.com/naito-kanato/sensei-slides/releases/latest/download/sensei-slides.zip)** (a ready-to-use work folder with the skill inside). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
+Version 0.12.0 (2026-12-15). **[Download the latest release](https://github.com/naito-kanato/sensei-slides/releases/latest/download/sensei-slides.zip)** (a ready-to-use work folder with the skill inside). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
 
 > **The instructions and check messages are in Japanese; the slides can be in another language.** Ask in English (or another language) and the slides, speaker notes, quiz and script page are made in the language of your request (you can also name a language), while the plans and the agents' instructions stay in Japanese. The checks count text by display width, so the same targets work for English. The samples on this page were made by asking in English ([examples/course_en](examples/course_en), [examples/zemi_en](examples/zemi_en)).
 
@@ -18,7 +18,7 @@ You ask an AI coding agent (Codex, Claude Code; Antigravity and GitHub Copilot c
 | ![Course example: script page](docs/en-course-notes.jpg) | ![Talk example: script page](docs/en-zemi-notes.jpg) |
 | Sample: AI literacy course, lecture 1, "What Generative AI Actually Computes" (18 slides) | Sample: paper review, "Observation of Gravitational Waves from a Binary Black Hole Merger" (Abbott et al., PRL 2016, CC BY 3.0; 18 slides) |
 
-The samples were not picked for quality: we chose a topic, asked once in English, and show what the current version made. We only changed where the scripts look for the skill and the paper pages and where they write the deck, so that they build inside this repository. The same topics made in Japanese are in [examples/course](examples/course) and [examples/zemi](examples/zemi).
+The samples were not picked for quality: we chose a topic, asked once in English, and show what the current version made. We only changed where the scripts look for the skill and the paper pages and where they write the deck, so that they build inside this repository. The course samples (English and Japanese) were made with an earlier version: after later rule changes, we edited a few key points in their design memos, and one sentence of the Japanese script (how it points at the flow chart), by hand. Their slides were not rebuilt. The next version will replace them with samples made by the current version. The same topics made in Japanese are in [examples/course](examples/course) and [examples/zemi](examples/zemi).
 
 **Course sample** (slides 1–4)
 

@@ -189,3 +189,19 @@ def test_missing_familiarity_blocks(reviewed):
     res = co.check(reviewed)
     assert marks(reviewed)["前提と丁寧さ"] == "✘"
     assert "聞き手のテーマへの詳しさ" in next(msg for _, item, msg in res if item == "前提と丁寧さ")
+
+def test_a_stopped_check_is_shown(outline, monkeypatch):
+    """構成案の検査の途中で例外が出たら、check_memo と同じく「・ 検査が途中で止まった」の行を出す（前は4か所で黙って [] を返し、
+    見ていないのに通ったように見えた）。"""
+    import check_memo
+    import figdraft
+    import scaffold
+
+    def broken(*a, **k):
+        raise RuntimeError("壊れた")
+
+    for mod, name in ((check_memo, "example_copy"), (scaffold, "fit_marks"), (figdraft, "font_marks"), (scaffold, "plan")):
+        monkeypatch.setattr(mod, name, broken)
+    dots = {item: msg for m, item, msg in co.check(outline) if m == "・"}
+    for item in ("見本の写し", "入りの見込み", "図の字の見込み", "原稿"):
+        assert check_memo.STOPPED in dots[item] and "RuntimeError: 壊れた" in dots[item], item

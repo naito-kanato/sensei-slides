@@ -20,6 +20,9 @@ PowerPoint で確かめられなかったとき（サンドボックスで止め
      PowerPoint の検査の結果を使う（PowerPoint の画像と shapes.json を render/ に置き、新しい描画の分は render/python/ に移す）
   5. 一覧の画像 render/grid-N.jpg（6枚ずつ。レビューと目視はこれで見る。1枚ずつ開かない）と、原稿の確認（check_notes.py：✘・△ だけ）。
      原稿が言う色（「赤い棒」）がその枚の図に無ければ △「原稿と図の色」（check_colors.py。標準の流れでも、この △ は直してから止める）
+     原稿が流れ図を画面と逆の向きで読めば（縦の流れ図に「左から見て」）✘「原稿の流れ図の向き」（原稿の文を直す。図は描き直さない）
+     標準の流れの途中の回（最後の回でない回）は、直す所（ERROR・✘・△「原稿と図の色」）の中身と、直さない所（WARN・←・ほかの △）の
+     数だけを出す。直さない所の中身は、最後の回（渡す前の確認を出す回）に1回だけ出す
   6. 最後に1行：ERROR・WARN・原稿の ✘ の数と、次にやること
   7. 組みの記録：枚ごとの指紋を <work>/build_log.jsonl に1行足す（何枚作り直したか。build_log.py）
   8. 最後の回（ERROR・WARN・✘ が0、回数の上限の回、--final）なら、原稿HTML（notes_html.py）も作る（担当が別に走らせる1回を省く）
@@ -139,6 +142,62 @@ def layout_items(text: str):
         if m:
             items.append((slide, m.group(1), m.group(2).split(" → ")[0]))
     return items
+
+
+FIX_ALWAYS = ("原稿と図の色",)   # 標準の流れでも直す △
+
+
+def layout_brief(lay: str) -> str:
+    """描画の検査の出力から、ERROR の行（とその枚の「--- slide N」）と、説明・数の行だけを残す（WARN と「←」の一覧を除く）。"""
+    out, head, table = [], None, False
+    for line in lay.splitlines():
+        if re.match(r"--- slide \d+", line):
+            head, table = line, False
+            continue
+        if line.startswith("目安から外れた枚"):
+            table = True
+            continue
+        if table and re.match(r"\s+\[\d+\]", line):
+            continue
+        table = False
+        if "[WARN]" in line:
+            continue
+        if "[ERROR]" in line and line.startswith(" ") and head:
+            out.append(head)
+            head = None
+        out.append(line)
+    return "\n".join(out).strip()
+
+
+def check_lines(lay: str, notes: list, n_err: int, n_warn: int, brief: bool = False) -> list:
+    """描画の検査と、原稿・構成案どおりかの確認の、出す行。brief（標準の途中の回）なら、直す所（ERROR・✘・△「原稿と図の色」）の中身と、
+    直さない所（WARN・←・ほかの △）の数だけ。標準の流れは WARN・← を直さないので、毎回中身を出すと会話に積もって読み直しになる。"""
+    if not brief:
+        return ([lay] if n_err or n_warn or "←" in lay else []) + [f"{mk} {item}：{msg}" for mk, item, msg in notes]
+    lines = [layout_brief(lay)] if n_err else []
+    fix = [(mk, item, msg) for mk, item, msg in notes if mk == "✘" or item in FIX_ALWAYS]
+    lines += [f"{mk} {item}：{msg}" for mk, item, msg in fix]
+    arrows = len(re.findall(r"^\s+\[\d+\].*←", lay, re.M))
+    rest = len(notes) - len(fix)
+    parts = ([f"WARN {n_warn}"] if n_warn else []) + ([f"← {arrows}枚"] if arrows else []) + ([f"△ {rest}"] if rest else [])
+    if parts:
+        lines.append("直さない所：" + "・".join(parts) + "（標準の流れでは直さない。中身は最後の回にまとめて出す）")
+    return lines
+
+
+def flow_rows(pptx: Path) -> list:
+    """原稿が流れ図を画面と逆の向きで読む枚（check_layout.flow_reading）を、✘ の行に。直すのは原稿の文だけ（図は描き直さない）。"""
+    try:
+        import check_layout
+        hits = check_layout.flow_reading(pptx)
+    except Exception:   # 確かめられなくても組んだ結果は出す
+        return []
+    if not hits:
+        return []
+    say = {"縦": "縦（上から下）", "横": "横（左から右）"}
+    return [("✘", "原稿の流れ図の向き", "原稿が流れ図を、画面と逆の向きで読む："
+             + "、".join(f"[{i}] 「{s[:40]}」→ 画面は{say[d]}" for i, s, d in hits[:6])
+             + "（notes.md のその文を画面の向きに合わせて直す：縦の流れ図は「上から」、横は「左から」。図は描き直さない）")]
 
 
 def run_layout(out: Path, pptx: Path):
@@ -345,15 +404,11 @@ def main(argv=None):
     sheets = sorted(out.glob("grid-*.jpg"))
     n_err = len(re.findall(r"\[ERROR\]", lay))
     n_warn = len(re.findall(r"\[WARN\]", lay))
-    print(f"描いた（{tool}）：一覧の画像 {len(sheets)}枚（{', '.join(s.name for s in sheets)}）")
-    for line in pp_note:
-        print(line)
-    if n_err or n_warn or "←" in lay:
-        print(lay)
+    # 先に全部を確かめてから出す（標準の途中の回は、直す所の中身と直さない所の数だけを出すので、最後の回かを先に決める）
     import check_notes
-    notes = [(mk, item, msg) for mk, item, msg in check_notes.check(work) if mk in ("✘", "△")]
-    for mk, item, msg in notes:
-        print(f"{mk} {item}：{msg}")
+    notes = [(mk, item, msg) for mk, item, msg in check_notes.check(work, slide_texts=check_notes.slide_texts(pptx))
+             if mk in ("✘", "△")]
+    notes += flow_rows(pptx)
     # 構成案・設計メモどおりに組んだか（渡す前の確認と同じ項目。仕上げの1周目で気づけるように）
     import check_done
     PLAN_ITEMS = ("役割と結論", "図の案どおりか", "図の無いスライド", "本文の形", "流れ図の数", "スライドの型",
@@ -363,27 +418,17 @@ def main(argv=None):
                      if item in PLAN_ITEMS and mk in ("✘", "△")]
     except Exception as e:   # 確認が動かなくても組んだ結果は出す
         plan_rows = [("△", "構成案どおりか", f"確かめられなかった（{type(e).__name__}）")]
-    for mk, item, msg in plan_rows:
-        print(f"{mk} {item}：{msg}")
     notes += plan_rows
     n_x = sum(mk == "✘" for mk, _, _ in notes)
     runs = build_log.append(work, pptx, n_err, n_warn, n_x, final=final)
     recs = build_log.load(work)
     same = bool(recs) and build_log.same_as_before(recs, len(recs) - 1)
+    changed = []
     if len(recs) >= 2 and not same and recs[-1].get("sig") and recs[-2].get("sig"):
         a, b = recs[-2]["sig"], recs[-1]["sig"]
         changed = [k + 1 for k in range(max(len(a), len(b))) if k >= len(a) or k >= len(b) or a[k] != b[k]]
-        if changed:   # 画像はこの枚だけを見る（一覧の grid を毎回開くと、開いた画像が会話に残って読み直される）
-            print("前の回から変わった枚：" + "・".join(map(str, changed))
-                  + "（見るのは " + "・".join(f"render/slide-{n:02d}.png" for n in changed[:6]) + ("…" if len(changed) > 6 else "") + " だけ）")
     if same:
-        print("（前の回とスライドの中身がまったく同じ：何も直していない。回数には数えないが、直してから回す）")
         used -= 1   # 下の「n 回目」の表示も数えない
-    if final:
-        print("（最後の確かめ：回数に数えない。ここで直したら、もう確かめられない。残った所は返答に書く）")
-    if runs > 6 and (n_err or n_warn or n_x):
-        print(f"△ make_deck は {runs} 回目。出た所を1回で全部直す（直す前に、上の一覧を全部読んでから手を付ける）。"
-              "同じ枚が何度も出るなら、本文を削るか図を小さくするなど、形を変える")
     # 担当2人の回は ERROR 0・✘ 0 で止める。WARN・← は返答に並べるだけ（質問回答のデッキは WARN まで直す）。
     # コミュニケーション講座の試しで、合格のあと WARN を追った3回が新しい ✘・ERROR を生み、制作の担当の読み直しの4割を使った
     try:
@@ -394,6 +439,22 @@ def main(argv=None):
     color_todo = any(item == "原稿と図の色" and mk == "△" for mk, item, _ in notes)
     todo = n_err or n_x or color_todo or (not stop_at_pass and (n_warn or "←" in lay))
     last = final or not todo or used + 1 >= cap
+    print(f"描いた（{tool}）：一覧の画像 {len(sheets)}枚（{', '.join(s.name for s in sheets)}）")
+    for line in pp_note:
+        print(line)
+    # 標準の途中の回（直すのは ERROR・✘・△「原稿と図の色」だけ）は、直さない WARN・←・ほかの △ を数だけにする。中身は最後の回に1回だけ
+    for line in check_lines(lay, notes, n_err, n_warn, brief=stop_at_pass and not last):
+        print(line)
+    if changed:   # 画像はこの枚だけを見る（一覧の grid を毎回開くと、開いた画像が会話に残って読み直される）
+        print("前の回から変わった枚：" + "・".join(map(str, changed))
+              + "（見るのは " + "・".join(f"render/slide-{n:02d}.png" for n in changed[:6]) + ("…" if len(changed) > 6 else "") + " だけ）")
+    if same:
+        print("（前の回とスライドの中身がまったく同じ：何も直していない。回数には数えないが、直してから回す）")
+    if final:
+        print("（最後の確かめ：回数に数えない。ここで直したら、もう確かめられない。残った所は返答に書く）")
+    if runs > 6 and (n_err or n_warn or n_x):
+        print(f"△ make_deck は {runs} 回目。出た所を1回で全部直す（直す前に、上の一覧を全部読んでから手を付ける）。"
+              "同じ枚が何度も出るなら、本文を削るか図を小さくするなど、形を変える")
     if last:
         code, text = run([sys.executable, "-X", "utf8", str(HERE / "notes_html.py"), str(pptx)], pptx.parent)
         saved = re.findall(r"saved (.+?\.html)", text)

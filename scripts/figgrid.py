@@ -2,7 +2,7 @@
 
     python figgrid.py <図のフォルダ> <出力.jpg> [ファイル名に含まれる語 ...]
     例) python figgrid.py figs render/figs_grid.jpg            # 全部
-        python figgrid.py figs render/figs_grid.jpg kondo he_vp  # 直した図だけ
+        python figgrid.py figs render/figs_grid.jpg fig_03 fig_07  # 直した図だけ
 
 図を描いたら・直したら毎回これで見る。ラベルと線の重なり、□（文字化け）、はみ出しがよく起きる。
 """

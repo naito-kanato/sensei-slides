@@ -75,7 +75,7 @@ def targets(kind, per) -> list:
             "- 字数を縮めるときも、数値の前の「何の数か」（割合・件数・温度 など）は消さない（「多い：A と B」でなく「件数 A・B」）",
             "- 出どころの断り（資料外・概算・自分の計算）はスライドに書かず、原稿の ※ 行へ。スライドに添えてよいのは、図の「（概略）」と、"
             "解釈の行の「（講師の解釈）」〔発表は「（発表者の解釈）」〕だけ。下付きの文字は `_{p}` で書く（`x²_{n}`。並べて書くと下付きにならない）",
-            f"- 原稿：{per}前後。話し言葉（です・ます）。次の順で書く：①導入（前の枚からの語で1〜2文）②図の読み方（どこを見て、何が読めるか）"
+            f"- 原稿：{per}。話し言葉（です・ます）。次の順で書く：①導入（前の枚からの語で1〜2文）②図の読み方（どこを見て、何が読めるか）"
             "③根拠（要点の数値・例を〔…〕の所から）④例か、間違いやすい所（しくみの図の枚は、身近なたとえ1つと、たとえと実際が違う所を1文）"
             + ("⑤元の枚に戻ってどう読めばよいか（1文）" if kind == "answers" else "⑤次の枚へのつなぎ（1文。次の枚の結論が答える問いか、次の枚の予告か、この枚で言えたこと。次の枚が答えない問いは置かない・「N枚目で答えます」と先送りしない）")
             + "。資料に無いことは「※（資料外の補足）」",
@@ -89,7 +89,8 @@ def language_rules(lang, per) -> list:
     if LG.is_japanese(L):
         return []
     words = LG.spaced(L)
-    note = (f"{round(int(re.sub(r'[^0-9]', '', per) or 380) * 0.5, -1):.0f}語" if words else per)
+    note = ("〜".join(f"{round(int(x) * 0.5, -1):.0f}" for x in re.findall(r"\d+", per)) + "語" + ("" if "〜" in per else "前後")
+            if words else per)   # 「300〜400字」→「150〜200語」、「545字前後」→「270語前後」
     yes, no = LG.YES_NO.get(L, ("Yes", "No"))
     return [f"## 言語：{L}（この節が上の目安より先）",
             f"- スライドの文字（タイトル・●見出し・本文・図の文字）と原稿は**{L}**で書く。カードの説明・事実の行が日本語なら、意味を変えずに{L}にする"
@@ -100,7 +101,7 @@ def language_rules(lang, per) -> list:
             "（\"The model cannot see the source.\" → \"No access to the source\"）",
             "- 並べる項目の形をそろえる（英語）：1つのリストの項目は全部を名詞句に、手順なら全部を命令形に。名詞句と文・命令形と名詞句・-ing と名詞句を混ぜない"
             "（\"a word or a piece of a word\" と \"each model has its own split\" → \"a different split per model\"）。build.py を走らせると WARN が出る",
-            f"- 原稿：{note}前後。話し言葉の{L}（聞き手に語りかける自然な文。1文は40語まで）。順番（①〜⑤）は上のとおり",
+            f"- 原稿：{note}。話し言葉の{L}（聞き手に語りかける自然な文。1文は40語まで）。順番（①〜⑤）は上のとおり",
             "- 断りの言葉：図の「（概略）」→ (schematic)、「（講師の解釈）」→ (lecturer's interpretation)、「（発表者の解釈）」→ (presenter's interpretation)、"
             "原稿の「※（資料外の補足）」→ ※ (Not from the source) … のように、その言語で",
             "- 確認問題・解答の●見出しは、その言語の言葉のあとに番号の範囲（英語なら \"Review Questions (1-1 to 1-3)\"・\"Answers (1-1 to 1-3)\"）",
@@ -139,25 +140,39 @@ def deep_rows(work: Path, kind) -> dict:
     return out
 
 
+def glyph_tail(excerpt, piece: str, src_text: str, ginfo: dict) -> str:
+    """抜き出しのファイルの末尾に足す、直しきれない数式の記号の化けの疑いの行（無ければ空）。書き手が化けた式・値をそのまま写さないように。"""
+    gl = excerpt.glyph_notes(piece, src_text, ginfo)
+    if not gl:
+        return ""
+    head = [x for x in [excerpt.glyphs.summary(ginfo)] if x]
+    return ("\n" + "".join(f"{x}\n" for x in head) + f"- 下の行は数式の記号の化けの疑い。{excerpt.glyphs.HOW}\n"
+            + "".join(f"- {x}\n" for x in gl))
+
+
 def writer(work: Path, kind, rows, care, minutes=None, source=None):
     """{番号: カードの文}（本文の枚だけ）。source（資料の PDF・テキスト）があれば、範囲の所を抜き出して入れる。"""
     import excerpt
     import figplan
     import story
     from scaffold import EMPTY, blocks, build_py, col
-    src_text = excerpt.load(source) if source else ""
+    ginfo: dict = {}     # 数式の記号の字形の化け（直したか・APS 型か。excerpt.load が入れる）
+    src_text = excerpt.load(source, ginfo) if source else ""
     shared = {}     # 抜き出しの先頭 → ファイル名（同じ節を枚ごとに写さない）
     out = {}
     head = excerpt.abstract(src_text) if src_text else ""
     if head:        # 要旨は数値の要約が入っていることが多いので、どの枚のカードからも指す（書き手ごとに1回だけ読む）
-        out["資料0.md"] = f"# 資料の抜き出し：要旨（{source.name} の最初の節より前）\n\n```text\n{head}\n```\n"
+        out["資料0.md"] = (f"# 資料の抜き出し：要旨（{source.name} の最初の節より前）\n\n```text\n{head}\n```\n"
+                         + glyph_tail(excerpt, head, src_text, ginfo))
     text = (work / {"memo": "memo.md", "answers": "answers.md"}.get(kind, "outline.md")).read_text(encoding="utf-8")
     deep = deep_rows(work, kind)
     st = story.story_table(text) or {}
     beats = story.beat_map(text, kind) if kind in ("memo", "outline") else {}
     arc_name = (story.arc_of(text)[1] or ("",))[0]
     body = [r for r in rows if (col(r, "役割") or "本文") in ("本文", "まとめ")]   # まとめの枚も書き手に渡す
-    per = f"{minutes * 300 / max(len(body), 1):.0f}字" if minutes else ("380字" if kind == "memo" else "400字")
+    import check_memo   # 講座の目安は check_memo.SCRIPT_AIM の1か所から
+    per = (f"{minutes * 300 / max(len(body), 1):.0f}字前後" if minutes
+           else check_memo.SCRIPT_AIM if kind == "memo" else "400字前後")
     skel = build_py(work, kind, "T", rows)
     code = blocks(skel)
     terms = ""
@@ -254,6 +269,7 @@ def writer(work: Path, kind, rows, care, minutes=None, source=None):
                 if key not in shared:
                     shared[key] = f"資料{len(shared) + 1}.md"
                     out[shared[key]] = f"# 資料の抜き出し：{tok}（{source.name} から excerpt.py で）\n\n```text\n{piece}\n```\n"
+                    out[shared[key]] += glyph_tail(excerpt, piece, src_text, ginfo)
                 names.append(f"`cards/{shared[key]}`（{tok}）")
             L += ["", "## 資料",
                   f"- 範囲：{src}。抜き出し：{'・'.join(names) or 'なし'}。**前の枚で同じ抜き出しを読んだなら、読み直さない**",

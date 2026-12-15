@@ -1,4 +1,4 @@
-# Codex 用：このスキルの PowerPoint を使うスクリプトだけを、確認なしでサンドボックスの外で動かす。
+# Codex 用：このスキルの PowerPoint を使うスクリプトと、ライブ（localhost）のスクリプトだけを、確認なしでサンドボックスの外で動かす。
 #
 # 置き場所：スライドを作るフォルダの .codex/rules/sensei-slides.rules
 #   （Codex は、そのフォルダを「信頼する」にしたときだけ読む）
@@ -8,6 +8,9 @@
 # PowerPoint はサンドボックスの中からは開けない（80070005 Access is denied）。ここで許すのは次のものだけ：
 #   render_check.ps1（描画の検査）・export_pdf.ps1（PDF の書き出し）・notes_html.py（原稿のページ。中で PDF を書き出す）
 #   と、PowerPoint が無いときの代わりの render_check_lo.py（LibreOffice）、図→組む→描く→検査を1回で行う make_deck.py
+# サンドボックスの中では、localhost のポートを開く・つなぐことも止められることがある。ここで許すのは次のものだけ：
+#   live_server.py（コメントへの答えのライブのサーバー。この PC の中だけ。--detach・--stop も）・live_wait.py（ライブの待ち受け。サーバーにつなぐ）
+#   jsfig_check.py（答えの動かせる図を、画面なしの Edge・Chrome で描いて確かめる。ブラウザはサンドボックスの中では立たないことがある）
 # 「python」「powershell」だけを許すと、どんなプログラムでも外で動くので、そうしない。
 
 RENDER = [
@@ -46,6 +49,20 @@ NOTES = [
     "./.agents/skills/sensei-slides/scripts/notes_html.py",
     ".\\.agents\\skills\\sensei-slides\\scripts\\notes_html.py",
 ]
+LIVE = [
+    ".agents/skills/sensei-slides/scripts/live_server.py",
+    ".agents\\skills\\sensei-slides\\scripts\\live_server.py",
+    "./.agents/skills/sensei-slides/scripts/live_server.py",
+    ".\\.agents\\skills\\sensei-slides\\scripts\\live_server.py",
+    ".agents/skills/sensei-slides/scripts/live_wait.py",
+    ".agents\\skills\\sensei-slides\\scripts\\live_wait.py",
+    "./.agents/skills/sensei-slides/scripts/live_wait.py",
+    ".\\.agents\\skills\\sensei-slides\\scripts\\live_wait.py",
+    ".agents/skills/sensei-slides/scripts/jsfig_check.py",
+    ".agents\\skills\\sensei-slides\\scripts\\jsfig_check.py",
+    "./.agents/skills/sensei-slides/scripts/jsfig_check.py",
+    ".\\.agents\\skills\\sensei-slides\\scripts\\jsfig_check.py",
+]
 
 prefix_rule(
     pattern = [["powershell", "powershell.exe"], "-ExecutionPolicy", "Bypass", "-File", RENDER + EXPORT],
@@ -63,4 +80,16 @@ prefix_rule(
     pattern = [PY, "-X", "utf8", NOTES + LO + MAKE],
     decision = "allow",
     justification = "sensei-slides：原稿のページを作る（中で PowerPoint から PDF を書き出す）",
+)
+
+prefix_rule(
+    pattern = [PY, LIVE],
+    decision = "allow",
+    justification = "sensei-slides：コメントへの答えのライブのサーバーと待ち受け（この PC の中だけの localhost）",
+)
+
+prefix_rule(
+    pattern = [PY, "-X", "utf8", LIVE],
+    decision = "allow",
+    justification = "sensei-slides：コメントへの答えのライブのサーバーと待ち受け（この PC の中だけの localhost）",
 )

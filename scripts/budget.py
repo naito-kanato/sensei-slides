@@ -27,9 +27,10 @@ LOG = "budget_log.jsonl"
 ROLE_CAPS = {   # 1回の講座・1つの発表で、担当を起動してよい回数（標準）
     "軽量の設計の担当": 1, "軽量の制作の担当": 1,   # 担当2人（設計・制作）
     "推論距離の担当": 1,   # 設計メモ・構成案の推論距離だけを別の目で見て、手当てまで入れる
+    "根の担当": 1,   # 推論距離の穴の行だけを本文を読まずに眺めて根をまとめ、根の手当てを入れる
     "制作役": 2, "図の担当": 2, "仕上げ役": 1, "完成後のレビュー担当": 1, "仕上げの直しの担当": 2,   # 質問回答のデッキ（references/answer-deck.md）
 }
-LIGHT_MAKE_DECK = 3   # 担当2人の回の make_deck の上限（制作の担当が --try で先に直してから組む）
+LIGHT_MAKE_DECK = 3   # 担当2人の回の make_deck の上限（中身が前の回と同じ回は数えない）
 MAKE_DECK_CAPS = {"仕上げ": 4, "完成後のレビューのあとの直し": 2}
 SAME_WITHIN = 15 * 60   # 同じ担当が依頼文を読み直しただけなら数えない
 DEFAULT_PERCENT = 20
@@ -41,7 +42,7 @@ def light(work: Path) -> bool:
     return not (Path(work) / "answers.md").exists()
 
 
-CAREFUL_GONE = "・ 念入りは無くなったので、標準（担当2人：設計の担当 → 推論距離の担当 → 制作の担当）で進める（前の版で選んだ「軽さ：念入り」は標準として読む）"
+CAREFUL_GONE = "・ 念入りは無くなったので、標準（担当2人：設計の担当 → 推論距離の担当 → 根の担当 → 制作の担当）で進める（前の版で選んだ「軽さ：念入り」は標準として読む）"
 
 
 def old_careful(work: Path) -> bool:
@@ -201,7 +202,8 @@ def solo_problem(work: Path, need: str | None = None) -> str | None:
     見るのは、作業ディレクトリ直下の _work の中の作業フォルダで、回数の上限が効いているときだけ（見本・前の版の作業は見ない）。
     need：この段で要る担当（仕上げ役など）。別のエージェントが無い道具では、メインが brief.py でその担当の依頼文を受け取って自分でする（記録は残る）。"""
     work = Path(work)
-    if work.parent.name != "_work" or scale(work) is None or "examples" in work.parts:
+    import check_memo   # 同梱の見本かは check_memo.bundled_example の1か所で（前はパスに「examples」の名前があるだけで見本とみなした）
+    if work.parent.name != "_work" or scale(work) is None or check_memo.bundled_example(work):
         return None
     files = [f.stat().st_mtime for f in work.rglob("*") if f.is_file()]
     if not files or min(files) < SOLO_SINCE:   # brief.py が記録を残す前（0.5.0 より前）に始めた作業は見ない
@@ -314,7 +316,7 @@ def token_usage(work: Path, rows: list | None = None) -> dict:
 # 試しの回の記録から：ふつうの回はどの役も届かず、暴走した担当（Codex の仕上げ役が make_deck を21回）だけが届く大きさ
 ROLE_TIERS = {"大": ("仕上げ役", "制作役", "軽量の制作の担当", "軽量の設計の担当"),
               "中": ("図の担当", "仕上げの直しの担当", "完成後のレビュー担当", "回答の担当"),
-              "小": ("地図の担当", "推論距離の担当")}
+              "小": ("地図の担当", "推論距離の担当", "根の担当")}
 # Web を読む担当（設計の担当の数字と事実の確かめ）は、読んだページの分だけ重い。道具によって数倍ちがう。
 # 暴走した担当（仕上げ役が make_deck を回し続けた・制作役が1人で全部を書いた）は大で止まる大きさ
 ROLE_SHARES = {"大": 0.30, "中": 0.25, "小": 0.10}

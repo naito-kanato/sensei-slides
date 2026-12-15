@@ -4,7 +4,7 @@
 
 確かめること（✘ が1つでもあれば終了コード 1。△ は終了コードに入れない）
   1. 本文の枚数：2節「話の順番」の表で、表紙・確認問題・解答を除いた行（＝本文のスライド）が、既定の10〜15枚に入っているか。
-     外れたら △。話を足す（前提の説明・具体例・数値の例・つまずきやすい所・前後の回とのつながり）か回をまとめる（多ければ回を分ける）。
+     外れたら ✘。話を足す（前提の説明・具体例・数値の例・つまずきやすい所・前後の回とのつながり）か回をまとめる（多ければ回を分ける）。
      テーマが狭いなど、どうしても外れるなら2節に「枚数の理由：…」と書く。書いてあれば ✔
   2. 出典：3節「事実と出典」の表で、確認が「○」の行の出典に、資料を特定できる手がかり
      （URL・DOI・「題名」・著者と年・条番号・頁や図の番号）がある。「厚生労働省」「薬機法」だけ、のような行は ✘
@@ -68,7 +68,9 @@ def not_body_heading(h: str) -> bool:
             or h.strip() in ("まとめ", "Summary"))   # まとめの枚（役割「まとめ」）は本文の枚数に数えない
 
 
-SCRIPT_MIN, SCRIPT_MAX = 280, 420   # 標準の回の script.md：本文の枚の読み上げの字数（目安は300〜400字。少しの外れは知らせない）
+SCRIPT_AIM = "300〜400字"   # 講座の script.md：本文の枚の読み上げの字数の目安。依頼文（brief.py の {script_aim}）・scaffold の notes.md のコメント・
+                            # cards・check_notes・steps.md はここから読むか、ここと同じ数を書く（tests/test_char_targets.py が見張る）
+SCRIPT_MIN, SCRIPT_MAX = 280, 420   # これを外れた枚を △（目安 SCRIPT_AIM の少しの外れは知らせない）
 SCRIPT_MEMO = re.compile(r"私の概算|概算です|開いていません|開いていない|開けていない|原資料|検索で|検索した|確かめていません|確かめられていません|未確認です|抜粋で")   # 原稿に残った作業の言い方
 
 # 原稿が話す図の種類と、図の案の種類の食い違い（原稿は図より先に書くので、話す図と案の図が別物になりやすい）
@@ -107,23 +109,89 @@ RECAP_MIN_BODY = 6   # 本文がこの枚数以上の講座は、最後にまと
 
 
 SCRIPT_WORDS = {   # script.md の検査の言い方（講座：講師が学習者に／発表：発表者が聞き手に）
-    "memo": {"who": "学習者", "where": "設計メモの3節の確認の列か8節", "mine": "ここは講師のまとめです"},
+    "memo": {"who": "学習者", "where": "設計メモの3節の確認の列か8節", "mine": "（資料外の補足）〜"},
     "outline": {"who": "聞き手", "where": "構成案の末尾の「## 迷った所」", "mine": "ここからは私のまとめです"},
 }
 SCRIPT_MEMO_TALK = re.compile(SCRIPT_MEMO.pattern.replace("私の概算|概算です|", ""))   # 発表の原稿：「私の概算です」は発表者が言ってよい
+
+# 原稿の先送り：答え・中身を次の枚より先へ回す文（「答えは14枚目で出します」「理由は9枚目で見ます」「あとで」「後半で」「のちほど」）。
+# あとの枚に回してよいのは筋の問いの1つだけ（references/story.md 3節）。1枚ずつ読む学習者役の試しで、1枚目と2枚目の先送りが
+# 14枚目と15枚目を指し、どちらの答えを待つのか分からなくなった。「最後に、〜に答えます」（筋の問いを最後へ回す言い方と、終わりの枚の予告）は数えない
+DEFER = re.compile(r"(?P<n>[0-9０-９]+(?:[・,、][0-9０-９]+)*)\s*枚目(?:の枚)?\s*(?:で|に|まで)|あとで|後で|あとの枚|後の枚|後ろの枚|後半|のちほど|後ほど")
+DEFER_DO = re.compile(r"答え|見(?:ます|ましょう|てい|せま)|確かめ|扱い|説明し|出します|示します|明かし|戻り|戻って|回収|触れ|詳しく|お話し|解き|分かります")
+DEFER_LAST = re.compile(r"^(?:では、?)?最後")
+# 先送りでない文：過去のこと（「1990年代後半に確かめられました」）・すぐ後（「このあとで」「測定の後で」）。見直しで数えすぎていた
+DEFER_NOT = re.compile(r"(?:ました|でした)[。！？]?\s*$|年代(?:の)?後半|この(?:あと|後)で|の(?:あと|後)で")
+DEFER_MAX = 1   # 1回の原稿で、あとの枚へ回してよい数（筋の問いの1つ）
+
+
+def deferred(secs: dict) -> list:
+    """[(枚, 文)]：script.md の各枚の原稿で、答え・中身を次の枚より先へ回す文（次の枚へのつなぎ・「最後に」の予告は数えない）。"""
+    import scaffold
+    import check_notes as _cn
+    z2h = str.maketrans("０１２３４５６７８９", "0123456789")
+    out, seen = [], set()
+    for n in sorted(secs):
+        for s in _cn.sentences(scaffold.spoken(secs[n])):
+            m = DEFER.search(s)
+            if DEFER_LAST.search(s) or DEFER_NOT.search(s) or not m or not DEFER_DO.search(s[m.start():]):
+                continue
+            if m.group("n"):
+                to = max(int(x) for x in re.split(r"[・,、]", m.group("n").translate(z2h)))
+                if to <= n + 1:
+                    continue   # 次の枚までは先送りではない（つなぎ）
+                if to in seen:
+                    continue   # 同じ行き先（表紙と問いの枚で同じ問いを2回予告）は1つに数える
+                seen.add(to)
+            out.append((n, s))
+    return out
+
+
+# 設計の段で ✘ にする作業メモの語：制作の段の check_notes.WORK_MEMO のうち、聞き手向けの文にも出る語を絞った物。
+# 見直しで、「カードの4つは」（画面の部品 s.cards を指す）・「まだ実験では確認できていません」・「お手元の資料には」・「表から行だけを抜き出します」・
+# 「TODOリスト」が設計の段の ✘ になり、良い文を書き換えさせていた。制作の段は前のまま（本当の当たりを落とさない）
+DESIGN_WORK_MEMO = re.compile(r"(?<![A-Za-z])TODO(?=[\s:：]|$)|note to self|check the source|not sure (if|whether) the (paper|source)|ノートへ[:：]|出典を確かめ|"
+                              r"確かめてから話して|(?:出典|資料|原文|論文|元の|表)[^。\n]{0,12}確認できていません|仕上げ(役|段階)|書き手(?:役|の担当)|"
+                              r"(?:作業|制作|共通)のカード|cards/|(?<!お)手元の資料に(は)?(ありません|ない|無い)", re.M)
+
+
+def _design_spoken(text: str, src_tags: bool) -> str:
+    """設計の段の作業メモの検査に当てる原稿：読み上げない物（scaffold.spoken）・HTML のコメント・※ の行（出典と資料外の断り）を外す。"""
+    import scaffold
+    t = re.sub(r"<!--.*?-->", "", scaffold.spoken(text, src_tags), flags=re.S)
+    return "\n".join(l for l in t.splitlines() if not l.strip().startswith("※"))
+
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"   # スキルに同梱の見本
+EXAMPLE_SKIPPED = "同梱の見本なので見ていない（見本はこの検査より前の版で作った。作り直すときに入れる）"
+
+
+def bundled_example(path) -> bool:
+    """スキルに同梱の見本（examples/ の下）か。前はパスのどこかに「examples」という名前があるだけで見本とみなし、
+    利用者の作業フォルダの上の段にその名前のフォルダがあると、検査が黙って切れた。"""
+    return Path(path).resolve().is_relative_to(EXAMPLES)
+
+
+def skip_as_example(path, what: str):
+    """同梱の見本か、テストの切り替え（SENSEI_SKIP_EXAMPLE_COPY：テストは見本を写して使う）なら、検査を飛ばしたことを言う
+    「・」の行の list。見本でなければ None（黙って [] を返すと、見ていないのに通ったように見えた）。"""
+    import os
+    if bundled_example(path) or os.environ.get("SENSEI_SKIP_EXAMPLE_COPY"):
+        return [("・", what, EXAMPLE_SKIPPED)]
+    return None
 
 
 def script_checks(work, srows, text: str, kind: str = "memo", aim=None) -> list:
     """script.md（設計の担当が書く読み上げ原稿。scaffold が notes.md に入れ、制作の担当は書き直さない）の [(印, 項目, 説明)]。
     講座（check_memo）と発表（check_outline、kind="outline"）で共通。aim＝本文の枚の字数の (下, 上, 目安の言い方)：
-    省くと講座の 300〜400字。発表は check_outline が 発表時間×300字÷本文の枚数 から渡し、出どころ〔p.12〕は組むときに外すので数えない。
-    同梱の見本（script.md より前に作った）では何も出さない。"""
-    import os
+    省くと講座の SCRIPT_AIM。発表は check_outline が 発表時間×300字÷本文の枚数 から渡し、出どころ〔p.12〕は組むときに外すので数えない。
+    同梱の見本では「・ 見ていない」の1行だけ（skip_as_example）。"""
     import scaffold
     work = Path(work)
-    if "examples" in work.resolve().parts or os.environ.get("SENSEI_SKIP_EXAMPLE_COPY"):
-        return []
-    lo, hi, say = aim or (SCRIPT_MIN, SCRIPT_MAX, "300〜400字")
+    skip = skip_as_example(work, "原稿")
+    if skip:
+        return skip
+    lo, hi, say = aim or (SCRIPT_MIN, SCRIPT_MAX, SCRIPT_AIM)
     W = SCRIPT_WORDS[kind]
     res = []
     sp = work / "script.md"
@@ -145,12 +213,24 @@ def script_checks(work, srows, text: str, kind: str = "memo", aim=None) -> list:
         res.append(("△", "原稿の字数", f"本文の枚の原稿が{say}から外れた枚：" + "・".join(off[:8])
                     + f"（長い枚は1文を短くして補足を削る。短い枚は根拠の数字・例か、{W['who']}の経験への橋渡しを足す）"))
     # 作業の経緯の言い方（※ の行は出典・要確認の行なので見ない）。断りは設計メモ・構成案へ、原稿は聞き手に言う言い方だけ
+    import check_notes as _cn
     memo_re = SCRIPT_MEMO if kind == "memo" else SCRIPT_MEMO_TALK
+    # 制作の段の原稿の検査（check_notes.WORK_MEMO）が ✘ にする言い方は、ここでも ✘（notes.md に入るのと同じ、読み上げない物を外した原稿に当てる）。
+    # 設計の段で △ のまま通すと、制作の担当が原稿を書き直していた
+    work_hits = [f"{n}「{m.group(0)}」" for n, t in secs.items() for m in [DESIGN_WORK_MEMO.search(_design_spoken(t, kind == "outline"))] if m]
     memo_hits = [f"{n}「{m.group(0)}」" for n, t in secs.items()
                  for m in [memo_re.search("\n".join(l for l in t.splitlines() if not l.strip().startswith("※")))] if m]
-    if memo_hits:
-        res.append(("△", "原稿の作業メモ", "原稿は聞き手に向けた言葉だけにする。作り手の作業の言い方が残っている枚：" + "・".join(memo_hits[:6])
-                    + f"（確かさの断り・作業の経緯は{W['where']}へ。原稿は「〜とされます」「{W['mine']}」のように聞き手に言う形だけ）"))
+    hits = list(dict.fromkeys(work_hits + memo_hits))
+    if hits:
+        card = "。「カードの」は作業のメモと同じ言い方なので、画面の箱は「下の4つ」のように位置か中身の言葉で指す" if any("カードの" in h for h in work_hits) else ""
+        res.append(("✘" if work_hits else "△", "原稿の作業メモ", "原稿は聞き手に向けた言葉だけにする。作り手の作業の言い方が残っている枚：" + "・".join(hits[:6])
+                    + (f"（うち {'・'.join(work_hits[:4])} は制作の段の原稿の検査でも ✘）" if work_hits else "")
+                    + f"（確かさの断り・作業の経緯は{W['where']}へ。原稿は「〜とされます」「{W['mine']}」のように聞き手に言う形だけ{card}）"))
+    late = deferred(secs)
+    if len(late) > DEFER_MAX:   # 先送りが2つ以上：筋の問いのほかにも、あとの枚へ回した問い・中身がある
+        res.append(("△", "原稿の先送り", f"答え・中身をあとの枚へ回す文が {len(late)} か所：" + "・".join(f"{n}「{s[:24]}」" for n, s in late[:4])
+                    + f"。あとの枚に回してよいのは筋の問いの1つだけ（重なると、{W['who']}はどの答えを待っているのか分からなくなる）。"
+                    "ほかの問い・中身はその枚か次の枚で答え、「N枚目で見ます」「あとで」と先送りしない"))
     import figplan as _fp
     kinds = {r["#"]: _fp.parse_fig(scaffold.col(r, "図で見せるもの", "図"))[1] for r in srows}
     # 部品の図の向きと合わない指し方（比べと見本で「右端の〜」「棒グラフの左が」が横棒の上下、「左から」が縦の流れ図だった）
@@ -245,8 +325,8 @@ def lesson_titles(text: str, memo: Path):
 def title_question_check(text: str, memo: Path):
     """筋の問いが、題の問い（地図のこの回の題・問い）につながっているか（講座）。語が1つも重ならず、同じ問いの語（なぜ・本当 など）も無ければ △。
     題が問いの形でない（「ベイズの定理」）・地図に問いの列も無いなら見ない（全部は機械で判定できないので、ゆるく）。
-    地震の比べで、冒頭の驚きのデータ（8%以下の断層でも起きた）に引っぱられ、筋の問いが「確率が低ければ安心か」にずれ、
-    まとめにも確認問題にも題の問い（なぜ予知できないのか）の答えが入らなかった。"""
+    比べの試しで、冒頭の驚きのデータに引っぱられて筋の問いが題の問いからずれ、
+    まとめにも確認問題にも題の問いの答えが入らなかった。"""
     import story
     titles, asks = lesson_titles(text, memo)
     qs = [t for t in titles if story.QUESTION_SHAPE.search(t)] + asks
@@ -278,7 +358,7 @@ def analogy_check(text: str, body_n: int):
 
 def quiz_title_check(text: str):
     """確認問題6問のうち1問が、題の問いに答える問か：〔題の問い〕の印があるか、答えの枚（story.answer_slides）を根拠にした
-    〔型：仕組み〕か「なぜ」の問があれば ✔、無ければ △。地震の比べで、6問に題の問い（なぜ予知できないのか）を問う問が無かった。"""
+    〔型：仕組み〕か「なぜ」の問があれば ✔、無ければ △。比べの試しで、6問に題の問いを問う問が無かった。"""
     import story
     import structures
     items = structures.quiz_items(text)
@@ -296,7 +376,7 @@ def quiz_title_check(text: str):
     where = "・".join(map(str, ans)) or "<答えの枚>"
     return [("△", "確認問題の題の問い", "確認問題の1問は、この回の題の問いに答えられたかを確かめる。6問に、題の問い（筋の問い）に答える問が無い。"
              f"1問を、答えの枚を根拠に「<題の問い>」へ{form}で答えさせる問にする"
-             f"（〔題の問い〕〔ゴールN・{where.split('・')[0]}枚目〕〔型：{want[0]}〕。解答の〔要素〕に答えの一言とたとえ。"
+             f"（〔題の問い〕〔ゴールN・{where.split('・')[0]}枚目〕〔型：{want[0]}〕。解答の〔要素〕に答えの一言と根拠。"
              f"答えの枚：{where}。6問ちょうど・型3種類以上はそのまま）")]
 
 
@@ -569,6 +649,57 @@ def thin_amount(rows, talk=False, what="設計メモ2節"):
     return ("✔", "本文の量", f"本文 {body}枚のうち、要点が {AMOUNT_MIN}字未満の枚は {len(short)}枚")
 
 
+# 要点の文章調：組んだあとに描画の検査（check_layout.sentence_lines）が文章調の WARN にする行を、設計メモの段で知らせる。
+# 標準の流れでは制作の担当は WARN を直さないので、文で書いた要点がそのまま画面に残っていた。
+# 数えない行：見出し（「〜とは：」の所）・限定の語尾（事実の限定は残す決まり）・読点の無い短い言い切り（「〜を示す」程度は残してよい）
+PROSE_HEDGE = re.compile(r"(?:とされる|ことがある|場合がある|ことが多い|とは限らない|かもしれない|うる|可能性がある)$")
+PROSE_MIN = 20   # 読点の無い行は、この字数以上だけ数える
+
+
+def point_lines(form: str, cell: str) -> list:
+    """[(行, 見出しか)]：本文の要点を、骨組みと同じ部品（scaffold.form_code）に入れたときの文字の行（書式の印 {r:…} は外す）。"""
+    import ast
+    import scaffold
+    out = []
+    for code in scaffold.form_code(form, scaffold.items_of(cell)):
+        try:
+            tree = ast.parse(code.strip())
+        except SyntaxError:
+            continue
+        heads = {id(c.args[0]) for c in ast.walk(tree) if isinstance(c, ast.Call) and getattr(c.func, "attr", "") == "block" and c.args}
+        lits = sorted((x for x in ast.walk(tree) if isinstance(x, ast.Constant) and isinstance(x.value, str) and "TODO" not in x.value),
+                      key=lambda x: (x.lineno, x.col_offset))
+        for x in lits:
+            t = x.value
+            while re.search(r"\{[a-z]+:[^{}]*\}", t):
+                t = re.sub(r"\{[a-z]+:([^{}]*)\}", r"\1", t)
+            out += [(line.strip(), id(x) in heads) for line in t.split("\n") if line.strip()]
+    return out
+
+
+def prose_points(srows) -> list:
+    """[(印, 項目, 説明)]：本文の枚の要点で、文で書いた行（日本語の回だけ呼ぶ）。"""
+    import scaffold
+    hits = []
+    for r in srows:
+        if (scaffold.col(r, "役割") or "本文") != "本文":
+            continue
+        for line, head in point_lines(scaffold.col(r, "本文の形"), scaffold.col(r, "本文の要点")):
+            u = check_layout.unquoted(line).replace(" ", "").replace("　", "")
+            box = {"type": check_layout.MSO_TEXTBOX, "ph": None, "text": line, "name": "本文", "size": 22}
+            if head or not check_layout.sentence_lines([box]) or PROSE_HEDGE.search(u):
+                continue
+            if "、" in u or "，" in u or len(u) >= PROSE_MIN:
+                hits.append(f"[{r['#']}]「{line if len(line) <= 22 else line[:8] + '…' + line[-12:]}」")   # 直す所は行の終わり
+    if not hits:
+        return []
+    return [("△", "要点の文章調", f"本文の要点が文で書かれている行が {len(hits)} 行：" + "・".join(hits[:6])
+             + (f" ほか {len(hits) - 6} 行" if len(hits) > 6 else "")
+             + "（組むと描画の検査が文章調の WARN にする）。要点は名詞句で切る：「〜できない」→「〜不可」、「AするとBになる」→「A ⇒ B」、"
+             "または「見出し：中身」。言い方だけを変え、数値・理由・例・限りと字数は減らさない（本文の量は1枚 "
+             + check_layout.COURSE_AMOUNT["TEXT_AIM"] + "のまま）。「〜とされる」などの限定の語尾は残す")]
+
+
 # 事実の行の限定（言い切りを弱める言葉）。「または」は並べるときにも使うので、事実の側では見ない（枚の側で残っていれば通す）
 # 英語などの語も見る（英語の試しで、設計の担当が英語の要点に「(ことがある)」と日本語の印を付けて通していた）
 HEDGE_FACT = re.compile(r"とされ|考慮|望ましい|努力義務|場合が?ある|ことがある|可能性|一部|原則"
@@ -803,10 +934,10 @@ def example_copy(text: str, kind: str, path):
     （似ている度合い 0.8 以上）枚が3枚以上か本文の3割以上なら ✘。見本と同じテーマの依頼で、Antigravity の設計が
     見本の見出し・つなぎ・青帯をほぼそのまま写した。"""
     import difflib
-    import os
     root = Path(__file__).resolve().parents[1]
-    if "examples" in Path(path).resolve().parts or os.environ.get("SENSEI_SKIP_EXAMPLE_COPY"):   # テストは見本を写して使うので切る
-        return []
+    skip = skip_as_example(path, "見本の写し")   # 見本そのもの・テスト（見本を写して使う）では見ない
+    if skip:
+        return skip
     mine = _heads_and_bands(text, kind)
     if len(mine) < 4:
         return []
@@ -864,6 +995,75 @@ def term_order(text: str, rows, scaffold):
     return out
 
 
+STOPPED = "検査が途中で止まった（スキルの不具合。直さなくてよい）"
+
+
+def stopped(names: str, e: Exception):
+    """例外で止まった検査の「・」の行（✘ にはしない。前は黙って抜け、通ったのか止まったのか担当にも分からなかった）。"""
+    first = (str(e).strip().splitlines() or [""])[0]
+    return ("・", names, f"{STOPPED}：{type(e).__name__}" + (f": {first[:60]}" if first else ""))
+
+
+def guarded(res: list, names: str, fn):
+    """fn() の結果（[(印, 項目, 説明)] か1組か None）を res に足す。例外で止まったら「・」の行を足す。"""
+    try:
+        out = fn()
+    except Exception as e:   # noqa: BLE001
+        res.append(stopped(names, e))
+        return None
+    if out:
+        res.extend(out if isinstance(out, list) else [out])
+    return out
+
+
+def chunk_count(srows) -> list:
+    """1枚の文の塊（見出しの違う要点＋比較・前後・カード）が3つを超える枚。描画の検査は4つで ERROR。"""
+    import scaffold
+    many = []
+    for r in srows:
+        if (scaffold.col(r, "役割") or "本文") != "本文":
+            continue
+        pts = scaffold.items_of(scaffold.col(r, "本文の要点"))
+        heads = {p.partition("：")[0].strip("★ ") for p in pts if "：" in p and "→" not in p.partition("：")[0]}
+        loose = sum(1 for p in pts if "：" not in p or "→" in p.partition("：")[0])   # 展開（A → B）・見出しの無い文は1つずつ
+        fig = scaffold.col(r, "図で見せるもの", "図")
+        pname = scaffold.part_name(fig)
+        part = pname == "s.compare"   # 描画の検査（check_layout.text_units）と同じ数え方：比較は1つ、前後・カード・表の中の文字は数えない
+        if len(heads) + loose + part > 3:
+            many.append(f"[{r['#']}] 見出し{len(heads)}つ" + (f"＋見出しの無い要点{loose}つ" if loose else "") + ("＋部品" if part else ""))
+        if pname == "s.compare":   # 比較の各列は3行以上（描画の検査）。図の案に各列3つ書いてあれば、スクリプトがそのまま組める
+            m = re.search(r"（([^（）]{2,80})）\s*と\s*[^（）：。、]{1,16}（([^（）]{2,80})）", fig)
+            if m and min(len([x for x in re.split(r"[、／/]", g) if x.strip()]) for g in m.groups()) < 3:
+                many.append(f"[{r['#']}] 比較の列が3つ未満（各列3つ：根拠の数値・例・よくある間違い）")
+    if not many:
+        return []
+    return [("✘", "文の塊の数", "塊が3つを超える枚：" + "・".join(many[:6]) + "。要点（行）は3〜4個のまま、見出しは2〜3つに："
+             "同じ見出しの下に2行まとめる（「例：a」「例：b」）か、補足の要点は原稿へ（描画の検査は塊4つで ERROR。制作の担当が全部の枚を組み直していた）")]
+
+
+def unbuildable_check(srows) -> list:
+    """スクリプトが組めない図の案（日本語の回だけ呼ぶ）。"""
+    import scaffold
+    bad = scaffold.unbuildable(srows)
+    if not bad:
+        return []
+    return [("✘", "部品の図の書き方", "スクリプトが組めない図の案：" + "；".join(f"[{n}] {name} は「{form}」の形で" for n, name, form in bad[:5])
+             + "（中身まで設計メモに書く。表なら行ごとのセル、判定なら はい・いいえ の行き先）")]
+
+
+def unchecked_facts(text: str) -> list:
+    """確認がまだの事実を残さない（設計の担当がその場で確かめる。試しで、「一般」にした数値の行が2回とも残り、往復が増えた）。"""
+    import facts
+    _, fh, frows = facts.memo_facts(text)
+    i_ok = next((k for k, h in enumerate(fh) if "確認" in h), 3)
+    todo = [r for r in frows if facts.unchecked(r, i_ok)]
+    if not todo:
+        return []
+    return [("✘", "事実の確かめ", f"確認がまだの行が {len(todo)} 行（設計の担当が確かめる）："
+             + " / ".join(f"「{r[0][:16]}」" for r in todo[:5])
+             + "。数値・年・固有の名前を含む行は「一般」にできない。確かめて ○・△ にするか、確かめきれなければ ×（確かめられず）")]
+
+
 def check(memo: Path, require_review: bool = False):
     """[(✔/✘/△, 項目, 説明)] を返す。require_review＝レビュー結果が無ければ ✘（渡す前の確認）。"""
     text = memo.read_text(encoding="utf-8")
@@ -916,7 +1116,7 @@ def check(memo: Path, require_review: bool = False):
         res += structures.check_quiz_plan(text, "memo")
         import story
         res += story.check(text, "memo", story.body_numbers(text, "memo"), "設計メモ2節")
-        res += title_question_check(text, memo)   # 筋の問い・答え・確認問題を、題の問いにつなぐ（地震の比べ）
+        res += title_question_check(text, memo)   # 筋の問い・答え・確認問題を、題の問いにつなぐ（比べの試しから）
         res += analogy_check(text, len(body_no))
         res += quiz_title_check(text)
         res += roadmap_check(text, len(body_no)) + goal_figure_check(text) + quiz_reason_check(text) + entry_experience_check(text)
@@ -934,58 +1134,33 @@ def check(memo: Path, require_review: bool = False):
                     + " / ".join(f"「{a[:14]}」→{b[:20]}" for a, b in bad[:4])))
     else:
         res.append(("✔", "出典", "○ の行はすべて資料を特定できる"))
+    guarded(res, "冒頭とくり返し", lambda: design_content(text))
+    # PowerPoint の部品で組む図の案を、スクリプトが読める書き方か（読めないと、制作の担当が中身を考えて手で組む。
+    # コミュニケーション講座の試しで、表の中身・判定の書き方が読めず、制作の担当が本文12枚を丸ごと書き直した）
+    srows = None
     try:
-        res += design_content(text)
-    except Exception:
-        pass
-    try:   # PowerPoint の部品で組む図の案を、スクリプトが読める書き方か（読めないと、制作の担当が中身を考えて手で組む。
-        # コミュニケーション講座の試しで、表の中身・判定の書き方が読めず、制作の担当が本文12枚を丸ごと書き直した）
         import scaffold
         _, _, srows, _ = scaffold.plan(memo.parent)
-        many = []   # 1枚の文の塊（見出しの違う要点＋比較・前後・カード）が3つを超える枚。描画の検査は4つで ERROR
-        for r in srows:
-            if (scaffold.col(r, "役割") or "本文") != "本文":
-                continue
-            pts = scaffold.items_of(scaffold.col(r, "本文の要点"))
-            heads = {p.partition("：")[0].strip("★ ") for p in pts if "：" in p and "→" not in p.partition("：")[0]}
-            loose = sum(1 for p in pts if "：" not in p or "→" in p.partition("：")[0])   # 展開（A → B）・見出しの無い文は1つずつ
-            fig = scaffold.col(r, "図で見せるもの", "図")
-            pname = scaffold.part_name(fig)
-            part = pname == "s.compare"   # 描画の検査（check_layout.text_units）と同じ数え方：比較は1つ、前後・カード・表の中の文字は数えない
-            if len(heads) + loose + part > 3:
-                many.append(f"[{r['#']}] 見出し{len(heads)}つ" + (f"＋見出しの無い要点{loose}つ" if loose else "") + ("＋部品" if part else ""))
-            if pname == "s.compare":   # 比較の各列は3行以上（描画の検査）。図の案に各列3つ書いてあれば、スクリプトがそのまま組める
-                m = re.search(r"（([^（）]{2,80})）\s*と\s*[^（）：。、]{1,16}（([^（）]{2,80})）", fig)
-                if m and min(len([x for x in re.split(r"[、／/]", g) if x.strip()]) for g in m.groups()) < 3:
-                    many.append(f"[{r['#']}] 比較の列が3つ未満（各列3つ：根拠の数値・例・よくある間違い）")
-        if many:
-            res.append(("✘", "文の塊の数", "塊が3つを超える枚：" + "・".join(many[:6]) + "。要点（行）は3〜4個のまま、見出しは2〜3つに："
-                        "同じ見出しの下に2行まとめる（「例：a」「例：b」）か、補足の要点は原稿へ（描画の検査は塊4つで ERROR。制作の担当が全部の枚を組み直していた）"))
-        res += term_order(text, srows, scaffold)
-        res += scaffold.fit_marks(memo.parent)   # 骨組みと同じ部品・幅で組んだときに、本文の場所に入らない枚・列に入らない要点
-        import os as _os2
-        if "examples" not in Path(memo).resolve().parts and not _os2.environ.get("SENSEI_SKIP_EXAMPLE_COPY"):   # 見本はまとめの枚より前に作った（作り直すときに入れる）
-            res += recap_check(text, srows, scaffold.col)
-        res += example_copy(text, "memo", memo)
-        res += script_checks(memo.parent, srows, text)   # 原稿は設計の担当が script.md に書く（制作の担当は書き直さない）
-        import language as _LG   # 図の案を読むスクリプトは日本語の書き方だけ（ほかの言語の回は、読めない所を担当が組む）
-        bad = scaffold.unbuildable(srows) if _LG.is_japanese(_LG.deck_language(start=memo.parent)) else []
-        if bad:
-            res.append(("✘", "部品の図の書き方", "スクリプトが組めない図の案：" + "；".join(f"[{n}] {name} は「{form}」の形で" for n, name, form in bad[:5])
-                        + "（中身まで設計メモに書く。表なら行ごとのセル、判定なら はい・いいえ の行き先）"))
-    except Exception:
-        pass
-    try:   # 確認がまだの事実を残さない（設計の担当がその場で確かめる。試しで、「一般」にした数値の行が2回とも残り、往復が増えた）
-        import facts
-        _, fh, frows = facts.memo_facts(text)
-        i_ok = next((k for k, h in enumerate(fh) if "確認" in h), 3)
-        todo = [r for r in frows if facts.unchecked(r, i_ok)]
-        if todo:
-            res.append(("✘", "事実の確かめ", f"確認がまだの行が {len(todo)} 行（設計の担当が確かめる）："
-                        + " / ".join(f"「{r[0][:16]}」" for r in todo[:5])
-                        + "。数値・年・固有の名前を含む行は「一般」にできない。確かめて ○・△ にするか、確かめきれなければ ×（確かめられず）"))
-    except Exception:
-        pass
+    except Exception as e:   # noqa: BLE001
+        res.append(stopped("文の塊の数・用語の初出・入りの見込み・まとめの枚・見本の写し・原稿・部品の図の書き方・要点の文章調", e))
+    if srows is not None:   # 1つの検査が止まっても、ほかの検査は続ける（前は1つの例外で後ろの検査がまとめて黙って抜けた）
+        guarded(res, "文の塊の数", lambda: chunk_count(srows))
+        guarded(res, "用語の初出", lambda: term_order(text, srows, scaffold))
+        guarded(res, "入りの見込み", lambda: scaffold.fit_marks(memo.parent))   # 骨組みと同じ部品・幅で組んだときに、本文の場所に入らない枚・列に入らない要点
+        guarded(res, "図の字の見込み", lambda: __import__("figdraft").font_marks(memo.parent))   # 資料の図を2つ以上1枚に並べる枚（図の中の字が小さくなり、制作で1枚に絞り直していた）
+        guarded(res, "まとめの枚", lambda: skip_as_example(memo, "まとめの枚") or recap_check(text, srows, scaffold.col))   # 見本はまとめの枚より前に作った
+        guarded(res, "見本の写し", lambda: example_copy(text, "memo", memo))
+        guarded(res, "原稿", lambda: script_checks(memo.parent, srows, text))   # 原稿は設計の担当が script.md に書く（制作の担当は書き直さない）
+        import language as _LG   # 図の案を読むスクリプト・文章調の判定は日本語の書き方だけ（ほかの言語の回は、読めない所を担当が組む）
+        try:
+            ja = _LG.is_japanese(_LG.deck_language(start=memo.parent))
+        except Exception as e:   # noqa: BLE001
+            ja = False
+            res.append(stopped("部品の図の書き方・要点の文章調", e))
+        if ja:
+            guarded(res, "部品の図の書き方", lambda: unbuildable_check(srows))
+            guarded(res, "要点の文章調", lambda: skip_as_example(memo, "要点の文章調") or prose_points(srows))   # 見本はこの検査より前に作った
+    guarded(res, "事実の確かめ", lambda: unchecked_facts(text))
     import check_outline  # 関数の中で読む（check_outline → check_memo の循環を避ける）
     res += check_outline.reasoning(memo, text, require_review, review=MEMO_REVIEW, default_level=0, what="設計メモ")
     res += answer_chain_holes(memo)
@@ -1111,13 +1286,14 @@ def main(argv=None):
     report.show(res, full)
     bad = sum(m == "✘" for m, _, _ in res)
     warn = sum(m == "△" for m, _, _ in res)
-    then = "制作に回す"   # 別のレビューは無い（推論距離の担当のあと、制作の担当へ）
+    # 行き先の名前はここでは言わない（標準の流れでは設計のあと推論距離の担当へ進む。前は「制作に回す」と言い、下の「次：」と食い違った）。
+    # 行き先は next_step が決めて「次：」の行に出す
     if bad:
-        print(f"\n✘ が {bad} 件。直してから{then}（{memo.name}）")
+        print(f"\n✘ が {bad} 件。直してから先へ（{memo.name}）")
     elif warn:
-        print(f"\n△ が {warn} 件。直すか理由を書いてから、{then}（{memo.name}）")
+        print(f"\n△ が {warn} 件。直すか理由を書いてから先へ（{memo.name}）")
     else:
-        print(f"\n{then.replace('回す', '回してよい')}（{memo.name}）")
+        print(f"\n✘・△ なし。次の手順へ進んでよい（{memo.name}）")
     if not bad:
         try:   # 次の手順も続けて出す（設計の担当が next_step を別に呼ぶ1回を省く）
             import next_step

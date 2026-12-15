@@ -8,12 +8,14 @@
        - 「原稿で「…」」「原稿で〇〇を「…」と言う」の「…」：その言い回し（7割以上が続けて一致）が原稿にある
        - 「用語「…」」（「用語の穴「…」」も可）の語：その語が原稿にある（本文で手当てした語は、スライドに書いてあればよい）
      かぎかっこの無い行は数えない（何を言うかを書いていないので確かめられない。手当ては「…」で書く）
+  ✘ 本文の手当ての抜け（組んだあと、スライドの文字を渡されたときだけ。make_deck・渡す前の確認）：手当ての行の「→」より後ろの
+     「本文に「…」」「要点に「…」」「括弧で「…」」の中身（語が3つ以上）が、スライドの文字にも原稿にも無い（本文を縮めて消えた）
   △ 書き方の目安（読み上げやすさ。決めるのは人）
        - 1文が 90字を超える（読み上げで息が続かない。2文に分ける）
        - 中身の無いつなぎだけの文（「では次に。」「次のスライドです。」など。次の枚で何を見るかを言う）
        - 原稿全体の長さが、発表時間（構成案の ## オプション の「発表時間」）に比べて多すぎる・少なすぎる（1分 300字の目安で ±40%）
        - 1枚あたりの原稿が少ない本文の枚（ゼミは 発表時間×300字÷本文の枚数 の半分、講座は 240字に届かない。字数は句読点・空白を除いて数える）
-  言語（設定の「言語」）が空白で語を区切る言語（英語など）なら、字数の代わりに語数で見る：1文 40語、1分 150語、講座の1枚 190語・下限 120語
+  言語（設定の「言語」）が空白で語を区切る言語（英語など）なら、字数の代わりに語数で見る：1文 40語、1分 150語、講座の1枚の下限 120語
   （日本語の原稿1字が英語の約0.5語。scripts/language.py）
 """
 from __future__ import annotations
@@ -31,13 +33,14 @@ import language as LG
 SENT_MAX = 90            # 1文の長さの目安（字）
 CHARS_PER_MIN = 300      # 読み上げの速さの目安（字／分）
 LEN_TOL = 0.4            # 発表時間との釣り合いの幅
-NOTE_PER_SLIDE = 380     # 講座の本文の枚の原稿の目安（句読点・空白を除いた字数）
-NOTE_MIN_COURSE = 240    # 講座で、これより少ない枚は △（見本の講座は 250〜450字）
+NOTE_MIN_COURSE = 240    # 講座の本文の枚の原稿の床：これより少ない枚は △（句読点・空白を除いた字数。見本の講座は 250〜450字）。
+                         # 目安（書く量）は check_memo.SCRIPT_AIM で、これは目安とは別の「切ったら知らせる」線
 SENT_MAX_WORDS = 40      # 語で数える言語の1文の長さの目安（語）
 WORD_RATIO = 0.5         # 日本語の原稿1字 → 語で数える言語の語数（見本の講座を英語にした原稿で 0.5）
 EMPTY_LINK = re.compile(r"^(では|それでは|続いて|次に|次は)?[、,]?\s*(次の(スライド|ページ)(です|に(進みます|行きます|移ります))|次に(進みます|行きます|移ります)|"
                         r"次のスライドをご覧ください|では次に|それでは次に)[。．]?$")
 QUOTE = re.compile(r"「([^「」]{2,})」")
+QUOTE_BEFORE = re.compile(r"「([^「」]{2,})」\s*[（(]\s*原稿\s*[）)]")   # 言い回しのあとに（原稿）と書く形
 # 読み上げる原稿に残った作業のメモ（書き手が迷った所は返答に書く。※の行も聞き手に見える）
 EMPTY_LINK_EN = re.compile(r"^(so,?\s*|now,?\s*|okay,?\s*)?(next slide|on to the next slide|let'?s (move on|go to the next slide|move to the next slide)"
                            r"|moving on|here is the next slide|this is the next slide)[.!]?$", re.I)
@@ -65,6 +68,7 @@ def care_items(text: str):
         for part in re.split(r"(?=原稿)", body)[1:]:        # 「原稿」より後ろのかぎかっこ（次の「本文」までの間）
             part = re.split(r"本文[にでの]", part)[0]
             say += QUOTE.findall(part)
+        say += [q for q in QUOTE_BEFORE.findall(body) if q not in say]   # 「…」（原稿）の形（根の言い直しの行）
         terms = []
         for t in re.findall(r"用語(?:の穴)?((?:「[^「」]+」)+)", body):
             terms += QUOTE.findall(t)
@@ -98,6 +102,78 @@ def missing_care(plan_text: str, notes: dict, slide_texts: dict | None = None):
         if lack:
             out.append((n, "・".join(lack)))
     return out
+
+
+# 本文の側の手当て：手当ての行の「→」より後ろの「本文に「…」」「要点に「…」」「括弧で「…」」（「…」を括弧で）。
+# 本文を縮めると消えやすいので、組んだあとに、スライドの文字か原稿のどちらかに中身があるかを見る（_contains と同じゆるさ）。
+# 過去のデッキで測った（42本・186件）：スライドにも原稿にも無いと出たのは3件で、どれも言い換えて入っていた（中身の語が2つ以下の
+# 短い言い回し）。中身の語が3つ以上の言い回しだけを見る
+BODY_CARE = re.compile(r"(?:(?:本文|要点)(?:の(?!図)[^「」、。→]{0,14})?に\s*(?:括弧で|括弧)?|括弧(?:で|に|の一言)?\s*[：:]?)\s*「([^「」]{2,})」"
+                       r"|「([^「」]{2,})」\s*を\s*括弧で")
+BODY_CARE_MIN_WORDS = 3
+
+
+def _after_arrow(body: str) -> str:
+    """手当ての行の、かぎかっこの外の最初の「→」より後ろ（無ければ全部）。前は穴の説明で、今の本文の言葉を引くことがある。"""
+    depth = 0
+    for k, ch in enumerate(body):
+        if ch == "「":
+            depth += 1
+        elif ch == "」":
+            depth = max(0, depth - 1)
+        elif ch == "→" and depth == 0:
+            return body[k + 1:]
+    return body
+
+
+def body_care_items(text: str):
+    """[(スライド番号, 言い回し)]：手当ての節で、本文の側に入れると書いた言い回し（中身の語が3つ以上のもの）。
+    「原稿」「ノート」「※」と同じ区切りの中の言い回しは原稿の側（care_items が見る）なので除く。"""
+    out = []
+    for line in _care_section(text).splitlines():
+        m = re.match(r"\s*[-*]\s*\[\s*(\d+)\s*\](.*)", line)
+        if not m:
+            continue
+        care = _after_arrow(m.group(2))
+        for q in BODY_CARE.finditer(care):
+            if re.search(r"原稿|ノート|※", re.split(r"[、。；;／/]", care[:q.start()])[-1]):
+                continue
+            phrase = re.sub(r"〔[^〕]*〕|★|\{r:|\}", "", q.group(1) or q.group(2)).strip()
+            item = (int(m.group(1)), phrase)
+            if len(set(WORD.findall(phrase))) >= BODY_CARE_MIN_WORDS and item not in out:
+                out.append(item)
+    return out
+
+
+def missing_body_care(plan_text: str, notes: dict, slide_texts: dict):
+    """[(番号, 言い回し)]：本文の側の手当ての中身が、その枚のスライドの文字にも原稿にも無い（ほかの枚に移したものは通す）。"""
+    out = []
+    for n, phrase in body_care_items(plan_text):
+        if _contains(slide_texts.get(n, ""), phrase) or _contains(notes.get(n, ""), phrase):
+            continue
+        if any(_contains(t, phrase) for t in list(slide_texts.values()) + list(notes.values())):
+            continue
+        out.append((n, phrase))
+    return out
+
+
+def slide_texts(pptx) -> dict | None:
+    """スライド番号 → その枚の文字（文字の枠・グループの中・表のセル）。開けなければ None（本文の手当ては見ない）。"""
+    try:
+        from pptx import Presentation
+        prs = Presentation(str(pptx))
+    except Exception:
+        return None
+
+    def walk(shapes):
+        for sh in shapes:
+            if getattr(sh, "shape_type", None) == 6:   # グループ
+                yield from walk(sh.shapes)
+            elif getattr(sh, "has_text_frame", False) and sh.has_text_frame:
+                yield sh.text_frame.text
+            elif getattr(sh, "has_table", False) and sh.has_table:
+                yield from (c.text for r in sh.table.rows for c in r.cells)
+    return {i: "\n".join(walk(s.shapes)) for i, s in enumerate(prs.slides, 1)}
 
 
 def sentences(text: str):
@@ -141,6 +217,12 @@ def check(work: Path, plan_text: str | None = None, slide_texts: dict | None = N
                     + "（notes.md のその枚に、その言い回し・用語の説明を入れる。言い方を変えたなら、手当ての行も直す）"))
     elif items:
         res.append(("✔", "原稿の手当て", f"原稿に回した手当て {len(items)}件が、原稿に入っている"))
+    if slide_texts is not None:   # 組んだあと（make_deck・渡す前の確認）だけ。設計の段の原稿の検査は本文がまだ無い
+        gone = missing_body_care(plan_text, notes, slide_texts)
+        if gone:
+            res.append(("✘", "本文の手当て", "手当てで本文に入れると書いた中身が、スライドにも原稿にも無い："
+                        + "、".join(f"[{n}] 「{p}」" for n, p in gone[:6])
+                        + "（本文を縮めたときに消したなら、その枚の本文か原稿に1文で戻す。言い方は変えてよい）"))
     left = [n for n, t in notes.items() if LG.japanese_left(t, lang)]
     if left:
         res.append(("△", "原稿の言語", f"{LG.lang_name(lang)}の原稿に日本語が残っている枚：" + "・".join(map(str, left[:10]))
@@ -166,7 +248,7 @@ def check(work: Path, plan_text: str | None = None, slide_texts: dict | None = N
                         f"（目安 {want:.0f}{unit} ±{LEN_TOL:.0%}）。{'削る（細部はスライドに無い補足から）' if total > want else '図の読み方・つなぎを足す'}"))
         else:
             res.append(("✔", "原稿の長さ", f"原稿 {total}{unit}（約 {total / per_min:.0f}分）、発表時間 {mins:g}分"))
-    # 1枚あたりの原稿：本文の役割の枚で、目安の半分（講座は 300字）に届かない枚
+    # 1枚あたりの原稿：本文の役割の枚で、発表は目安の半分、講座は床 NOTE_MIN_COURSE に届かない枚
     import structures
     kind = "memo" if "話の順番" in plan_text else "outline"
     roles = structures.plan_roles(plan_text, kind) or {}
@@ -174,13 +256,16 @@ def check(work: Path, plan_text: str | None = None, slide_texts: dict | None = N
     if body:
         if mins:
             per, low = mins * per_min / len(body), 0.5 * mins * per_min / len(body)
-        else:   # 講座（AI講義モード）：見本の中央値は 1枚 420字前後
+            say = f"{per:.0f}{unit}前後"
+        else:   # 講座（AI講義モード）：目安は check_memo.SCRIPT_AIM の1か所から
+            import check_memo
             r = WORD_RATIO if words else 1.0
-            per, low = round(NOTE_PER_SLIDE * r, -1), round(NOTE_MIN_COURSE * r, -1)
+            low = round(NOTE_MIN_COURSE * r, -1)
+            say = "〜".join(f"{round(int(x) * r, -1):.0f}" for x in re.findall(r"\d+", check_memo.SCRIPT_AIM)) + unit
         short = [(n, amount("\n".join(sentences(notes.get(n, ""))))) for n in body]
         short = [(n, k) for n, k in short if k < low]
         if short:
-            res.append(("△", "1枚あたりの原稿", f"目安 {per:.0f}{unit}前後に対して少ない枚：" + "、".join(f"[{n}] {k}{unit}" for n, k in short[:8])
+            res.append(("△", "1枚あたりの原稿", f"目安 {say}に対して少ない枚：" + "、".join(f"[{n}] {k}{unit}" for n, k in short[:8])
                         + "（図のどこを見て何が読めるか・具体例・よくある間違い・次の枚へのつなぎを足す）"))
     return res
 

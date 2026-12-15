@@ -82,3 +82,40 @@ def test_fig_cells_reads_both_tables(root):
              "| 7 | 難所 | 頼みたいことと次の語の予測の違い（データ1の割合を添える） | Ouyang et al. (2022) |\n")
     text = text.replace("## 5. 図の案（任意）\n", "## 5. 図の案（任意）\n\n" + table, 1)   # 見本の5節は空なので表を足す
     assert any("データ1" in c for c in figplan.fig_cells(text, "memo")[7])   # 図の案の表に書いた指し先も拾う
+
+
+def test_panel_count_counts_only_the_panels_placed_side_by_side():
+    """図の案の欄から、1枚に並べる資料の図の数：図の番号の直後の字だけを数える。"""
+    import figdraft
+    cases = [("Fig. 1(c) と Fig. 2(a) を左右に", 2), ("Fig.4(a)(b) を並べて切り出す", 2), ("Fig. 2(b)(c)(d)・左文右図", 3),
+             ("Fig. 4(a) と (b)〜(g) の切り出し", 7), ("資料 p.26 の3パネル（元の値・差し引いた後・合わせた線）", 3),
+             ("ED Fig.10a,b の2パネルを並べる", 2), ("Fig.1e–g を左から順に", 3), ("Fig.3a・3b（左文右図）", 2),
+             ("左＝手持ちの図 ans/x.png、右＝Fig. 3c", 2), ("序・Fig. 1a,b", 2),
+             ("Fig.2c（左文右図）", 1), ("実物：資料の図：Fig. 2(b)（(c) と (d) は注記と原稿で）", 1),
+             ("実物：資料の図：Fig.2(a) c 軸の向きの値（p.3）。3倍に拡大した", 1), ("教科書 図8.10（p.264。左に曲線）", 1),
+             ("仕組み：資料の図：Fig. 1（2つの場合を並べた図） ／ Fig. 1 をそのまま", 1), ("模式図：箱と矢印", 0)]
+    for cell, want in cases:
+        assert figdraft.panel_count(cell) == want, cell
+
+
+def test_font_marks_warns_only_when_panels_are_side_by_side(tmp_path):
+    """資料の図を2つ以上1枚に並べる枚だけ △「図の字の見込み」。1パネルの枚・自分で描く図の枚には出さない。"""
+    import figdraft
+    w = tmp_path / "_work" / "ためし"
+    w.mkdir(parents=True)
+    (w / "outline.md").write_text("""# 構成案
+
+## 構成
+
+| # | ●見出し | 青帯（結論） | 図で見せるもの | 本文の要点 | 役割 |
+|---|---|---|---|---|---|
+| 1 | 表紙 | — | — | — | 表紙 |
+| 2 | 実物 | A になる | 実物：資料の図：Fig. 1(c) と Fig. 2(a)（p.2） | a | 本文 |
+| 3 | 結果 | B になる | 結果：資料の図：Fig. 3(a)（p.4） | b | 本文 |
+| 4 | 仕組み | C になる | 仕組み：模式図：箱と矢印（読み方：矢印＝向き） | c | 本文 |
+""", encoding="utf-8")
+    marks = figdraft.font_marks(w)
+    assert len(marks) == 1 and marks[0][:2] == ("△", "図の字の見込み") and "[2] 2つ" in marks[0][2] and "[3]" not in marks[0][2]
+    assert "残す△：図の字の見込み" in marks[0][2]
+    (w / "outline.md").write_text((w / "outline.md").read_text(encoding="utf-8").replace("Fig. 1(c) と Fig. 2(a)", "Fig. 1(c)"), encoding="utf-8")
+    assert figdraft.font_marks(w) == []

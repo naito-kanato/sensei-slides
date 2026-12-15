@@ -8,6 +8,10 @@
   頁           「p.12」「pp.12-13」「12頁」 → PDF の頁（1から数える）
   節の番号     「3.2」「§3.2」「3.2節」 → 「3.2 」で始まる行から、次の同じ形の見出しの前まで
 抜き出せなかった範囲は、書き手が資料を開いて読む（カードにそう書く）。
+
+数式の記号の字形の化け（一部の出版社の PDF で = が ¼、+ が þ になる）は、pdf_pages.py text と同じ条件で直し（glyphs.py）、
+抜き出しの中の直しきれない疑いを「△字形 p3・12行：…」で出す（カードにも）。直さないなら --no-glyph-fix
+（pdf_pages.py text を --no-glyph-fix で作った資料は、渡さなくても直さない）。
 """
 from __future__ import annotations
 
@@ -18,6 +22,9 @@ from pathlib import Path
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import glyphs  # noqa: E402
+
 PART_MAX = 12000     # 1つの範囲から抜き出す字数の上限（論文の1節がおおよそ入る）
 CARD_MAX = 15000     # 1枚のカードに入れる字数の上限
 CAPTION_MAX = 3000    # 図・表の説明文の上限
@@ -26,13 +33,29 @@ ROMAN = r"(?=[IVX])(?:X{0,3}(?:IX|IV|V?I{0,3}))"   # 空にならない（空だ
 SUFFIXES = (".pdf", ".txt", ".md")
 
 
-def load(path: Path) -> str:
-    """資料の文字（頁は \\f で区切る）。PDF は PyMuPDF で。"""
+def load(path: Path, info: dict | None = None, glyph_fix: bool | None = None) -> str:
+    """資料の文字（頁は \\f で区切る）。PDF は PyMuPDF で。数式の記号の字形の化けは glyphs.py で直す（APS 型の論文だけ）。
+    info（dict）を渡すと、直したかどうか（glyphs.fix_pages の info）を入れて返す。
+    glyph_fix：None なら、pdf_pages.py text の目次（<名前>_text/index.md）が「字形の直し：しない」のときだけ直さない。"""
+    path = Path(path)
     if path.suffix.lower() == ".pdf":
         import fitz
         with fitz.open(path) as doc:
-            return "\f".join(page.get_text() for page in doc)
-    return path.read_text(encoding="utf-8", errors="replace")
+            pages = [page.get_text() for page in doc]
+    else:
+        pages = path.read_text(encoding="utf-8", errors="replace").split("\f")
+    if glyph_fix is None:
+        index = path.with_name(path.stem + "_text") / "index.md"
+        glyph_fix = not (index.exists() and "字形の直し：しない" in index.read_text(encoding="utf-8", errors="replace"))
+    pages, got = glyphs.fix_pages(pages, glyph_fix)
+    if info is not None:
+        info.update(got)
+    return "\f".join(pages)
+
+
+def glyph_notes(piece: str, text: str, info: dict) -> list[str]:
+    """抜き出し（1つの範囲）の中の、直しきれない字形の化けの疑いの行（「△字形 p3・12行：…」）。無ければ空。"""
+    return glyphs.lines(glyphs.locate(piece, text, bool(info.get("aps"))))
 
 
 def find_source(work: Path):
@@ -129,14 +152,25 @@ def excerpt(text: str, rng: str):
 
 
 def main(argv=None):
-    argv = sys.argv[1:] if argv is None else argv
+    argv = list(sys.argv[1:] if argv is None else argv)
+    off = glyphs.OFF_FLAG in argv
+    argv = [a for a in argv if a != glyphs.OFF_FLAG]
     if len(argv) != 2:
         print(__doc__)
         return 2
-    body, miss = excerpt(load(Path(argv[0])), argv[1])
+    info: dict = {}
+    text = load(Path(argv[0]), info, False if off else None)
+    body, miss = excerpt(text, argv[1])
     print(body or "（抜き出せなかった）")
     if miss:
         print("\n抜き出せなかった範囲：" + "・".join(miss))
+    notes = [x for x in [glyphs.summary(info)] if x]
+    found = glyphs.locate(body, text, bool(info.get("aps")))
+    if found:
+        notes.append(f"{glyphs.MARK}（抜き出しの中の、数式の記号の化けの疑い {len(found)} 行。{glyphs.HOW}）：")
+        notes += glyphs.lines(found)
+    if notes:
+        print("\n" + "\n".join(notes))
     return 0
 
 

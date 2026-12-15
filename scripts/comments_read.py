@@ -6,6 +6,8 @@
     python comments_read.py "<資料名>_コメント.json" --out <work>/comments
     python comments_read.py <json> --deck "<資料名>_スライド.pptx" --out <dir>   # デッキの場所を指定
     python comments_read.py <json> --out <回の作業フォルダ>/質問回答/comments --all   # 答え済みのコメントも全部出す
+    python comments_read.py <work>/質問回答/comments/live.json --out <work>/質問回答/comments --no-move
+                                                                     # ライブのコメント（live_wait.py がこの形で呼ぶ。ダウンロードのファイルは移さない）
 
 - --out を指定すると、読んだ書き出しを <out>/comments.json に写す（answers_add.py が読む）。
   <out> の1つ上に answers.json（答え済み）があれば、まだ答えていないコメント（新しい・答えたあとで直された）だけを出す
@@ -14,6 +16,10 @@
 - スライドの範囲へのコメントは、PDF からその範囲を少し広めに切り抜き、囲んだ範囲に赤枠を描いて
   <out>/c<番号>_s<スライド>.png に保存する（Read で見て、どこを指しているか確かめる）
 - 文章へのコメントは、選んだ部分を【】で示し、前後の文脈つきで出す
+- コメントへのコメント（追加のコメント。書き出しの replies）は、もとのコメントの下に「↳ 追加 #3-1【未回答】」と出す。
+  答えの文・コメントの文を選んだものは選んだ文を、答えの図を囲んだものは、その答えの図（answers.json の fig）の切り抜き
+  <out>/c<番号>-<追加の番号>_ans.png を出す。もとのコメントに答え済みなら、その前の答えも全文で出す（何が伝わらなかったかを見るため）
+  動かせる図（答えの js）を囲んだものは、囲んだときのつまみの値（「そのときのつまみ」）を出し、そのときの絵（書き出しの snap）から切り抜く
 """
 import argparse
 import json
@@ -129,7 +135,28 @@ def crop(pdf, slide, rect, out, width=1600, margin=0.12):
     z = width / page.rect.width
     pix = page.get_pixmap(matrix=fitz.Matrix(z, z))
     doc.close()
-    im = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    return crop_image(Image.frombytes("RGB", (pix.width, pix.height), pix.samples), rect, out, margin)
+
+
+def crop_png(png, rect, out, margin=0.12):
+    """答えの図（PNG）の、囲んだ範囲のまわりを切り抜く（追加のコメントで、答えの図を囲んだとき）"""
+    with Image.open(png) as im:
+        return crop_image(im.convert("RGB"), rect, out, margin)
+
+
+def crop_snap(data_url, rect, out, margin=0.12):
+    """動かせる図を囲んだとき、ページが書き出しに入れた、そのときの絵（data URL）から切り抜く"""
+    import base64
+    import io
+    try:
+        im = Image.open(io.BytesIO(base64.b64decode(data_url.split(",", 1)[1]))).convert("RGB")
+    except Exception:
+        return None
+    return crop_image(im, rect, out, margin)
+
+
+def crop_image(im, rect, out, margin=0.12):
+    """囲んだ範囲に赤枠を描き、まわりを少し広めに切り抜いて保存する"""
     W, H = im.size
     x, y, w, h = rect
     box = [x * W, y * H, (x + w) * W, (y + h) * H]
@@ -153,6 +180,7 @@ def main():
     ap.add_argument("--deck", help="スライドの pptx（省略時は JSON の原稿HTMLの場所から探す）")
     ap.add_argument("--out", help="範囲コメントの切り抜きの出力先（省略時は JSON の隣の <名前>_切り抜き）。指定すると書き出しを <out>/comments.json に写す")
     ap.add_argument("--all", action="store_true", help="答え済みのコメントも出す")
+    ap.add_argument("--no-move", action="store_true", help="ダウンロードのコメントを保存先へ移さない（ライブの待ち受けが使う）")
     a = ap.parse_args()
     if a.collect:
         collect(a.collect)
@@ -162,22 +190,27 @@ def main():
         return
     jp = Path(a.json)
     data = json.loads(jp.read_text(encoding="utf-8"))
-    jp = move_course_files(data, jp)
+    if not a.no_move:
+        jp = move_course_files(data, jp)
     cm = data.get("comments", [])
     pptx, pdf = deck_paths(data, a.deck)
     out = Path(a.out) if a.out else jp.with_name(jp.stem + "_切り抜き")
-    done_n, answers = 0, {}
+    done_n, answers, work = 0, {}, None
     if a.out:   # 答えの作業フォルダ（<回の作業フォルダ>/質問回答/comments）：書き出しを写し、答え済みを省く
         out.mkdir(parents=True, exist_ok=True)
         (out / "comments.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
         import answers_add
-        answers = answers_add.load_answers(out.parent)
+        work = out.parent
+        answers = answers_add.load_answers(work)
         if answers and not a.all:
             left = answers_add.unanswered(cm, answers)
             done_n, cm = len(cm) - len(left), left
 
+    def own_todo(c):   # もとのコメントそのものに、まだ答えていない（追加のコメントだけが残っているときは、切り抜きを作らない）
+        return not done(c, answers)
+
     tmp = None
-    if not pdf.exists() and pptx.exists() and any(c["kind"] == "region" for c in cm):
+    if not pdf.exists() and pptx.exists() and any(c["kind"] == "region" and (a.all or own_todo(c)) for c in cm):
         # スライドの PDF は残さない運用なので、切り抜き用に一時フォルダへ書き出す
         import tempfile
         from notes_html import export_temp_pdf
@@ -195,7 +228,9 @@ def main():
     print(f"# コメント：{data.get('deck', jp.stem)}（{len(cm)}件、書き出し {data.get('exported', '')[:16]}）")
     print(f"デッキ: {pptx}")
     if done_n:
-        print(f"答え済みの {done_n} 件は省いた（全部見るなら --all）。出すのは、まだ答えていない {len(cm)} 件")
+        import answers_add
+        print(f"答え済みの {done_n} 件は省いた（全部見るなら --all）。出すのは、まだ答えていない {len(cm)} 件"
+              f"（{'・'.join(answers_add.todo_labels(cm, answers))}）")
     if a.out and not cm:
         print("まだ答えていないコメントはありません")
     last = None
@@ -213,18 +248,71 @@ def main():
         else:
             x, y, w, h = c["rect"]
             where = f"左{x:.0%}・上{y:.0%}・幅{w:.0%}・高さ{h:.0%}"
-            if pdf.exists():
+            if not (a.all or own_todo(c)):
+                print(f"- #{c['n']} スライドの範囲（{where}）")
+            elif pdf.exists():
                 png = crop(pdf, s, c["rect"], out / f"c{c['n']}_s{s}.png")
                 print(f"- #{c['n']} スライドの範囲（{where}）→ 切り抜き {png}")
             else:
                 print(f"- #{c['n']} スライドの範囲（{where}）※PDFがないので切り抜きなし")
         print(("  答え：" if c["kind"] == "answer" else "  コメント：") + c["comment"].replace("\n", "\n  　　　　　"))
+        reps = [r for r in c.get("replies") or [] if isinstance(r, dict)]
         if c.get("id") in answers:
             print("  ※答えたあとでコメントを直した（answers_add.py --replace で答え直す）"
                   if answers[c["id"]].get("comment") != c["comment"] else "  ※答え済み")
+            if reps and (a.all or any(not done(r, answers) for r in reps)):   # 追加のコメントに答えるときは、前の答えを全文で
+                print("  前の答え：" + answer_text(answers[c["id"]]))
+        for r in reps:
+            print_reply(c, r, answers, work, out, a.all)
     if tmp:
         import shutil
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def answer_text(a, head=0):
+    """答えの文を1行に（図があれば図の名前も）。head を渡すと、その字数で切る"""
+    t = " / ".join(x.strip() for x in (a.get("text") or "").splitlines() if x.strip())
+    if head and len(t) > head:
+        t = t[:head] + "…"
+    return t + (f"（動かせる図 {a['js']}）" if a.get("js") else f"（図 {a['fig']}）" if a.get("fig") else "")
+
+
+def done(x, answers):
+    """答え済みか（答えがあり、答えたあとで文を直していない）"""
+    a = answers.get(x.get("id"))
+    return a is not None and a.get("comment") == x.get("comment")
+
+ON_WORD = {"ans": " の答え", "fig": " の答えの図", "cm": " のコメント"}
+
+
+def print_reply(c, r, answers, work, out, all_=False):
+    """コメントへのコメント（追加のコメント）を1件出す。答え済みのものは、やりとりの流れが分かるよう頭だけ"""
+    key = f"#{c['n']}-{r.get('n')}"
+    a = answers.get(r.get("id"))
+    st = "未回答" if a is None else "答えたあとで直された" if a.get("comment") != r.get("comment") else "答え済み"
+    print(f"  ↳ 追加 {key}　id={r.get('id')}　【{st}】")
+    of = (r.get("of") or "") + ON_WORD.get(r.get("on"), "")
+    if r.get("quote"):
+        print(f"     選んだ文（{of or '#' + str(c['n'])}の一部）：「{r['quote']}」".replace("\n", " / "))
+    if r.get("rect"):
+        x, y, w, h = r["rect"]
+        where = f"左{x:.0%}・上{y:.0%}・幅{w:.0%}・高さ{h:.0%}"
+        tgt = next((v for v in answers.values() if r.get("of") and
+                    f"#{v.get('n')}" + (f"-{v['rn']}" if v.get("rn") else "") == r["of"]), None)
+        fig = (Path(work) / tgt["fig"]) if (work is not None and tgt and tgt.get("fig")) else None
+        dst = Path(out) / f"c{c['n']}-{r.get('n')}_ans.png"
+        png = None
+        if all_ or st != "答え済み":   # 動かせる図は、囲んだときの絵から（つまみの値で絵が変わるので、止まった図からは切らない）
+            png = crop_snap(r["snap"], r["rect"], dst) if r.get("snap") else crop_png(fig, r["rect"], dst) if fig is not None and fig.exists() else None
+        if png is not None:
+            print(f"     選んだ範囲（{of}の一部：{where}）→ 切り抜き {png}")
+        else:
+            print(f"     選んだ範囲（{of}の一部：{where}）" + ("" if st == "答え済み" else "※答えの図が見つからないので切り抜きなし"))
+        if r.get("knobs"):
+            print(f"     そのときのつまみ（動かせる図）：{r['knobs']}")
+    print("     コメント：" + (r.get("comment") or "").replace("\n", "\n     　　　　　"))
+    if a is not None:
+        print("     前の答え：" + answer_text(a, 0 if (all_ or st != "答え済み") else 60))
 
 
 if __name__ == "__main__":

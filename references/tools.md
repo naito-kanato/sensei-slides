@@ -13,7 +13,7 @@
 | `scripts/check_env.py` | 初めて使うとき・「環境を確かめて」（手順0） |
 | `scripts/materials.py` | 資料を発表フォルダの `資料/` に写し、足りないもの（研究発表の方針.md・図）を確かめる |
 | `scripts/slide_profile.py` | 設定の一覧（手順0）。build.py からも `load_profile`・`author`・`deck_options` |
-| `scripts/pdf_pages.py` | PDF のページ画像化（`extract`）と図の切り出し（`crop`） |
+| `scripts/pdf_pages.py`・`glyphs.py` | PDF のページ画像化（`extract`）・頁ごとの文（`text`）と図の切り出し（`crop`）。文の数式の記号の字形の化け（¼ → = など）は glyphs.py が直し、直しきれない疑いを △字形 で出す |
 | `scripts/check_outline.py`・`check_memo.py` | 構成案・講座の設計メモの確認（話の筋・前の枚から・要点の出どころ・推論距離の手当て・確認問題のひもづけまで。骨組みと同じ部品・幅で組んで、本文の場所に入らない枚を △「入りの見込み」で出す） |
 | `scripts/scaffold.py`・`cards.py`・`excerpt.py` | 骨組みと枚ごとのカード、資料の抜き出し、書き手の parts を戻す `--merge` |
 | `scripts/figkit.py`・`figlib.py`・`figschema.py`・`figgrid.py`・`catalog.py` | 図の共通設定と小道具・よく使う図の型・仕組みの模式図の型・図の一覧画像・これまでの図のカタログ |
@@ -26,9 +26,12 @@
 | `scripts/budget.py` | 回数の予算：担当の起動と make_deck の回数、上限（オプション「回数の上限」「使用量の上限」） |
 | `scripts/check_done.py` | 渡す前の確認（手順7）。最後に作った記録も残す（`build_log.py`：make_deck の回数と作り直した枚、`run_record.py`：会話ごとのモデル・思考の強さ・トークン → `<work>/run_record.md`） |
 | `scripts/comments_read.py` | 原稿HTMLのコメントを読む（手順8） |
+| `scripts/live_server.py`・`live_wait.py`・`livelib.py` | ライブ（コメントへの答えの既定）：原稿のページを開いたまま、コメントを作業フォルダに保存し、答えをそのまま出す。サーバーは `--detach` で切り離して起動・`--stop` で止める。待ち受けは知らせの来ない道具では `--timeout` でくり返す（`answer-deck.md`「ライブ」・`agents.md`「ライブの2通り」） |
+| `scripts/jsfig_check.py`・`assets/jsfig.js` | 答えの動かせる図（`質問回答/ans/名前.js`）を画面なしの Edge・Chrome で描いて確かめ、止まった図と確認用の一覧を作る／ページの描画部品（`references/jsfig.md`） |
 | `scripts/make_template.py`・`analyze_template.py`・`analyze_structure.py` | テンプレートを作る（`references/templates.md`） |
 | `references/steps.md` | 手順0〜8の中身 |
 | `references/story.md`・`structures.md`・`figures.md`・`style-guide.md` | 話の筋／本文の形と図解の型／図の作り方／書式と文章 |
+| `references/jsfig.md` | 答えの動かせる図の書き方（つまみ・描く道具・確かめ方） |
 | `references/final-review.md` | 完成後のレビュー（質問回答デッキ。指摘の型） |
 | `references/inference-distance.md` | 推論距離の決まり（前提知識と丁寧さ・書くときから避ける・監査・出力の形・手当て・検査・確かめた記録） |
 | `references/course.md`・`answer-deck.md`・`series.md`・`templates.md`・`agents.md` | 講座／質問回答／続きもの／テンプレート／道具の対応表と許可リスト |

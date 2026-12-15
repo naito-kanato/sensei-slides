@@ -71,6 +71,6 @@ def test_stock_lines_follow_the_language(tmp_path):
     shutil.copy(memo, w)
     assert scaffold.main([str(w)]) == 0
     notes = (w / "notes.md").read_text(encoding="utf-8")
-    assert "Review questions." in notes and "Recall what you saw on slide" in notes and "Your answer is correct if it includes" in notes
+    assert "Review questions." in notes and " (slide " in notes and "Key points: " in notes
     assert "※ Source:" in notes
     assert not any(s in notes for s in ("確認問題です", "思い出してください", "が入っていれば正解です", "※ 出典："))

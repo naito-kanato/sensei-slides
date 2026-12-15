@@ -162,10 +162,16 @@ def test_next_step_and_check_done_follow_the_inline_flow(tmp_path, monkeypatch):
     w, html = setup(tmp_path, [comment(1)])
     out, nxt = next_step.steps_for(w)
     assert "回答の担当1人を起動" in nxt and "brief.py 回答の担当" in nxt
+    assert "live_server.py" in nxt and "--detach" in nxt and "live_wait.py" in nxt     # 既定はライブで始める
     draft(w, {"#1": "答え。"})
     aa.main([str(w)])
     out, nxt = next_step.steps_for(w)
-    assert all(ok for ok, _, _ in out) and nxt.startswith("ユーザーに渡す")
+    assert all(ok for ok, _, _ in out) and nxt.startswith("ユーザーに伝える（ライブ）") and "live_wait.py" in nxt and "--off" in nxt
+    # 設定「コメントへの答え：書き出し」なら、今までどおり（開き直すと出る）
+    (w.parent / "memo.md").write_text("# 設計メモ\n\n## オプション\n\n| オプション | 今の値 |\n|---|---|\n| コメントへの答え | 書き出し |\n",
+                                      encoding="utf-8")
+    assert next_step.answer_mode(w) == "export" and next_step.steps_for(w)[1].startswith("ユーザーに渡す")
+    (w.parent / "memo.md").unlink()
     # ページを答えなしで作り直すと、next_step も check_done も入れ直しを求める
     html.write_text(nh.build_html("第1回 題", ITEMS, ["", "", ""]), encoding="utf-8")
     assert "answers_add.py" in next_step.steps_for(w)[1]
@@ -186,4 +192,8 @@ def test_deck_option_and_brief(tmp_path, monkeypatch):
     assert '{"#3": "答え"' in t
     assert next_step.deck_answers_chosen(w)
     assert "answers.md" in next_step.steps_for(w)[1]
-    assert any(k == "コメントへの答え" and d == "原稿に差し込む" for k, d, _, _ in sp.OPTIONS)
+    assert any(k == "コメントへの答え" and d == "ライブ" for k, d, _, _ in sp.OPTIONS)
+    # 前の版の値「原稿に差し込む」と、空は既定（ライブ）。書き出し・回答デッキはそのとおり
+    assert [sp.answer_mode({"オプション": {"コメントへの答え": v}}) for v in ("原稿に差し込む", "", "ライブ", "書き出し", "スライドの回答デッキ")] \
+        == ["live", "live", "live", "export", "deck"]
+    assert sp.answer_mode({}) == "live"

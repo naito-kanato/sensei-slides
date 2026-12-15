@@ -7,6 +7,9 @@
   文だけを頁ごとに（テキスト層のある PDF。1回だけ作り、メインと担当はみなこれを読む。PDF を Read で開かない・読み出しを自分で書かない）:
     python pdf_pages.py text 資料.pdf [out_dir]          -> out_dir（既定は 資料_text/）に pNN.txt と目次 index.md。目次を出す
     python pdf_pages.py text 資料.pdf [out_dir] --pages 3-5   -> その頁の文を出す
+    数式の記号の字形の化け（一部の出版社の PDF で = が ¼、+ が þ、( ) が ð Þ になる）は、論文全体に化けの型が2つ以上あるときだけ
+    安全なものを直し（直したかを出す）、直しきれない疑いを「△字形 p3・12行：…」で出す（目次 index.md にも）。
+    △字形 の行の式・値は、頁の画像（extract の pNN.png）で確かめてから写す。直さないなら --no-glyph-fix（次からもそのまま）
 
   図の切り出し（黄ばんだ紙を白に、余白を自動トリム）:
     python pdf_pages.py crop out_dir/p05_L.png figs/fig7_14.png --box 380 1820 2200 2990
@@ -18,19 +21,22 @@ Readツールで半ページ画像を見ると「Multiply coordinates by N」と
 """
 import argparse
 import io
+import re
 import sys
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageOps
 
 
-def extract(pdf, outdir, dpi=200):
+def extract(pdf, outdir, dpi=200, glyph_fix=True):
     import pymupdf as fitz
+    import glyphs
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
     doc = fitz.open(pdf)
+    texts, ginfo = glyphs.fix_pages([page.get_text() for page in doc], glyph_fix)   # 数式の記号の字形の化け（glyphs.py）
     for i, page in enumerate(doc, 1):
-        text = page.get_text()
+        text = texts[i - 1]
         imgs = page.get_images()
         stem = out / f"p{i:02d}"
         if len(text.strip()) < 30 and len(imgs) == 1:  # スキャンページ
@@ -53,39 +59,62 @@ def extract(pdf, outdir, dpi=200):
         if text.strip():
             msg += f"  text={len(text)}chars"
         print(msg)
+    for line in glyphs.report(texts, ginfo):
+        print(line)
 
 
-def text(pdf, outdir=None, pages=None):
+GLYPH_LINE = re.compile(r"^字形の直し：(する|しない)（APS 型の化け：(あり|なし)）", re.M)
+
+
+def text(pdf, outdir=None, pages=None, glyph_fix=None):
     """テキスト層を頁ごとに pNN.txt へ（画像は作らない）。1回だけ作り、あとの担当はそれを読む。
     コミュニケーション講座の試しで、メイン・地図・設計・制作の4人が同じ PDF を別々に読み、自分で書いた読み出しが文字コードで何度も止まった。
-    pages（「3-5」「2,7」）を渡すと、その頁の文を出す（作ったファイルから読む）。"""
+    pages（「3-5」「2,7」）を渡すと、その頁の文を出す（作ったファイルから読む）。
+    数式の記号の字形の化けは glyphs.py で直し（APS 型の論文だけ）、直しきれない疑いを目次と出力に「△字形」で出す。
+    glyph_fix：None なら前に作ったときのまま（初めては直す）、False で直さない、True で直す（目次の「字形の直し」の行に残る）。"""
     import pymupdf as fitz
+    import glyphs
     pdf = Path(pdf)
     out = Path(outdir) if outdir else pdf.with_name(pdf.stem + "_text")
     index = out / "index.md"
-    if not (index.exists() and index.stat().st_mtime >= pdf.stat().st_mtime):
+    old = GLYPH_LINE.search(index.read_text(encoding="utf-8")) if index.exists() else None
+    prev = None if old is None else old.group(1) == "する"
+    want = (prev if prev is not None else True) if glyph_fix is None else bool(glyph_fix)
+    if not (index.exists() and index.stat().st_mtime >= pdf.stat().st_mtime and prev == want):
         out.mkdir(parents=True, exist_ok=True)
         doc = fitz.open(str(pdf))
+        texts, info = glyphs.fix_pages([page.get_text().strip() for page in doc], want)
         rows = []
-        for i, page in enumerate(doc, 1):
-            t = page.get_text().strip()
+        for i, t in enumerate(texts, 1):
+            f = out / f"p{i:02d}.txt"
             if t:
-                (out / f"p{i:02d}.txt").write_text(t + "\n", encoding="utf-8")
+                f.write_text(t + "\n", encoding="utf-8")
+            elif f.exists():
+                f.unlink()
             first = next((x.strip() for x in t.splitlines() if x.strip()), "")
             rows.append(f"| {i} | {len(t)} | {first[:40] if t else '（文字なし：スキャンなら extract で画像に）'} |")
-        index.write_text(f"# {pdf.name} の頁（{len(rows)}頁。文は pNN.txt）\n\n| 頁 | 字数 | 最初の行 |\n|---|---|---|\n" + "\n".join(rows) + "\n",
-                         encoding="utf-8")
+        mode = f"字形の直し：{'する' if want else 'しない'}（APS 型の化け：{'あり' if info['aps'] else 'なし'}）"
+        glines = glyphs.report(texts, info, "`pdf_pages.py text <PDF> --no-glyph-fix`", limit=60)
+        index.write_text(f"# {pdf.name} の頁（{len(rows)}頁。文は pNN.txt）\n\n{mode}\n"
+                         + ("\n".join(glines) + "\n" if glines else "")
+                         + "\n| 頁 | 字数 | 最初の行 |\n|---|---|---|\n" + "\n".join(rows) + "\n", encoding="utf-8")
         made = True
     else:
         made = False
     if pages:
-        want = []
+        m = GLYPH_LINE.search(index.read_text(encoding="utf-8"))
+        aps = bool(m and m.group(2) == "あり")
+        want_pages = []
         for part in str(pages).split(","):
             a, _, b = part.partition("-")
-            want += list(range(int(a), int(b or a) + 1))
-        for n in want:
+            want_pages += list(range(int(a), int(b or a) + 1))
+        for n in want_pages:
             f = out / f"p{n:02d}.txt"
-            print(f"--- p{n}\n" + (f.read_text(encoding="utf-8").strip() if f.exists() else "（文字なし）"))
+            t = f.read_text(encoding="utf-8").strip() if f.exists() else ""
+            print(f"--- p{n}\n" + (t or "（文字なし）"))
+            found = [(n, k, s, line) for _, k, s, line in glyphs.scan([t], aps)]
+            for line in glyphs.lines(found, limit=60):
+                print(line + "（頁の画像で確かめる）")
         return
     print(("作った" if made else "もうある（作り直さない）") + f"：{out.as_posix()}（頁ごとの文 pNN.txt と目次 index.md）")
     print(index.read_text(encoding="utf-8"))
@@ -164,14 +193,17 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("extract"); e.add_argument("pdf"); e.add_argument("outdir"); e.add_argument("--dpi", type=int, default=200)
+    e.add_argument("--no-glyph-fix", action="store_true", help="数式の記号の字形の化けを直さない（見つけて出すだけ）")
     c = sub.add_parser("crop"); c.add_argument("src"); c.add_argument("dst")
     c.add_argument("--box", type=float, nargs=4, required=True); c.add_argument("--frac", action="store_true")
     c.add_argument("--no-clean", action="store_true"); c.add_argument("--no-trim", action="store_true")
     t = sub.add_parser("text"); t.add_argument("pdf"); t.add_argument("outdir", nargs="?"); t.add_argument("--pages")
+    t.add_argument("--no-glyph-fix", action="store_true", help="数式の記号の字形の化けを直さない（見つけて出すだけ。次からもそのまま）")
+    t.add_argument("--glyph-fix", action="store_true", help="--no-glyph-fix で作ったものを、直して作り直す")
     a = ap.parse_args()
     if a.cmd == "extract":
-        extract(a.pdf, a.outdir, a.dpi)
+        extract(a.pdf, a.outdir, a.dpi, not a.no_glyph_fix)
     elif a.cmd == "text":
-        text(a.pdf, a.outdir, a.pages)
+        text(a.pdf, a.outdir, a.pages, False if a.no_glyph_fix else (True if a.glyph_fix else None))
     else:
         crop(a.src, a.dst, a.box, a.frac, not a.no_clean, not a.no_trim)

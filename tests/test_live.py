@@ -1,0 +1,340 @@
+"""ライブ（原稿のページを開いたまま、コメントが作業フォルダに保存され、答えがそのままページに出る。references/answer-deck.md「ライブ」）。
+
+サーバー（live_server.py）は、この PC の中（127.0.0.1）の空いている番号で立てて確かめる。外へはつながない。
+- コメントの保存（形は「書き出し」と同じ・ページの場所が入る）と、ほかのサイト・ほかのページからの求めを断ること
+- answers_add.py で答えを入れると、待っているページへの返事（/live/state）が変わり、図は番地で出ること
+- 答えの欄だけの書き換えでは「新しい版」と言わず、ページを作り直したときだけ言うこと
+- live_wait.py が未回答のコメントを拾って終わり、控え（回答中）を書くこと
+- ファイルをじかに開いたページ（file://）では、ライブの部分が動かない作りであること
+"""
+import json
+import re
+import shutil
+import subprocess
+import threading
+import time
+import urllib.error
+import urllib.request
+
+import pytest
+from PIL import Image
+
+import answers_add as aa
+import live_server as ls
+import live_wait as lw
+import livelib
+import notes_html as nh
+
+ITEMS = [("第1回 題", "", "", "表紙の原稿。"), ("T", "液面", "細い管ほど高い", "一文目です。\n二文目です。"),
+         ("T", "確認問題", "", "")]
+DECK = "第1回 題"
+
+
+def comment(n, slide=2, text="なぜ？", **kw):
+    c = {"id": f"c{n}", "n": n, "slide": slide, "kind": "text", "comment": text, "created": "2026-12-07T10:00:00.000Z",
+         "quote": "一文目", "start": 0, "end": 3, "prefix": "", "suffix": "です。"}
+    c.update(kw)
+    return c
+
+
+def export(html, comments, deck=DECK):
+    return {"format": "zemi-comments", "version": 1, "deck": deck, "html": "/" + html.as_posix(),
+            "exported": "2026-12-07T10:01:00.000Z", "comments": comments}
+
+
+def setup(tmp_path, comments=None):
+    course = tmp_path / "X講座"
+    course.mkdir()
+    html = course / "01_題_原稿.html"
+    html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], [[], [], [("1-1", "問いの文")]]), encoding="utf-8")
+    w = tmp_path / "_work" / "X講座_01" / "質問回答"
+    (w / "comments").mkdir(parents=True)
+    if comments is not None:
+        (w / "comments" / "comments.json").write_text(json.dumps(export(html, comments), ensure_ascii=False), encoding="utf-8")
+    return w, html
+
+
+@pytest.fixture
+def live(tmp_path):
+    w, html = setup(tmp_path, [comment(1)])
+    lv = ls.Live(w, html)
+    ls.seed_comments(w, lv.deck, lv.page)
+    servers = ls.make_servers(lv, 0)
+    for s in servers:
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    yield w, html, servers[0].server_address[1], lv
+    for s in servers:
+        s.shutdown()
+        s.server_close()
+
+
+def call(port, path, data=None, headers=None):
+    """(番号, 中身)。data を渡すと POST"""
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            body = r.read()
+            return r.status, (json.loads(body) if "json" in r.headers.get("Content-Type", "") else body)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+def post(port, d, origin=True):
+    h = {"Content-Type": "application/json"}
+    if origin:
+        h["Origin"] = f"http://127.0.0.1:{port}"
+    return call(port, "/live/comments", json.dumps(d, ensure_ascii=False).encode("utf-8"), h)
+
+
+def test_server_serves_the_page_and_saves_comments(live):
+    w, html, port, lv = live
+    code, body = call(port, "/")
+    assert code == 200 and b"/live/state" in body
+    # はじめは、読んだコメント（comments.json）が出発点に写っている。ページの場所はファイルを開いたときの形
+    code, d = call(port, "/live/comments")
+    assert [c["n"] for c in d["data"]["comments"]] == [1] and d["data"]["html"] == livelib.page_path(html)
+    # ページが送ったコメント（形は書き出しと同じ）を live.json に保存。html はサーバーがページの場所に直す
+    sent = export(html, [comment(1), comment(2, text="二つ目")])
+    sent["html"] = "/01_題_原稿.html"
+    code, r = post(port, sent)
+    assert code == 200 and r["n"] == 2
+    saved = json.loads(livelib.live_path(w).read_text(encoding="utf-8"))
+    assert [c["n"] for c in saved["comments"]] == [1, 2] and saved["html"] == livelib.page_path(html)
+    assert saved["format"] == "zemi-comments" and saved["deck"] == DECK
+    # ほかのデッキのコメント・Origin の無い POST・ほかのサイトからの求めは断る
+    assert post(port, export(html, [comment(3)], deck="別のデッキ"))[0] == 400
+    assert post(port, sent, origin=False)[0] == 403
+    assert call(port, "/live/comments", json.dumps(sent).encode(), {"Content-Type": "application/json", "Origin": "http://example.com"})[0] == 403
+    assert call(port, "/", headers={"Host": "example.com"})[0] == 403
+    assert call(port, "/live/ans/..%2Fanswers.json")[0] == 404
+
+
+def test_answers_reach_the_waiting_page(live):
+    w, html, port, lv = live
+    _, s0 = call(port, "/live/state?doc=" + urllib.request.quote(DECK))
+    assert s0["live"] == 1 and s0["answers"] == [] and s0["page"] == livelib.page_path(html)
+    got = {}
+
+    def wait():
+        got["s"] = call(port, "/live/state?doc=" + urllib.request.quote(DECK) + "&v=" + s0["v"] + "&wait=15")[1]
+
+    th = threading.Thread(target=wait)
+    th.start()
+    time.sleep(0.5)
+    (w / "ans").mkdir()
+    Image.new("RGB", (400, 200), "white").save(w / "ans" / "f.png")
+    (w / aa.DRAFT).write_text(json.dumps({"#1": {"text": "そう。細い管ほど高い。", "fig": "ans/f.png", "alt": "左右の管"}},
+                                         ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w)]) == 0
+    th.join(20)
+    s = got["s"]
+    assert not s.get("same") and s["v"] != s0["v"]
+    a = s["answers"][0]
+    assert a["id"] == "c1" and a["text"].startswith("そう") and a["comment"] == "なぜ？"
+    assert re.match(r"^/live/ans/f\.png\?v=\d+$", a["img"]) and (a["w"], a["h"]) == (400, 200)   # 図は番地で（data URL にしない）
+    code, png = call(port, a["img"])
+    assert code == 200 and png[:8] == b"\x89PNG\r\n\x1a\n"
+    # ふだんの流れと同じく、ファイルのページの答えの欄にも入っている（ライブを止めても答えが残る）
+    assert "c1" in aa.page_ids(html)
+    # 答えの欄だけの書き換えでは、ページの指紋は変わらない（「新しい版」と言わない）。作り直すと変わる
+    assert s["html"] == s0["html"]
+    html.write_text(nh.build_html(DECK, [ITEMS[0], ("T", "液面", "", "直した原稿です。"), ITEMS[2]], ["", "", ""]), encoding="utf-8")
+    assert call(port, "/live/state")[1]["html"] != s0["html"]
+
+
+def test_waiting_tells_the_page_that_the_ai_attends(live):
+    w, html, port, lv = live
+    assert call(port, "/live/state")[1]["attend"] is False
+    assert lw.alive(port, w)                              # 待ち受けの知らせ
+    assert call(port, "/live/state")[1]["attend"] is True
+    assert not lw.alive(port, w.parent)                   # 別の作業フォルダのサーバーは、動いていないのと同じ
+
+
+def test_live_wait_picks_unanswered_comments(tmp_path, capfd):
+    w, html = setup(tmp_path, [comment(1)])
+    livelib.write_atomic(livelib.live_path(w), json.dumps(export(html, [comment(1), comment(2, text="二つ目の問い")]), ensure_ascii=False))
+    (w / aa.DRAFT).write_text(json.dumps({"#1": "答え。"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w)]) == 0
+    capfd.readouterr()
+    assert lw.main([str(w), "--no-server", "--timeout", "10"]) == 0
+    out = capfd.readouterr().out
+    assert "まだ答えていないコメント 1 件（#2）" in out and "二つ目の問い" in out and "答え済みの 1 件は省いた" in out
+    assert livelib.read_working(w) == ["c2"]                                    # ページに「回答中」と出す控え
+    copied = json.loads((w / "comments" / "comments.json").read_text(encoding="utf-8"))
+    assert [c["n"] for c in copied["comments"]] == [1, 2]                         # answers_add.py が #2 を引けるように写す
+    # 答えを入れたら、控えの時刻が新しくなる（AI がまだ付いている）。全部答えたら、待っても何も来ない
+    t0 = livelib.working_time(w)
+    time.sleep(0.05)
+    (w / aa.DRAFT).write_text(json.dumps({"#2": "二つ目の答え。"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w)]) == 0
+    assert livelib.working_time(w) > t0
+    assert lw.main([str(w), "--no-server", "--timeout", "1"]) == 0          # 時間切れは失敗ではない（知らせの来ない道具が同じ命令をくり返す）
+    out = capfd.readouterr().out
+    assert out.splitlines()[-1].startswith("まだ来ていません") and "新しいコメントはなし" in out and "同じ命令をもう一度" in out
+    # 終わるとき：印を消す
+    assert lw.main([str(w), "--off"]) == 0
+    assert livelib.read_working(w) == [] and livelib.working_time(w) == 0
+
+
+def test_live_wait_stops_when_no_server(tmp_path, capsys):
+    w, html = setup(tmp_path, [comment(1)])
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    assert lw.main([str(w), "--port", str(port)]) == 2
+    assert "サーバーが動いていません" in capsys.readouterr().out
+
+
+def test_answers_add_counts_comments_that_came_after_reading(tmp_path, capsys):
+    """ライブ中は、読んだあとに届いたコメント（live.json の方が新しい）も「まだ答えていない」に数える"""
+    w, html = setup(tmp_path, [comment(1)])
+    time.sleep(0.05)
+    livelib.write_atomic(livelib.live_path(w), json.dumps(export(html, [comment(1), comment(2)]), ensure_ascii=False))
+    (w / aa.DRAFT).write_text(json.dumps({"#1": "答え。"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w)]) == 0
+    assert "まだ答えていないコメント：#2" in capsys.readouterr().out
+
+
+def test_figure_can_follow_the_text(tmp_path, capsys):
+    """文を先に返し、図はあとから --fig で同じ答えに付ける（前の文はそのまま。答えの時刻が変わり、ページでは未読に戻る）"""
+    w, html = setup(tmp_path, [comment(1)])
+    (w / aa.DRAFT).write_text(json.dumps({"#1": "先に文だけ。"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w)]) == 0
+    at0 = aa.load_answers(w)["c1"]["at"]
+    assert aa.main([str(w), "--fig", "#1", "g"]) == 1
+    out = capsys.readouterr().out
+    assert "図のファイルが無い：ans/g.png" in out and "alt" in out
+    (w / "ans").mkdir()
+    Image.new("RGB", (300, 100), "white").save(w / "ans" / "g.png")
+    (w / aa.DRAFT).write_text(json.dumps({"#9": "触らない下書き"}, ensure_ascii=False), encoding="utf-8")
+    time.sleep(1.1)
+    assert aa.main([str(w), "--fig", "#1", "g", "--alt", "左右の管"]) == 0
+    a = aa.load_answers(w)["c1"]
+    assert a["text"] == "先に文だけ。" and a["fig"] == "ans/g.png" and a["alt"] == "左右の管" and a["at"] != at0
+    assert json.loads((w / aa.DRAFT).read_text(encoding="utf-8")) == {"#9": "触らない下書き"}    # --fig は下書きに触らない
+    assert aa.read_page_answers(html)["c1"]["img"].startswith("data:image/png")
+
+
+def test_server_refuses_pages_from_before_live(tmp_path):
+    w, html = setup(tmp_path, [comment(1)])
+    old = tmp_path / "古い_原稿.html"
+    old.write_text('<html><head><title>x 原稿</title></head><body><script id="cm-answers" type="application/json">{"answers":[]}</script></body></html>',
+                   encoding="utf-8")
+    with pytest.raises(SystemExit) as e:
+        ls.main([str(w), "--html", str(old)])
+    assert "notes_html.py で作り直して" in str(e.value)
+    assert livelib.deck_of(html) == DECK and 8900 <= livelib.default_port(html) < 9100
+
+
+def test_page_live_code_does_nothing_on_file_pages():
+    """ライブの部分は http://localhost… のときだけ動く。ファイルをじかに開いたページ（file://）では、何も送らず、何も読みに行かない"""
+    page = nh.build_html(DECK, ITEMS, ["", "", ""])
+    js = re.findall(r"<script>(.*?)</script>", page, re.S)[-1]
+    assert re.search(r"async function liveStart\(\)\{if\(!LIVE_OK\)return;", js)
+    assert re.search(r"function livePush\(\)\{if\(!LIVE\.on\)return;", js)
+    assert re.search(r"async function liveSend\(\)\{if\(!LIVE\.on", js)
+    assert "LIVE={on:false" in js and js.rstrip().endswith("liveStart();")
+    assert 'id="live-dot" hidden' in page and 'id="live-st" class="live-st" role="status" hidden' in page
+    if not shutil.which("node"):
+        pytest.skip("node が無い")
+    line = re.search(r"const LIVE_OK=[^;]+;", js).group(0)
+    cases = {"file:|": False, "http:|localhost": True, "http:|127.0.0.1": True, "http:|[::1]": True,
+             "http:|example.com": False, "https:|localhost.example.com": False}
+    for case, want in cases.items():
+        proto, host = case.split("|")
+        code = f"const location={{protocol:{json.dumps(proto)},hostname:{json.dumps(host)}}};{line}console.log(LIVE_OK)"
+        r = subprocess.run(["node", "-e", code], capture_output=True, text=True)
+        assert r.stdout.strip() == str(want).lower(), (case, r.stderr)
+
+
+def test_english_page_has_live_words_in_english():
+    en = nh.build_html("Deck", ITEMS, ["", "", ""], lang="英語")
+    assert '"live": "● Live"' in en and '"working": "Answering"' in en and '"queued": "Queued"' in en
+    words = json.loads(re.search(r"const L=(\{.*?\});", en).group(1))
+    assert not any(re.search(r"[ぁ-んァ-ヶ一-龥]", v) for v in words.values())
+
+
+def free_port():
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def test_round_work_folder_points_to_the_answer_folder(tmp_path):
+    """スクリプトには回の作業フォルダを渡せばよい（置き場はその下の 質問回答）"""
+    w, html = setup(tmp_path)
+    (w.parent / "memo.md").write_text("# 設計メモ\n", encoding="utf-8")
+    assert livelib.qa_work(w.parent) == w and livelib.qa_work(w) == w
+    other = tmp_path / "どこか"
+    assert livelib.qa_work(other) == other
+
+
+def test_detach_and_stop(tmp_path, capsys):
+    """--detach：切り離して起動し、番地を出してすぐ戻る（会話・コマンドが終わっても動く）。--stop で止まる"""
+    w, html = setup(tmp_path, [comment(1)])
+    port = free_port()
+    try:
+        assert ls.main([str(w), "--html", str(html), "--port", str(port), "--detach"]) == 0
+        out = capsys.readouterr().out
+        assert f"ライブを始めました：http://localhost:{port}/" in out and "切り離して動いています" in out and "--stop" in out
+        assert "--timeout 480" in out                                            # 知らせの来ない道具の待ち方も出す
+        h = ls.hello(port)
+        assert h and h["live"] and h["pid"] and livelib.server_info(w)["pid"] == h["pid"]
+        assert (w / livelib.LOG_NAME).exists()
+        assert lw.alive(port, w)                                                 # 待ち受けからも見える
+        assert ls.main([str(w), "--html", str(html), "--port", str(port), "--detach"]) == 0
+        assert "すでに動いています" in capsys.readouterr().out
+    finally:
+        assert ls.main([str(w), "--html", str(html), "--port", str(port), "--stop"]) == 0
+    assert "ライブを止めました" in capsys.readouterr().out
+    assert ls.hello(port) is None and not (w / livelib.SERVER_NAME).exists()
+    assert ls.main([str(w), "--html", str(html), "--port", str(port), "--stop"]) == 0
+    assert "動いていません" in capsys.readouterr().out
+
+
+def test_live_wait_picks_an_export_first(tmp_path, capfd, monkeypatch):
+    """「コメントの回答を再開して」でライブを始めたとき、ファイルのページで書き出した分にまだ答えていないコメントがあれば、先に拾う"""
+    import comments_read
+    w, html = setup(tmp_path, [comment(1)])
+    livelib.write_atomic(livelib.live_path(w), json.dumps(export(html, [comment(1)]), ensure_ascii=False))
+    (w / aa.DRAFT).write_text(json.dumps({"#1": "答え。"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w)]) == 0
+    dl = tmp_path / "dl"
+    dl.mkdir()
+    monkeypatch.setattr(comments_read, "DL", dl)
+    (dl / "01_題_コメント.json").write_text(json.dumps(export(html, [comment(1), comment(5, text="ファイルで書いた問い")]), ensure_ascii=False),
+                                         encoding="utf-8")
+    (dl / "別_コメント.json").write_text(json.dumps(export(html, [comment(7)], deck="別のデッキ"), ensure_ascii=False), encoding="utf-8")
+    capfd.readouterr()
+    assert lw.main([str(w.parent), "--no-server", "--timeout", "1"]) == 0     # 回の作業フォルダを渡してよい
+    out = capfd.readouterr().out
+    assert "書き出しのコメントを先に拾う" in out and "ファイルで書いた問い" in out and "#7" not in out
+    assert [c["n"] for c in aa.load_comments(w)["comments"]] == [1, 5]
+    (w / aa.DRAFT).write_text(json.dumps({"#5": "ファイルの問いへの答え。"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w)]) == 0
+    capfd.readouterr()
+    assert lw.main([str(w), "--no-server", "--timeout", "1"]) == 0           # 答えたら、もう拾わない
+    assert "まだ来ていません" in capfd.readouterr().out
+    assert lw.main([str(w), "--no-server", "--timeout", "1", "--no-export"]) == 0
+
+
+def test_handoff_and_answer_start_default_to_live(tmp_path, monkeypatch, capsys):
+    """1回を渡すとき・「コメントの回答を再開して」のときの案内は、既定でライブ。設定「コメントへの答え：書き出し」なら今までどおり"""
+    import next_step
+    monkeypatch.chdir(tmp_path)
+    work = tmp_path / "_work" / "X講座_01"
+    work.mkdir(parents=True)
+    h = next_step.handoff_text(work)
+    assert "live_server.py _work/X講座_01 --detach" in h and "『コメントの回答を再開して』" in h and "『書き出し』してから" in h
+    assert "新しい会話で『次の回を作って』" in h and "ライブにできないとき" in h
+    assert next_step.main([str(work / "質問回答")]) == 0
+    out = capsys.readouterr().out
+    assert "live_server.py" in out and "live_wait.py" in out and "回答の担当1人を起動" in out
+    (work / "memo.md").write_text("# 設計メモ\n\n## オプション\n\n| オプション | 今の値 |\n|---|---|\n| コメントへの答え | 書き出し |\n", encoding="utf-8")
+    h = next_step.handoff_text(work)
+    assert "live_server.py" not in h and "新しい会話で『コメントの回答を再開して』" in h
+    assert next_step.main([str(work / "質問回答")]) == 0
+    assert "live_server.py" not in capsys.readouterr().out
+

@@ -69,7 +69,7 @@ def test_english_examples_build(built):
     assert len(items) == 18                                          # 表紙＋本文13＋確認問題2＋解答2
     assert [q for q, _ in nh.slide_questions(prs)[14]] == ["1-1", "1-2", "1-3"]
     assert items[14][3].startswith("Review questions.") and "確認問題" not in items[14][3]
-    assert "Recall what you saw on slide" in items[16][3]
+    assert "Recall what you saw on slide" in items[16][3]   # 同梱の見本の原稿（解答の前の形。見本を作り直すまで）
     assert len(Presentation(built / "examples" / "zemi_en" / "Gravitational_Waves_slides.pptx").slides) == 18
 
 

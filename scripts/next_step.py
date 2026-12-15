@@ -123,11 +123,25 @@ def returned_holes(review: Path, plan: Path, pending: bool = True) -> list:
     if not review.exists():
         return []
     t = review.read_text(encoding="utf-8")
-    m = re.search(rf"^{re.escape(RETURN_HEAD)}\s*$(.*?)(?=^##\s|\Z)", t, re.S | re.M)
-    rows = [l.strip() for l in (m.group(1).splitlines() if m else []) if l.strip().startswith("- ") and "なし" not in l]
+    secs = re.findall(rf"^{re.escape(RETURN_HEAD)}\s*$(.*?)(?=^##\s|\Z)", t, re.S | re.M)   # 節が2つ（推論距離と根）でも全部読む
+    rows = [l.strip() for s in secs for l in s.splitlines()
+            if l.strip().startswith("- ") and not re.fullmatch(r"-\s*[^。：:]{0,10}?なし[。.]?(?:[（(].*[）)])?", l.strip())]   # 「- なし」「- 戻す穴はなし」だけ捨てる（「前置きなしで」を含む穴の行は残す）
     if pending:
         rows = [r for r in rows if not r.startswith(("- ✔", "- [✔"))]
     return rows
+
+
+def distance_review(work: Path, kind: str) -> Path:
+    """推論距離の担当・根の担当が書くレビューの結果のファイル（講座 memo_review.md、発表 outline_review.md）。"""
+    return Path(work) / ("memo_review.md" if kind == "memo" else "outline_review.md")
+
+
+def distance_stages(work: Path, kind: str) -> list:
+    """推論距離の段を通ったか [(済みか, 段, 担当)]：推論距離の担当がレビューの結果を書いた・根の担当がそこに「## 根」の節を書いた。
+    次の担当を決める light_steps と、渡す前の確認 check_done が、この1つの定義を使う。"""
+    review = distance_review(work, kind)
+    has_roots = review.exists() and bool(re.search(r"^##\s*根\s*$", review.read_text(encoding="utf-8"), re.M))
+    return [(review.exists(), "推論距離", "推論距離の担当"), (has_roots, "推論距離の根", "根の担当")]
 
 
 def light_steps(work: Path, kind: str):
@@ -162,10 +176,13 @@ def light_steps(work: Path, kind: str):
         import check_outline
         bad, todo = _fails(check_outline.check(plan)), []
     add(not bad and not todo, "設計（軽量）", "；".join(bad[:3]) + (f"（確認がまだの事実 {len(todo)} 行）" if todo else ""))
-    review = work / ("memo_review.md" if kind == "memo" else "outline_review.md")
+    review = distance_review(work, kind)
     holes = returned_holes(review, plan)
     if bad or todo:
         # 穴を設計の担当に戻した回は、直しで出た ✘ も設計の担当へ（推論距離の担当に行くと、設計の担当の直しを知らずに直す）
+        if review.exists() and "根の担当" in launched and not (work / "build.py").exists() and not returned_holes(review, plan, pending=False):
+            return out, ("根の担当に続けて頼む（【続けて頼む】。新しく起動しない）：" + "；".join(bad[:3])
+                         + "（根の手当ては `guide.py inference-distance 5`。青帯・話の筋を変えないと直らないものだけは、設計の担当に【続けて頼む】）")
         if review.exists() and "推論距離の担当" in launched and not (work / "build.py").exists() and not returned_holes(review, plan, pending=False):
             # 推論距離の担当が手当てまで入れる（設計の担当の長い会話を読み直さない）。手当てで出た ✘ もこの担当が直す
             return out, ("推論距離の担当に続けて頼む（【続けて頼む】。新しく起動しない）：" + "；".join(bad[:3])
@@ -179,12 +196,20 @@ def light_steps(work: Path, kind: str):
                      "（事実が要る穴は確かめて3節の行に足し、筋の穴は青帯・筋を直す）。埋めた行は頭を「- ✔ 」に書き換える。直したら検査の ✘ 0 まで")
     # 推論距離（スキルの要）：設計の担当とは別の目で推論距離を見て、手当てまで入れる小さな担当（会話が短いので、設計の担当に続けて頼むより安い）
     if not build.exists():
-        add(review.exists(), "推論距離", "" if review.exists() else "まだ")
-        if not review.exists():
+        (has_review, _, _), (has_roots, _, _) = distance_stages(work, kind)   # 渡す前の確認（check_done）と同じ定義
+        add(has_review, "推論距離", "" if has_review else "まだ")
+        if not has_review:
             if "推論距離の担当" in launched:
                 return out, "推論距離の担当が書き終えるのを待つ（終わりの知らせを待つ）"
             return out, (f"推論距離の担当1人を起動（`brief.py 推論距離の担当 {w}`）。設計の担当とは別の目で推論距離を見て {review.name} に書き、"
                          "手当てまで入れる。戻ったら、その返答の最後の「次：」の行のとおりに（無ければ next_step をもう一度）")
+        # 根（inference-distance 3a節）：穴を書いた担当とは別の目で、穴の行だけを眺めてまとめる（本文を読んだ目は、本文の説明の水準を説明済みとみなして根が浅くなる）
+        add(has_roots, "推論距離の根", "" if has_roots else "まだ")
+        if not has_roots:
+            if "根の担当" in launched:
+                return out, "根の担当が書き終えるのを待つ（終わりの知らせを待つ）"
+            return out, (f"根の担当1人を起動（`brief.py 根の担当 {w}`）。推論距離の穴の行だけを本文を読まずに眺めて根をまとめ（{review.name} の「## 根」）、"
+                         "根の手当てまで入れる。戻ったら、その返答の最後の「次：」の行のとおりに（無ければ next_step をもう一度）")
     pptx = find_pptx(work) if build.exists() else None
     import language
     html = language.sibling(pptx, "slides", "script") if pptx else None
@@ -198,20 +223,50 @@ def light_steps(work: Path, kind: str):
                          f"OK が出たら、制作の担当1人を起動（`brief.py 軽量の制作の担当 {w}`）")
         return out, (f"軽量：制作の担当1人を起動（`brief.py 軽量の制作の担当 {w}`）。scaffold（設計メモから組む）→ 図 → 残った TODO と原稿 → make_deck（3回まで）→ 原稿HTML")
     return out, (f"手順7：制作の担当の返答に make_deck の「渡す前の確認：渡してよい」があれば、そのままユーザーに渡す（check_done は make_deck が最後の回に走らせ済み。"
-                 f"返答に無いときだけ python {SKILL}/scripts/check_done.py \"{pptx.as_posix()}\"）。"
+                 f"返答に無いときだけ python {SKILL}/scripts/check_done.py \"{pptx.as_posix()}\"）。" + handoff_text(work) +
                  "✘ が残ったら（制作の担当が make_deck の上限で止まったとき）、残った所を報告してユーザーに【質問】（越えて直す・このまま受け取る）。"
                  "越えて直すなら、制作の担当に【続けて頼む】（`make_deck.py <work> --over` で残った所だけ。"
                  "新しい担当を起動しない：起動のたびに資料と設計メモを読み直す分が丸ごと増える）")
 
 
-def deck_answers_chosen(work: Path) -> bool:
-    """オプション「コメントへの答え」が「スライドの回答デッキ」か（回の作業フォルダの設定。既定は原稿に差し込む）。"""
+def answer_mode(work: Path) -> str:
+    """オプション「コメントへの答え」：live（ライブ。既定）／export（書き出し）／deck（スライドの回答デッキ）。
+    work は回の作業フォルダか、その下の 質問回答（設定は回の作業フォルダの memo.md・outline.md）"""
+    work = Path(work)
     try:
         import slide_profile
-        v = slide_profile.option(slide_profile.load_profile(Path(work).parent), "コメントへの答え", "") or ""
+        return slide_profile.answer_mode(slide_profile.load_profile(work.parent if work.name == "質問回答" else work))
     except Exception:
-        v = ""
-    return "スライド" in v or "デッキ" in v or "slide" in v.lower()
+        return "live"
+
+
+def deck_answers_chosen(work: Path) -> bool:
+    """オプション「コメントへの答え」が「スライドの回答デッキ」か（回の作業フォルダの設定。既定はライブで原稿に差し込む）。"""
+    return answer_mode(work) == "deck"
+
+
+def handoff_text(work: Path) -> str:
+    """1回（発表・講座の回）を渡すときの、メインの手順と一言（references/answer-deck.md「渡すとき」）。既定はライブ"""
+    work = Path(work)
+    w = _shown(work)
+    course = bool(re.search(r"_\d{2}$", work.name))
+    nxt_round = "次の回は、新しい会話で『次の回を作って』。" if course else ""
+    if answer_mode(work) != "live":
+        return ("渡すときは原稿のページのファイルの場所を伝え、「コメントを書いたら『書き出し』して、新しい会話で『コメントの回答を再開して』と頼んでください」と一言添える"
+                + (f"（{nxt_round[:-1]}）" if course else ""))
+    return (f"渡す前に、ライブのサーバーを切り離して起動：`python {SKILL}/scripts/live_server.py {w} --detach`（番地 http://localhost:… が出る）。"
+            "渡すときは番地と原稿のページのファイルの場所を並べ、「番地を開いてコメントを書いたら『コメントの回答を再開して』と言ってください（新しい会話でも、この会話でも。"
+            "ページを開いたまま答えが出ます）。ファイルをじかに開いたときは、今までどおり『書き出し』してから。" + nxt_round + "」と一言添える。"
+            "サーバーが立たない（✘・サンドボックスで止められた）ときは、ファイルの場所と書き出しの一言だけにする（answer-deck.md「ライブにできないとき」）")
+
+
+def live_start_text(w: str) -> str:
+    """コメントへの答えをライブで始める手順（references/answer-deck.md「ライブ」）"""
+    return (f"ライブで答える：`python {SKILL}/scripts/live_server.py {w} --detach`（動いていれば「すでに動いています」）→ "
+            f"回答の担当1人を起動（`brief.py 回答の担当 {w}` の1行の下に「ライブ：自分で待って答える。待つ：30分」。終わりの知らせが来ない道具は「待つ：2時間」）。担当が `live_wait.py` で自分で待ち、来たコメントに答え続ける。"
+            "担当が戻ったら、知らせが来る道具は `live_wait.py` を【知らせを待つ】で待ち、来たら同じ担当に【続けて頼む】（references/answer-deck.md「担当が待って答える」）。"
+            "メインは待たない（起動したら「ページにコメントすると、そのまま右に答えが出ます」と一言で終える）。"
+            "サーバーが立たない・ユーザーが「ライブじゃなくて」と言ったときは書き出しの流れ（回答の担当が comments_read.py で書き出しを読む）")
 
 
 def inline_answer_steps(work: Path):
@@ -224,15 +279,18 @@ def inline_answer_steps(work: Path):
         return ok
 
     w = _shown(work)
+    live = answer_mode(work) == "live"
     start = (f"回答の担当1人を起動（`brief.py 回答の担当 {w}`）。コメントを読む（comments_read.py）→ 答えの下書き（answers_add.json。"
              "目安2〜5文・要るときだけ図1枚）→ answers_add.py で原稿のページのサイドバーに入れる → つまずき一覧")
+    if live:
+        start = live_start_text(w)
     data = answers_add.load_comments(work)
     if not add(bool(data), "コメントを読む（comments/comments.json）", "" if data else "まだ読んでいない"):
         return out, start
     comments = data.get("comments", [])
     answers = answers_add.load_answers(work)
-    left = answers_add.unanswered(comments, answers)
-    add(not left, "答え（answers.json）", "" if not left else f"まだ {len(left)} 件：" + "・".join(f"#{c['n']}" for c in left[:12]))
+    left = answers_add.todo_labels(comments, answers)   # 追加のコメント（#3-1）も数える
+    add(not left, "答え（answers.json）", "" if not left else f"まだ {len(left)} 件：" + "・".join(left[:12]))
     html = answers_add.html_of(work, data)
     missing = set(answers) - (answers_add.page_ids(html) if html else set())
     add(bool(html) and not missing, "原稿のページに入れた（サイドバー）",
@@ -246,9 +304,15 @@ def inline_answer_steps(work: Path):
         if "回答の担当" in launched and (work / answers_add.DRAFT).exists() and (work / answers_add.DRAFT).read_text(encoding="utf-8").strip() not in ("", "{}"):
             return out, f"回答の担当が書き終えるのを待つ。担当がもう戻っていて残っているなら、回答の担当に【続けて頼む】（`answers_add.py {w}` の ✘ を直して取りこむ）"
         return out, start if "回答の担当" not in launched else (
-            f"まだ答えていないコメントが残っている（{'・'.join('#' + str(c['n']) for c in left[:12])}）。回答の担当に【続けて頼む】（戻っていれば新しく起動：`brief.py 回答の担当 {w}`）")
+            f"まだ答えていないコメントが残っている（{'・'.join(left[:12])}）。回答の担当に【続けて頼む】（戻っていれば新しく起動：`brief.py 回答の担当 {w}`）"
+            + (f"。ライブなら、`live_wait.py {w}` の出力を添えて" if live else ""))
     if not html or missing:
         return out, f"python {SKILL}/scripts/answers_add.py {w}（答えを原稿のページに入れ直す。ページが見つからなければ --html で指定）"
+    if live:
+        return out, ("ユーザーに伝える（ライブ）：答えはライブのページにもう出ている（ファイルのページは開き直すと出る）。答えた内容を1件1行、資料外で答えた所・元の原稿の誤りを伝える。"
+                     f"続けて `python {SKILL}/scripts/live_wait.py {w}` で次を待つ（【知らせを待つ】か `--timeout 480` のくり返し）。"
+                     f"待ちを終えるときは `live_wait.py {w} --off`（サーバーは動かしたままでよい。止めるなら `live_server.py {w} --stop`）。"
+                     "もっと詳しく聞きたいコメントは「スライドで答えて」と言えば回答デッキにできる")
     return out, ("ユーザーに渡す：原稿のページを開き直すと、右のサイドバーにコメントと答えが1組で出る（本文の印は緑＝答えあり・青＝未読）。"
                  "何件答えたか・資料外で答えた所・元の原稿の誤りがあればそれを1〜2行で伝える。"
                  "もっと詳しく聞きたいコメントは「スライドで答えて」と言えば回答デッキにできる")
@@ -464,7 +528,10 @@ def main(argv=None):
         return 0
     p = Path(argv[0]) if argv else Path.cwd()
     if not p.exists() and p.name == "質問回答" and p.parent.exists():   # コメントへの答えの作業フォルダは、回答の担当が作る
-        print(f"次：回答の担当1人を起動（`brief.py 回答の担当 {_shown(p)}`）。コメントを読み、答えを原稿のページのサイドバーに入れる")
+        if answer_mode(p) == "live":
+            print(f"次：{live_start_text(_shown(p))}")
+        else:
+            print(f"次：回答の担当1人を起動（`brief.py 回答の担当 {_shown(p)}`）。コメントを読み、答えを原稿のページのサイドバーに入れる")
         return 0
     if not p.exists():
         print(f"{p} が無い")

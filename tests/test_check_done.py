@@ -34,6 +34,8 @@ def finish(pptx, work, monkeypatch):
     (work / "render" / "shapes.json").write_text(json.dumps({"slideWidth": 960, "slideHeight": 540, "slides": 17, "shapes": []}), encoding="utf-8")
     pptx.with_name("01_生成AIは何をしているか_原稿.html").write_text(GOOD_HTML, encoding="utf-8")
     (work / "review.md").write_text("## 判定\n直してから渡す → 直した\n## 直した点\n- 1枚目の文字量\n", encoding="utf-8")
+    rv = work / "memo_review.md"   # 根の担当の節（見本は根の段より前に作ったので無い）
+    rv.write_text(rv.read_text(encoding="utf-8") + "\n## 根\n- なし（穴が同じ像を通らない）\n", encoding="utf-8")
     # 担当を起動した記録（brief.py が残す）。見本のファイルの日付が新しい（clone した直後など）と、記録の無い作業は ✘ になるため
     (work / budget.LOG).write_text("".join(json.dumps({"t": "", "ts": 0, "role": r, "part": ""}, ensure_ascii=False) + "\n"
                                            for r in ("設計の担当", "制作役", "仕上げ役")), encoding="utf-8")
@@ -166,3 +168,38 @@ def test_extra_scripts_in_work_folder_are_caught(course, monkeypatch):
     assert marks(cd.check(pptx, work))["作業フォルダのスクリプト"] == "✔"
     (work / "make_html.py").write_text("print('html')\n", encoding="utf-8")
     assert marks(cd.check(pptx, work))["作業フォルダのスクリプト"] == "✘"
+
+
+def test_distance_stages_must_be_passed(course, monkeypatch):
+    """推論距離の担当（レビューの結果）と根の担当（「## 根」の節）を通っていなければ ✘。定義は next_step と同じ（distance_stages）。
+    前は check_outline の「・ 推論距離の手当て まだ」を捨てていて、どちらも通らずに「渡してよい」になれた。"""
+    import next_step
+    pptx, work = course
+    finish(pptx, work, monkeypatch)
+    assert marks(cd.check(pptx, work, record=False))["推論距離の段"] == "✔"
+    rv = work / "memo_review.md"
+    rv.write_text(rv.read_text(encoding="utf-8").split("\n## 根")[0], encoding="utf-8")       # 根の担当を通っていない
+    res = cd.check(pptx, work, record=False)
+    assert marks(res)["推論距離の段"] == "✘" and "根の担当" in next(m for _, i, m in res if i == "推論距離の段")
+    assert [ok for ok, *_ in next_step.distance_stages(work, "memo")] == [True, False]
+    rv.unlink()                                                                                 # 推論距離の担当も通っていない
+    res = cd.check(pptx, work, record=False)
+    assert marks(res)["推論距離の段"] == "✘" and "推論距離の担当" in next(m for _, i, m in res if i == "推論距離の段")
+    assert cd.main([str(pptx)]) == 1
+
+
+def test_bundled_example_is_said_not_checked(course, monkeypatch):
+    """同梱の見本（根の段より前に作った）は ✘ にせず、「・ 見ていない」と言う。見本かはスキルの examples/ の下かで決める
+    （前はパスのどこかに「examples」の名前があるだけで見本とみなした）。"""
+    import check_memo
+    pptx, work = course
+    finish(pptx, work, monkeypatch)
+    (work / "memo_review.md").unlink()
+    monkeypatch.setattr(check_memo, "bundled_example", lambda p: True)
+    res = cd.check(pptx, work, record=False)
+    assert marks(res)["推論距離の段"] == "・"
+    monkeypatch.undo()
+    assert check_memo.bundled_example(check_memo.EXAMPLES / "course" / "_work" / "AI活用講座_01")
+    assert not check_memo.bundled_example(work)                       # 写した見本（一時フォルダ）は利用者の作業と同じに見る
+    other = work.parent.parent / "examples" / "_work" / "X_01"          # 利用者の上のフォルダに「examples」があっても見本ではない
+    assert not check_memo.bundled_example(other)

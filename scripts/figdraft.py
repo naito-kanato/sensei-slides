@@ -96,6 +96,71 @@ def sourced(cells: dict) -> dict:
     return out
 
 
+PANEL_FIG = re.compile(r"(?:ED\s*|Extended Data\s*|拡張データ図\s*)?(?:Fig(?:ure)?\.?|図)\s*(\d+)")
+PANEL_LET = re.compile(r"^\s*(\(?[a-h]\)?(?![A-Za-z])(?:\s*(?:[,、・]|–|-|〜|~|と|and)\s*\(?[a-h]\)?(?![A-Za-z])|\s*\([a-h]\))*)")   # 裸の字の続きは区切りが要る（「(a) c 軸」の c は数えない）
+PANEL_WORD = re.compile(r"([2-9２-９]|二|三|四)\s*(?:パネル|コマ|つの図|枚の図|panels)")
+PANELS_MAX = 1   # 資料の図を1枚に並べてよい数の目安（2つ以上並べると、図の中の字が投影で読める大きさに届かないことが多い）
+
+
+def _panel_letters(s: str) -> list:
+    out, prev, rng = [], None, False
+    for tok in re.findall(r"[a-h]|–|-|〜|~", s):
+        if tok in "–-〜~":
+            rng = True
+            continue
+        if rng and prev:
+            out += [chr(c) for c in range(ord(prev) + 1, ord(tok.lower()) + 1)]
+        else:
+            out.append(tok.lower())
+        prev, rng = tok.lower(), False
+    return out
+
+
+def panel_count(cell: str) -> int:
+    """図の案の欄から、1枚に並べる資料の図（パネル）の数。図の番号の直後の字だけを数える（説明の全角の括弧の中の (c) などは数えない）。
+    同じ図とパネルを2回書いた欄（「／」でつないだ欄）は重ねない。「Nパネル」と書いてあればその数も見る。手持ちの図（.png）も1つと数える。"""
+    head, prev = cell or "", None
+    while prev != head:
+        prev, head = head, re.sub(r"（[^（）]*）", " ", head)
+    figs = []
+    for m in PANEL_FIG.finditer(head):
+        rest = head[m.end():]
+        lm = PANEL_LET.match(rest)
+        ls = _panel_letters(lm.group(1)) if lm and lm.group(1).strip() else []
+        tail = rest[lm.end() if lm else 0:]
+        mm = re.match(r"\s*(?:と|、|・|,)\s*\(([a-h])\)", tail)   # 「Fig.5(a) と (f)」
+        if mm:
+            ls.append(mm.group(1))
+        figs.append((m.group(1), ls))
+        mm2 = re.match(r"\s*(?:[・、,]|と)\s*(\d+)\s*\(?([a-h])\)?(?![A-Za-z])", tail)   # 「Fig.3a・3b」
+        if mm2:
+            figs.append((mm2.group(1), [mm2.group(2)]))
+    lettered = {(f, l) for f, ls in figs for l in ls}
+    bare = {f for f, ls in figs if not ls} - {f for f, _ in lettered}
+    n = len(lettered) + len(bare)
+    own = set(re.findall(r"[\w./-]+\.png", head)) or ({"手持ち"} if "手持ちの図" in head else set())
+    if n and own:
+        n += len(own)
+    w = PANEL_WORD.search(cell or "")
+    if w:
+        k = w.group(1)
+        n = max(n, {"二": 2, "三": 3, "四": 4}.get(k) or int(k.translate(str.maketrans("２３４５６７８９", "23456789"))))
+    return n
+
+
+def font_marks(work: Path) -> list:
+    """check_memo・check_outline の △ の行（図の字の見込み）：資料の図を2つ以上1枚に並べる枚。読めなければ空。"""
+    try:
+        many = [(n, k) for n, c in sourced(plan_cells(work)[1]).items() if (k := panel_count(c)) > PANELS_MAX]
+    except Exception:   # noqa: BLE001  読めない図の案は、ほかの確認が出す
+        return []
+    if not many:
+        return []
+    shown = "；".join(f"[{n}] {k}つ" for n, k in many[:6]) + (f"；ほか {len(many) - 6} 枚" if len(many) > 6 else "")
+    return [("△", "図の字の見込み", f"資料の図を1枚に並べる枚：{shown}。論文の図を2つ以上並べると、図の中の字が投影で読める大きさに届かないことが多い"
+             " → 図の案を1枚1図にするか、話すパネルを1つ選ぶ（外したパネルは本文か原稿で言う）。並べることが話の要なら「- 残す△：図の字の見込み（理由）」")]
+
+
 URL = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://[^\s`'\"「」『』（）()、，,*|<>]*")   # 出典の欄の Web の場所（https://…/x.pdf など）
 PDF_NAME = re.compile(r"[^\s`'\"「」『』（）()、，,：:*|]+\.pdf", re.I)
 

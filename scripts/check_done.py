@@ -10,6 +10,8 @@
   1c. 構成案（発表の回だけ。<work>/outline.md）：check_outline.py と同じ確認。前提知識と丁寧さ、構成案のレビューの結果 outline_review.md と
       「## 引っかかりへの手当て」の突き合わせ（本文5枚以下の小さな依頼はレビュー結果を求めない）。
       講座の回は設計メモ（memo.md）で同じ照合をする（レビューの結果は memo_review.md、丁寧さは詳しさから）
+  1d. 推論距離の段（講座・発表）：推論距離の担当がレビューの結果（memo_review.md・outline_review.md）を書き、根の担当がそこに
+      「## 根」の節を書いたか（next_step と同じ定義：next_step.distance_stages）。無ければ ✘。同梱の見本は「・ 見ていない」
   1a. 作業フォルダのスクリプト：置いてよいのは build.py と figs.py だけ。部品の代わり（自作の原稿HTML・図の描き方など）を作らない
   1b. 図の検査：図は <work>/figs.py に figkit の save で描いている（save が文字の大きさ・ラベルの数・文字と線の重なりを検査する）。
       作業フォルダのほかのスクリプトが savefig や PIL の ImageDraw で図を描いていたら ✘。
@@ -20,7 +22,8 @@
       無ければ ✘。1文の長さ・中身の無いつなぎ・発表時間との釣り合いは △
   3c. 原稿の色（check_colors.py）：原稿が「赤い棒」「blue line」のように言う色が、その枚の図・図形（画像の画素と図形の塗り・線。
       文字の色は数えない）に無ければ △（原稿の色を画面に合わせるか、図の色を直す）
-  4. 原稿のページ：<資料名>_原稿.html が pptx と同じフォルダにあり、pptx より新しく、notes_html.py で作ってある（コメント機能つき）
+  4. 原稿のページ：<資料名>_原稿.html が pptx と同じフォルダにあり、pptx より新しく、notes_html.py で作ってある（コメント機能つき）。
+     コメントへの答え（質問回答/answers.json）が全部ページに入っていて、動かせる図は jsfig_check.py で確かめてある
   5. 完成後のレビュー：<work>/review.md に、判定と直した点が書いてある
   5a. レビューを別の担当がしたか：outline_review.md・memo_review.md・review.md があれば、AI の道具の会話の記録で、
       サブエージェントが outline.md・memo.md・スライドの画像を開いた跡があるか（review_record.py）。記録はあるのに跡が無ければ ✘
@@ -176,6 +179,22 @@ def check(pptx: Path, work: Path | None, record: bool = True):
         for mark, item, msg in check_memo.check(memo, require_review=not light):
             if item in ("前提と丁寧さ", "推論距離の手当て") and mark != "・":
                 res.append((mark, f"設計メモ：{item}", msg))
+    # 1d. 推論距離の段（講座・発表）：推論距離の担当と根の担当を通ったか（next_step と同じ定義）。
+    #     前は上の「・ 推論距離の手当て まだ」を捨てていて、どちらの担当も通らずに「渡してよい」になれた
+    plan_kind = "memo" if memo and memo.exists() else "outline" if outline and outline.exists() else None
+    if plan_kind and light and not qa:
+        import check_memo
+        import next_step
+        if check_memo.bundled_example(work):
+            res.append(("・", "推論距離の段", check_memo.EXAMPLE_SKIPPED))
+        else:
+            todo = [(step, who) for ok, step, who in next_step.distance_stages(work, plan_kind) if not ok]
+            if todo:
+                step, who = todo[0]
+                res.append(("✘", "推論距離の段", f"{step}がまだ（{next_step.distance_review(work, plan_kind).name}。{who}を通っていない。"
+                            f"`brief.py {who} {work.as_posix()}` で起動し、手当てを入れたら組み直す）"))
+            else:
+                res.append(("✔", "推論距離の段", "推論距離の担当・根の担当 済み"))
 
     # 1a. 作業フォルダのスクリプト（部品の代わりを作っていないか）
     if work and work.is_dir():
@@ -271,6 +290,10 @@ def check(pptx: Path, work: Path | None, record: bool = True):
             missing = set(answers_add.load_answers(store.parent)) - answers_add.page_ids(html)
             res.append(("✘", "コメントへの答え", f"原稿のページに無い答えが {len(missing)} 件（answers_add.py {store.parent.as_posix()} で入れ直す）")
                        if missing else ("✔", "コメントへの答え", f"{len(answers_add.load_answers(store.parent))} 件がサイドバーに入っている"))
+            un = answers_add.unchecked_js(answers_add.load_answers(store.parent))
+            if un:   # ライブで、確かめる前に出した動かせる図（ページには「確かめる前の図」と出ている）
+                res.append(("✘", "コメントへの答え", f"まだ確かめていない動かせる図 {len(un)} 枚（{'・'.join(k for k, _ in un)}。"
+                            f"jsfig_check.py {store.parent.as_posix()} 名前 → answers_add.py {store.parent.as_posix()} --fig 番号 名前）"))
 
     # 5. 完成後のレビュー（担当2人の回＝講座・発表は省く。検査のスクリプトで代える。質問回答のデッキだけ要る）
     review = work / "review.md" if work else None
@@ -426,6 +449,12 @@ def main(argv=None):
             print(f"（記録）会話の記録を集められなかった（{type(e).__name__}）")
     bad = sum(m == "✘" for m, _, _ in res)
     print(f"\n{'渡してよい' if not bad else f'✘ が {bad} 件。直してから渡す'}（{pptx.name}）")
+    if not bad and work and work.name != "質問回答":   # 渡し方（既定はライブ。references/answer-deck.md「渡すとき」）
+        try:
+            import next_step
+            print("渡し方：" + next_step.handoff_text(work))
+        except Exception:
+            pass
     return 1 if bad else 0
 
 

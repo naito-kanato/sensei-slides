@@ -5,9 +5,9 @@
 確かめること（✘ が1つでもあれば終了コード 1。△ は終了コードに入れない）
   本文の枚数：「## 構成」の表で、表紙と区切り（論文の表紙など、●見出しが「—」の行）を除いた行の数を、
   「## オプション」の表の発表時間と比べる。
-    - 下限：発表時間÷2分（20分なら10枚）。下回ったら △。抜けている話（前提・図の読み方・結果の論理・
+    - 下限：発表時間÷2分（20分なら10枚）。下回ったら ✘。抜けている話（前提・図の読み方・結果の論理・
       聞き手が引っかかる所の説明）が無いか見直す。枚数合わせの水増しはしない
-    - 上限はゆるめ：発表時間÷1.2分（20分なら16枚）。超えたら △。範囲を絞るか、1枚にまとめられる所をまとめる
+    - 上限はゆるめ：発表時間÷1.2分（20分なら16枚）。超えたら ✘。範囲を絞るか、1枚にまとめられる所をまとめる
     - どうしても外れるなら、outline.md に「枚数の理由：…」と書く。書いてあれば ✔
   発表時間が書いていない（ひとりゼミなど）ときは数えない。
   前提と丁寧さ：必須の「聞き手のテーマへの詳しさ（初学者／多少知っている／かなり知っている。像の一言を添える）」と「聞き手の前提知識（知っている＝…／知らない＝…）」が
@@ -123,7 +123,7 @@ HOLE_ANY = re.compile(r"^\s*[-*]?\s*\[\s*(\d+)\s*\]\s*「(.+?)」\s*｜\s*([^｜
 NAMES_MAX = 2   # 1枚に新しく出る名前（要2）の数の目安（inference-distance.md 1節）
 
 
-def hole_form(review_text: str):
+def hole_form(review_text: str, plan_text: str = ""):
     """推論距離の行の形の [(印, 項目, 説明)]：種類が6つでない・要否が読めない行（数えていない）は ✘、
     要4 の補う前提が「像：」で始まらない行と、全部の枚がちょうど1穴にそろった形は △。"""
     rows = HOLE_ANY.findall(review_text)
@@ -146,10 +146,195 @@ def hole_form(review_text: str):
         if "要2" in labels(need) and not unsure(need):
             names[int(n)] = names.get(int(n), 0) + 1
     many = sorted(n for n, c in names.items() if c > NAMES_MAX
-                  and not re.search(rf"\[{n}\][^\n]*理由[：:]\s*\S", review_text))   # 手当ての行に理由があれば通す
+                  and not re.search(rf"\[{n}\][^\n]*理由[：:]\s*\S", review_text + "\n" + plan_text))   # その枚の手当ての行（設計メモ・構成案）か穴の行に理由があれば通す
     if many:
         res.append(("✘", "推論距離の名前の数", "知らない名前（語）が1枚に3つ以上ある枚：" + "・".join(f"{n}枚目（{names[n]}つ）" for n in many)
-                    + f"。1枚に新しく出る名前は{NAMES_MAX}個まで：枚を分けるか、前の枚で先に出す（どうしても要るなら、手当ての行に理由を書く）"))
+                    + f"。1枚に新しく出る名前は{NAMES_MAX}個まで：枚を分けるか、前の枚で先に出す（どうしても要るなら、その枚の手当ての行に「理由：…」を書く）"))
+    return res
+
+
+ROOTS_MAX = 3   # 根の数の上限（inference-distance.md 3a節「根をまとめる」）
+ROOT_LINE = re.compile(r"^\s*[-*]\s*(R\d+)\s+([^｜\r\n]+?)\s*｜([^\r\n]*)$", re.M)
+
+
+def roots(review_text: str):
+    """レビュー結果の「## 根」の行：[(R番号, 名前, 穴のスライド番号の list, 芯があるか)]。節が無ければ空。"""
+    m = re.search(r"^##\s*根\s*$(.*?)(?=^##\s|\Z)", review_text, re.S | re.M)
+    if not m:
+        return []
+    out = []
+    for rid, name, rest in ROOT_LINE.findall(m.group(1)):
+        hm = re.search(r"穴\s*[：:]([^｜]*)", rest)
+        nums = [int(x) for x in re.findall(r"\[\s*(\d+)\s*\]", hm.group(1))] if hm else []
+        core = bool(re.search(r"芯\s*[：:]\s*\S", rest))
+        out.append((rid, name.strip(), nums, core))
+    return out
+
+
+OVERCLAIM = re.compile(r"(?<![どそこあ]れ)だけ(?!で[はも]?なく)|のみ(?!こ)|必ず|いつも|常に|決して|しか[^。、]{0,12}ない|に限って|に限り")
+OVERCLAIM_OK = re.compile(r"[（(]\s*資料\s*[：:]")   # 資料が実際にそう限っている（芯の行の末尾に「（資料：どこに）」）
+
+
+def root_cores(review_text: str) -> dict:
+    """「## 根」の行の芯の文：{R番号: (芯の文, 行の全体)}。"""
+    m = re.search(r"^##\s*根\s*$(.*?)(?=^##\s|\Z)", review_text, re.S | re.M)
+    out = {}
+    for line in (m.group(1) if m else "").splitlines():
+        lm = ROOT_LINE.match(line)
+        if not lm:
+            continue
+        cm = re.search(r"芯\s*[：:]\s*「([^」]*)」", line)
+        out[lm.group(1)] = ((cm.group(1) if cm else "").strip(), line)
+    return out
+
+
+def overclaims(review_text: str) -> list:
+    """芯に範囲を限る言い切り（だけ・必ず など）がある根：["R1（だけ）", …]。行に「（資料：…）」があれば通す。"""
+    out = []
+    for rid, (core, line) in root_cores(review_text).items():
+        hits = sorted({m.group(0)[:4] for m in OVERCLAIM.finditer(core)})
+        if hits and not OVERCLAIM_OK.search(line):
+            out.append(f"{rid}（" + "・".join(hits) + "）")
+    return out
+
+
+OVERCLAIM_MSG = ("。芯は像を言い、資料に無い限定を足さない（食い違いを消すための「〜のときだけ」は言い過ぎになる。"
+                 "「この像で見れば食い違いでなくなる」までにする）。資料が実際にそう限っているなら、芯の行の末尾に「（資料：どこに）」")
+
+
+def root_check(review_text: str):
+    """根を書いた直後（②の前）の検査：節がある・3つまで・芯がある・芯に言い切りが無い・穴2つ以上。"""
+    if not re.search(r"^##\s*根\s*$", review_text, re.M):
+        return [("✘", "根", "「## 根」の節が無い（根が無いときも `- なし（理由）` の1行で書く）")]
+    rs = roots(review_text)
+    if not rs:
+        return [("✔", "根", "根なし（「## 根」に理由の行がある）")]
+    res = []
+    if len(rs) > ROOTS_MAX:
+        res.append(("✘", "根", f"根が {len(rs)} 個。{ROOTS_MAX} 個までにまとめる"))
+    nocore = [rid for rid, _, _, core in rs if not core]
+    if nocore:
+        res.append(("✘", "根", "芯（「芯：「…」」の一文）が無い根：" + "・".join(nocore)))
+    over = overclaims(review_text)
+    if over:
+        res.append(("✘", "根の芯", "芯に範囲を限る言い切り：" + "・".join(over) + OVERCLAIM_MSG))
+    thin = [rid for rid, _, nums, _ in rs if len(set(nums)) < 2]
+    if thin:
+        res.append(("△", "根", "穴が1つしかつながっていない根：" + "・".join(thin) + "（2つ以上の穴が通らないなら、根にせず葉のままでよい）"))
+    if not any(m == "✘" for m, _, _ in res):
+        res.append(("✔", "根", "・".join(f"{rid} {name}（穴 {len(set(nums))}）" for rid, name, nums, _ in rs)))
+    return res
+
+
+RESTATE_LONG = 70    # 言い直しの1文がこれより長いと、聞いて追えない（80〜90字の1文が「聞いて分かる文」で減点された）
+RESTATE_SAME = 0.8   # 言い直しと芯（または言い直しどうし）の文字の重なりがこれ以上なら、同じ文の繰り返し
+RESTATE_RUN = 20     # 同じ文字の並びがこれ以上続く（芯の主節をそのまま写し、後ろだけ替えた言い直し。試し講座で3回出た）
+
+
+def same_restates(review_text: str, care: str, rids) -> list:
+    """言い直しの行（`根R1 の言い直し：「…」`）が、芯の文やほかの言い直しとほぼ同じ根の R 番号。"""
+    from difflib import SequenceMatcher
+    out = []
+    for rid in rids:
+        cm = re.search(rf"^\s*[-*]\s*{rid}(?!\d)[^\r\n]*?芯\s*[：:]\s*「([^」]+)」", review_text, re.M)
+        quotes = re.findall(rf"根\s*{rid}(?!\d)\s*の言い直し\s*[：:]\s*「([^」]+)」", care)
+        texts = ([cm.group(1)] if cm else []) + quotes
+        def alike(a, b):
+            sm = SequenceMatcher(None, a, b, autojunk=False)
+            return sm.ratio() >= RESTATE_SAME or sm.find_longest_match(0, len(a), 0, len(b)).size >= RESTATE_RUN
+        if any(alike(a, b) for i, a in enumerate(texts) for b in texts[i + 1:] if b in quotes):
+            out.append(rid)
+    return out
+
+
+def long_restates(care: str, rids) -> list:
+    """言い直しの1文が RESTATE_LONG 字を超える根：["R1（[11] 88字）", …]。"""
+    out = []
+    for rid in rids:
+        for line in care.splitlines():
+            m = re.search(rf"\[\s*(\d+)\s*\][^\r\n]*?根\s*{rid}(?!\d)\s*の言い直し\s*[：:]\s*「([^」]+)」", line)
+            if not m:
+                continue
+            longest = max((len(re.sub(r"\s", "", x)) for x in re.split(r"[。！？]", m.group(2))), default=0)
+            if longest > RESTATE_LONG:
+                out.append(f"{rid}（[{m.group(1)}] {longest}字）")
+    return out
+
+
+def doubled_care(review_text: str, care: str, rs) -> list:
+    """根がつないだ穴の枚で、葉の手当ての行が穴の数だけ残っている枚（＝根で答えた穴にも葉の手当てが残る）：["[11]", …]。
+    根の行（根R…）・置き換えた行・採らなかった行は葉に数えない。"""
+    m = re.search(r"^##\s*推論距離\s*$(.*?)(?=^##\s|\Z)", review_text, re.S | re.M)
+    holes = {}
+    for n in re.findall(r"^\s*\[\s*(\d+)\s*\]", m.group(1) if m else "", re.M):
+        holes[int(n)] = holes.get(int(n), 0) + 1
+    leaf = {}
+    for l in care.splitlines():
+        lm = re.match(r"^\s*[-*]\s*\[\s*(\d+)\s*\]", l)
+        if not lm or re.search(r"根\s*R\d", l) or "置き換え" in l or "採らな" in l or "根と別" in l:
+            continue
+        leaf[int(lm.group(1))] = leaf.get(int(lm.group(1)), 0) + 1
+    rooted = {n for rid, _, nums, _ in rs for n in nums
+              if re.search(rf"^\s*[-*]\s*\[\s*{n}\s*\][^\r\n]*根\s*{rid}(?!\d)", care, re.M)}
+    return [f"[{n}]" for n in sorted(rooted) if holes.get(n) and leaf.get(n, 0) >= holes[n]]
+
+
+def root_care(review_text: str, plan_text: str, measure: bool = False):
+    """根の検査の [(印, 項目, 説明)]：3つまで・穴2つ以上・芯の一文・手当てか設計に戻す行・あとの枚の言い直し。"""
+    rs = roots(review_text)
+    if not rs:
+        return [("・", "推論距離の根", "根 0（穴を全部並べて、多くの穴を消す1つの像があれば「## 根」にまとめる。無ければ書かなくてよい）")]
+    res = []
+    if len(rs) > ROOTS_MAX:
+        res.append(("✘", "推論距離の根", f"根が {len(rs)} 個。{ROOTS_MAX} 個までにまとめる（穴が1つしか通らないものは根にせず、葉として手当てする）"))
+    thin = [rid for rid, _, nums, _ in rs if len(set(nums)) < 2 and len(nums) < 2]
+    if thin:
+        res.append(("△", "推論距離の根", "穴が1つしかつながっていない根：" + "・".join(thin) + "（根は2つ以上の穴が通る像。1つなら葉として手当てする）"))
+    nocore = [rid for rid, _, _, core in rs if not core]
+    if nocore:
+        res.append(("△", "推論距離の根", "芯（あとの枚で言い直す一文）が無い根：" + "・".join(nocore)))
+    over = overclaims(review_text)
+    if over:   # 測るだけの回は記録なので △
+        res.append(("△" if measure else "✘", "推論距離の根", "芯に範囲を限る言い切り：" + "・".join(over) + OVERCLAIM_MSG))
+    if measure:
+        res.append(("・", "推論距離の根", "・".join(f"{rid} {name}（穴 {len(nums)}）" for rid, name, nums, _ in rs) + "（測るだけの回：記録だけ）"))
+        return res
+    m = re.search(r"^##\s*\d*\.?\s*引っかかりへの手当て.*?$(.*?)(?=^##\s|\Z)", plan_text, re.S | re.M)
+    care = m.group(1) if m else ""
+    back = "\n".join(re.findall(r"^##\s*設計に戻す穴\s*$(.*?)(?=^##\s|\Z)", review_text, re.S | re.M))   # 節が2つでも全部
+    missing, restate = [], []
+    for rid, _, nums, _ in rs:
+        tag = re.compile(rf"根\s*{rid}(?!\d)")
+        lines = [l for l in care.splitlines() if tag.search(l)]
+        if not lines and not any(tag.search(l) for l in back.splitlines()):
+            missing.append(rid)
+            continue
+        done = {int(x) for l in lines for x in re.findall(r"\[\s*(\d+)\s*\]", l)}
+        later = sorted(set(nums) - {min(nums)}) if nums else []
+        lack = [n for n in later if n not in done]
+        if lack and lines:
+            restate.append(f"{rid}（" + "・".join(f"[{n}]" for n in lack) + "）")
+    if missing:
+        res.append(("✘", "推論距離の根", "手当ても設計に戻す行も無い根：" + "・".join(missing)
+                    + "。根は必ず埋める：最初に要る枚より前に置き、手当てに `- [番号] 根R1 → どこに・どう` と書く（1枚要るなら「## 設計に戻す穴」に `- [番号] 根R1：…を先に1枚`）"))
+    if restate:
+        res.append(("△", "推論距離の根", "根を使うあとの枚に言い直しの行が無い：" + "・".join(restate)
+                    + "。前を指すだけにせず、芯を1行で言い直す（`- [番号] 根R1 の言い直し：「…」（原稿）`）"))
+    double = doubled_care(review_text, care, rs)
+    if double:
+        res.append(("✘", "推論距離の根", "根がつないだ枚に、葉の手当ても残っている：" + "・".join(double)
+                    + "。根がつないだ穴の葉の手当ては根に置き換える（文を外し、9節の行を `- [番号] 穴 → 根R1 に置き換え` に。"
+                    "外す文が語の説明も兼ねていたら、その説明は根の文に残す。根と別の穴への手当てなら、その行の末尾に「（根と別）」）"))
+    same = same_restates(review_text, care, [rid for rid, _, _, _ in rs])
+    if same:
+        res.append(("✘", "推論距離の根", "言い直しが芯や互いとほぼ同じ文：" + "・".join(same)
+                    + "。芯の文をそのまま繰り返さず、その枚の事実に当てはめた1行で言う"))
+    longs = long_restates(care, [rid for rid, _, _, _ in rs])
+    if longs:
+        res.append(("✘", "推論距離の根", "言い直しの1文が長い：" + "・".join(longs)
+                    + f"。{RESTATE_LONG}字までの1文か、短い2文に（原稿も同じに）"))
+    if not missing and not restate and not same and not double and not longs and not over and len(rs) <= ROOTS_MAX:
+        res.append(("✔", "推論距離の根", "・".join(f"{rid} {name}" for rid, name, _, _ in rs) + " に手当てがある"))
     return res
 
 
@@ -213,7 +398,7 @@ def reasoning(outline: Path, text: str, require_review: bool = False, small: boo
         return res
     rv_text = rv.read_text(encoding="utf-8")
     hs = holes(rv_text)
-    res += hole_form(rv_text)
+    res += hole_form(rv_text, text)
     if not hs:
         res.append(("✘", "推論距離の手当て", f"{REVIEW} に推論距離の行が無い（穴1つを1行で、{HOLE_FORM} の形。references/inference-distance.md 4節）"))
         return res
@@ -222,7 +407,8 @@ def reasoning(outline: Path, text: str, require_review: bool = False, small: boo
     if measure_only(text):   # 測るだけの回：穴は記録として残し、手当ての節は求めない（inference-distance.md 8節）
         res.append(("・", "推論距離の手当て", f"測るだけ（{MEASURE_KEY}：測るだけ）：手当ての要る枚 {len(need)} 枚"
                     f"（{'・'.join(f'[{i}]' for i in need) or 'なし'}）を記録した。手当てはしない"))
-        return res
+        return res + root_care(rv_text, text, measure=True)
+    res += root_care(rv_text, text)
     missing = [i for i in need if i not in cared(text)]
     if missing:
         res.append(("✘", "推論距離の手当て", "「## 引っかかりへの手当て」に載っていないスライド：" + "・".join(f"[{i}]" for i in missing)
@@ -254,18 +440,15 @@ def check(outline: Path, require_review: bool = False):
     ut = untagged_numbers(rows, "構成案「## 構成」") if rows else None
     fw = fullwidth_alnum(rows, "構成案「## 構成」") if rows else None
     import story
-    try:   # 同梱の見本の写し（check_memo と同じ物差し）
-        import check_memo
-        copied = check_memo.example_copy(text, "outline", outline)
-    except Exception:
-        copied = []
+    import check_memo   # 例外で止まった検査は check_memo と同じく「・ 検査が途中で止まった」の行にする（前は黙って [] にした）
+    copied = []   # 同梱の見本の写し（check_memo と同じ物差し）
+    check_memo.guarded(copied, "見本の写し", lambda: check_memo.example_copy(text, "outline", outline))
     fit = []
     if not (outline.parent / "memo.md").exists():   # 骨組みと同じ部品・幅で組んだときに、本文の場所に入らない枚（check_memo と同じ関数）
-        try:
-            import scaffold
-            fit = scaffold.fit_marks(outline.parent)
-        except Exception:   # noqa: BLE001
-            fit = []
+        check_memo.guarded(fit, "入りの見込み", lambda: __import__("scaffold").fit_marks(outline.parent))
+        if not re.search(r"^\s*-\s*残す△\s*[：:]\s*図の字の見込み", text, re.M):   # 「- 残す△：図の字の見込み（理由）」（設計メモと同じ書き方）
+            # 資料の図を2つ以上1枚に並べる枚（図の中の字が小さくなり、制作で1枚に絞り直していた）
+            check_memo.guarded(fit, "図の字の見込み", lambda: __import__("figdraft").font_marks(outline.parent))
     return (count(text, body) + ([tp] if tp else []) + ([ta] if ta and ta[0] == "✘" else []) + ([ut] if ut else []) + ([fw] if fw else []) + story.check(text, "outline", story.body_numbers(text, "outline"), "構成案")
             + copied + flows(text, outline.parent) + roadmap(text, rows) + fit + script(outline, text)
             + reasoning(outline, text, require_review and not small, small))
@@ -277,8 +460,9 @@ def script(outline: Path, text: str):
     前は構成の表の「ノートへ」の列に原稿の中身を書き、制作の担当が書き直していたので、推論距離の担当が本物の原稿を見られず、制作の段で入った語が監査をすり抜けた。"""
     if (outline.parent / "memo.md").exists():   # 講座の作業フォルダ（check_memo が見る）
         return []
-    try:
-        import check_memo
+    import check_memo
+
+    def run():
         import scaffold
         _, _, srows, _ = scaffold.plan(outline.parent)
         n = sum(1 for r in srows if (scaffold.col(r, "役割") or "本文") == "本文")
@@ -286,8 +470,9 @@ def script(outline: Path, text: str):
         per = t * 300 / max(n, 1) if t else 400
         say = f"{per:.0f}字前後" + (f"（発表 {t:g}分×300字÷本文 {n}枚）" if t else "")
         return check_memo.script_checks(outline.parent, srows, text, "outline", (round(per * 0.8), round(per * 1.2), say))
-    except Exception:   # noqa: BLE001
-        return []
+    res = []   # 例外で止まったら「・ 検査が途中で止まった」（check_memo.guarded。前は黙って [] を返した）
+    check_memo.guarded(res, "原稿", run)
+    return res
 
 
 def roadmap(text: str, rows):
@@ -324,7 +509,7 @@ def roadmap(text: str, rows):
 
 
 def flows(text: str, folder=None):
-    """流れ図の案（「図で見せるもの」の列）が上限（本文4枚に1枚、最低2枚）を超えたら △。"""
+    """流れ図の案（「図で見せるもの」の列）が上限（本文4枚に1枚、最低2枚）を超えたら ✘（「流れ図の理由：…」があれば通す）。"""
     import figplan
     plan = figplan.plan_from_text(text, "outline")
     if not plan:
@@ -386,7 +571,7 @@ def main(argv=None):
     report.show(res, full)
     bad = sum(m == "✘" for m, _, _ in res)
     warn = sum(m == "△" for m, _, _ in res)
-    nxt = "中身（図・ビルド）に進んでよい"
+    nxt = "✘・△ なし。次の手順へ進んでよい"
     print("\n" + (f"✘ が {bad} 件。直してから先へ" if bad else
                   f"△ が {warn} 件。直すか理由を書いてから先へ" if warn else nxt) + f"（{p.name}）")
     if not bad:

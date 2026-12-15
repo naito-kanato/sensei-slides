@@ -7,6 +7,7 @@ render_check_py.py（PowerPoint を使わない描画。"engine": "python"）の
 検出するもの（ERROR は必ず直す、WARN は画像を見て判断）:
   ERROR  スライド外へのはみ出し / 青帯への侵入 / 要素どうしの重なり / タイトル・青帯まとめの折り返し
          本文と図・表の間隔が狭い（横に並ぶ本文の右端と図の左端が 0.4 in 未満）
+         TODO が残っている（スライドの文字・図の中の文字。scaffold が置いた印を中身に書き換えていない）
   WARN   要素の間隔が詰まりすぎ / 左右の余白不足 / 図形内テキストの自動折り返し
          本文の文字量が目安を超えている（140字超 または 8行超。目安は 80〜120字。170字超・10行超は「多すぎる」。
          講座（確認問題の枚があるデッキ）は目安 100〜150字・180字超 10行超で目安超え・210字超 12行超で多すぎる）
@@ -536,6 +537,83 @@ def notes_where_mismatch(text, figs, W):
         if not ok:
             return word
     return None
+
+
+# 原稿が流れ図を読む向き：画面の流れ図（ブロック矢印）が縦なのに「左から見て」、横なのに「from top to bottom」（make_deck が ✘ にする）。
+# 過去のデッキで、組んだあとの原稿と図を照らした：縦の流れ図に「左から」が最終の原稿で8件（7本）、英語の横の流れ図に「from top to bottom」が
+# 直す前の原稿で2件。どれも図と逆の向きだった。「右の箱」「下の図」のような置き場所の言い方は見ない（本文の横・下に置いた流れ図を指せる）
+FLOW_READ = {"縦": re.compile(r"(?:左|右)から(?:見|読|順|右|左)|右へ(?:進|たど|読)|\bleft to right\b|\bfrom (?:the )?left\b", re.I),
+             "横": re.compile(r"上から(?:見|読|順|下)|下へ(?:進|たど|読)|\btop to bottom\b|\bfrom (?:the )?top\b", re.I)}
+FLOW_FIG_WORD = re.compile(r"図|箱|矢印|\b(?:figure|diagram|flow ?chart|chart|box(?:es)?|arrows?)\b", re.I)   # 図を読む文だけ（本文の行を読む「上から」は見ない）
+OTHER_SLIDE = re.compile(r"\d+\s*枚目|(?:前|次|あと)の(?:枚|図|スライド)|\bslide \d+|\b(?:previous|next) slide\b", re.I)
+# 箱・文・行の中を読む文（「左の箱を上から読んで」「本文を左から読んだら」）は、流れ図を読む向きではないので見ない（見直しで誤って ✘ になった）
+INNER_READ = re.compile(r"(?:本文|箱|枠|文|行|条件|項目|箇条書き)(?:の中)?を[^。]{0,8}(?:上|左|右)から|(?:の中|内)を(?:上|左)から")
+FLOW_MIN_ARROWS = 2   # 矢印1本の部品（展開・前後・縦の結論）は流れ図ではない（s.flow は3段で矢印2本）
+
+
+def flow_reading(pptx_path, notes: dict | None = None) -> list:
+    """[(枚, 原稿の文, 画面の流れ図の向き「縦」「横」)]：原稿が流れ図を、画面の流れ図と逆の向きで読む枚。
+    向きはブロック矢印で見る（全部が縦か、全部が横の枚だけ）。画像・グループ・表・比較の列がある枚は、「左から」が
+    別の物を指せるので見ない。直すのは原稿の文（図は描き直さない）。notes を渡すと、pptx の原稿の代わりにそれを見る。"""
+    try:
+        from pptx import Presentation
+        from pptx.enum.shapes import MSO_SHAPE
+        prs = Presentation(str(pptx_path))
+    except Exception:
+        return []
+    down = (MSO_SHAPE.DOWN_ARROW, MSO_SHAPE.UP_ARROW, MSO_SHAPE.UP_DOWN_ARROW)
+    side = (MSO_SHAPE.RIGHT_ARROW, MSO_SHAPE.LEFT_ARROW, MSO_SHAPE.LEFT_RIGHT_ARROW)
+    out = []
+    for i, slide in enumerate(prs.slides, 1):
+        if notes is not None:
+            text = notes.get(i, "")
+        else:
+            text = slide.notes_slide.notes_text_frame.text if slide.has_notes_slide and slide.notes_slide.notes_text_frame else ""
+        if not text.strip():
+            continue
+        v = h = 0
+        other = False
+        for sh in slide.shapes:
+            t = sh.shape_type
+            if sh.name in TABLE_NAMES or sh.name.startswith("比較の") or t in (MSO_GROUP, MSO_TABLE) \
+                    or getattr(sh, "has_table", False) and sh.has_table \
+                    or (t == MSO_PICTURE and (sh.height or 0) / 12700 >= FIG_MIN_H and sh.name != "数式"):
+                other = True
+                break
+            if t == MSO_AUTOSHAPE:
+                try:
+                    kind = sh.auto_shape_type
+                except Exception:
+                    continue
+                v += kind in down
+                h += kind in side
+        if other or bool(v) == bool(h) or v + h < FLOW_MIN_ARROWS:
+            continue
+        flow = "縦" if v else "横"
+        for line in text.splitlines():
+            if line.lstrip().startswith("※"):
+                continue
+            for s in re.split(r"(?<=[。！？])|(?<=[.!?])\s+", line):
+                if FLOW_READ[flow].search(s) and FLOW_FIG_WORD.search(s) and not OTHER_SLIDE.search(s) and not INNER_READ.search(s):
+                    out.append((i, s.strip(), flow))
+    return out
+
+
+# 組んだスライドに残った TODO（scaffold が本文・図の所に置いた印）。文字の枠・表・図の中の文字（FigTexts）だけを見る。
+# build.py・figs.py のコメントや説明の文は見ない。過去の完成したデッキ 83本には1つも残っていなかった
+TODO_MARK = re.compile(r"(?m)(?:^|[⇒→|｜？?])[ \t　]*TODO(?=[ \t　]|$)")   # scaffold の印は行頭・「⇒ 」・図の文字の区切り「| 」の後の「TODO」「TODO 〜」（「TODOリスト」「コードの TODO」は見ない）
+
+
+def todo_left(items, fig_text: str = "") -> list:
+    """[(どこ, 直し方)]：その枚に残った TODO。"""
+    out = []
+    shapes_ = [label(s) for s in items if TODO_MARK.search(s.get("text") or "")]
+    if shapes_:
+        out.append((" / ".join(shapes_[:4]) + (" ほか" if len(shapes_) > 4 else ""),
+                    "build.py のその所を、構成案・設計メモのその枚の中身に書き換える"))
+    if TODO_MARK.search(fig_text or ""):
+        out.append(("図の中の文字", "figs.py のその文字を中身に書き換える"))
+    return out
 
 
 def raster_fonts(pptx_path):
@@ -1481,6 +1559,8 @@ def main(path, pptx_path=None, template=None, lang=None):
         if left:
             msgs.append(("ERROR", f"日本語の文字が残っている（言語：{LANG}）: " + " / ".join(f"「{t[:24]}」" for t in left[:4])
                                   + f" → {LANG}に直す（表紙の名前・上の題・確認問題の見出しも）。日本語の語をわざと見せるなら、原稿で言う"))
+        for where, fix in todo_left(items, fig_txt.get(i, "")):
+            msgs.append(("ERROR", f"TODO が残っている: {where} → {fix}"))
         # 「右の図」などの言葉と、図の実際の位置
         for t in [s for s in items if s.get("type") == MSO_TEXTBOX and s.get("ph") is None and s.get("text")]:
             w = where_mismatch(t, figs)
