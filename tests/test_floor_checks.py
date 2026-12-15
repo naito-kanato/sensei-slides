@@ -185,7 +185,7 @@ def test_main_figure_hint_fits_the_slot_without_shrinking(tmp_path):
     d = Deck(workdir=tmp_path)
     w, h = scaffold.FIT_FIG["main"]
     assert w <= d.area["right"] - d.area["x"] - 0.5 - 4.2 and h <= d.content_bottom - d.area["top"] - 0.4
-    src = open(scaffold.__file__, encoding="utf-8").read()
+    src = open(scaffold.write.__file__, encoding="utf-8").read()   # build.py を書く所（scaffold/write.py）
     assert re.search(rf"\(({w:g}), ({h:g})\)・図が主役", src)
 
 def test_auto_red_keeps_a_fraction_whole():

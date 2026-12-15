@@ -85,4 +85,4 @@ def test_unit_keeps_slash_units():
     pick = lambda u: (re.match(r"(?:[^\s（(／、,]|(?<=/)\([^)\s]*\))*", u.strip()).group(0) or "").rstrip("/")   # noqa: E731  scaffold と同じ
     assert pick("zW/√Hz（1 zW＝10⁻²¹ W）") == "zW/√Hz" and pick("W/(m·K)") == "W/(m·K)" and pick("cm（深さ）") == "cm" and pick("km/h") == "km/h"
     import inspect
-    assert r"(?<=/)\([^)\s]*\)" in inspect.getsource(scaffold)
+    assert r"(?<=/)\([^)\s]*\)" in inspect.getsource(scaffold.write)   # build.py を書く所（scaffold/write.py）
