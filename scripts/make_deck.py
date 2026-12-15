@@ -33,10 +33,15 @@ PowerPoint で確かめられなかったとき（サンドボックスで止め
 from __future__ import annotations
 
 import io
+import json
+import locale
 import platform
 import re
+import shutil
 import subprocess
 import sys
+import time
+from collections import Counter
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -44,7 +49,15 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import budget  # noqa: E402
+import build_log  # noqa: E402
+import check_done  # noqa: E402
 import check_env  # noqa: E402
+import check_layout  # noqa: E402
+import check_notes  # noqa: E402
+import figdraft  # noqa: E402
+import grid  # noqa: E402
+import render_check_py  # noqa: E402
 
 KEEP = re.compile(r"WARN|ERROR|Error|Traceback|失敗|見つから|無い|✘|△")
 
@@ -55,7 +68,6 @@ def decode(b: bytes) -> str:
     try:
         return b.decode("utf-8")
     except UnicodeDecodeError:
-        import locale
         return b.decode(locale.getpreferredencoding(False) or "cp932", errors="replace")
 
 
@@ -70,54 +82,69 @@ def short(text, limit=12):
 
 
 def figs_stale(work: Path) -> bool:
-    import figdraft
-    fs = figdraft.fig_files(work)   # figs.py と、図の担当が2人のときの figs_1.py・figs_2.py
+    fs =figdraft.fig_files(work)   # figs.py と、図の担当が2人のときの figs_1.py・figs_2.py
     if not (work / "figs.py").exists() or not fs:
         return False
     pngs = list((work / "figs").glob("*.png")) if (work / "figs").is_dir() else []
     return not pngs or max(p.stat().st_mtime for p in pngs) < max(f.stat().st_mtime for f in fs)
 
 
-def why_pp_failed(text: str) -> str:
-    if re.search(r"80070005|Access is denied|UnauthorizedAccess|アクセスが拒否", text):
-        return ("PowerPoint があるのに開けない：サンドボックスの中で動いている。make_deck だけを1行のコマンドで（ほかのコマンドと"
-                "改行や ; でつなげずに）走らせる。それでも止められたら、ここで止めてメインに返す（メインがユーザーに許可を求める）")
-    if re.search(r"ファイルを開けません|cannot open|could not open|開けません", text, re.I):
-        return ("PowerPoint がこの pptx を開けない：中に壊れた図形がある（大きさがマイナスの矢印・図形など）。"
-                "直前に変えた枚の位置と大きさ（gap・w・h）を見直す")
-    return "PowerPoint で描けなかった"
+# render_check.ps1 の終了コード（失敗の理由）。エラーの文は OS の言語で変わるので、理由は終了コードで分ける
+PP_EXIT = {
+    2: ("PowerPoint があるのに開けない（アクセスが拒否された）：サンドボックスの中で動いている。make_deck だけを1行のコマンドで（ほかのコマンドと"
+        "改行や ; でつなげずに）走らせる。それでも止められたら、ここで止めてメインに返す（メインがユーザーに許可を求める）"),
+    3: ("PowerPoint がこの pptx を開けない：中に壊れた図形がある（大きさがマイナスの矢印・図形など）。"
+        "直前に変えた枚の位置と大きさ（gap・w・h）を見直す"),
+    4: "PowerPoint を起動できなかった（入っていないか、起動に失敗した）",
+}
+ACCESS_DENIED = "80070005"   # Windows の「アクセスが拒否されました」の番号（どの言語のエラー文にも出る）
 
 
-def render_py(pptx: Path, out: Path):
-    """PowerPoint を使わない描画（render_check_py.py）。戻り値 (成功, 失敗の行)。"""
+def why_pp_failed(code: int, text: str) -> str:
+    """PowerPoint で描けなかった理由。render_check.ps1 が決めた終了コード（PP_EXIT）で分ける。
+    スクリプトが動く前に止められた（終了コード 1 で、文に 80070005）ときだけ、言語によらない番号で拒否と見る。"""
+    if code in PP_EXIT:
+        return PP_EXIT[code]
+    if ACCESS_DENIED in text:
+        return PP_EXIT[2]
+    return f"PowerPoint で描けなかった（終了コード {code}）"
+
+
+def render_py(pptx: Path, out: Path) -> tuple[bool, list[str]]:
+    """PowerPoint を使わない描画（render_check_py.py）。戻り値 (成功, 失敗の行)。
+    途中の出力は会話に載せないが、描けなかったときは、その最後の数行を失敗の行に添える。"""
+    buf = io.StringIO()
     try:
-        import render_check_py
-        with redirect_stdout(io.StringIO()):
+        with redirect_stdout(buf):
             render_check_py.render(pptx, out)
         return True, []
-    except Exception as e:   # 描けない pptx（壊れた図形など）。PowerPoint・LibreOffice に代える
-        return False, [f"新しい描画で描けなかった（{type(e).__name__}: {e}）"]
+    except Exception as e:   # 描けない pptx（壊れた図形など）は種類を問わず PowerPoint・LibreOffice に代える。理由は行に出す
+        return False, [f"新しい描画で描けなかった（{type(e).__name__}: {e}）"] + ["  " + l for l in buf.getvalue().strip().splitlines()[-3:]]
 
 
-def render_pp(pptx: Path, out: Path):
+def render_pp(pptx: Path, out: Path) -> tuple[bool, list[str]]:
     """PowerPoint で描く（render_check.ps1）。戻り値 (成功, 失敗の行)。"""
     if platform.system() != "Windows":
         return False, ["PowerPoint で描けるのは Windows だけ"]
-    code, text = run(["powershell", "-ExecutionPolicy", "Bypass", "-File", str(HERE / "render_check.ps1"),
-                      "-Pptx", str(pptx), "-OutDir", str(out)], pptx.parent)
+    try:
+        code, text = run(["powershell", "-ExecutionPolicy", "Bypass", "-File", str(HERE / "render_check.ps1"),
+                          "-Pptx", str(pptx), "-OutDir", str(out)], pptx.parent)
+    except OSError as e:   # PowerShell そのものを起動できない（サンドボックスで止められた・見つからない）
+        denied = isinstance(e, PermissionError)
+        return False, [(PP_EXIT[2] if denied else "PowerShell が見つからない・起動できない") + f"（{type(e).__name__}: {e}）"]
     if code == 0 and (out / "shapes.json").exists():
         return True, []
-    return False, [why_pp_failed(text)] + short(text, 3)
+    return False, [why_pp_failed(code, text)] + short(text, 3)
 
 
-def render_lo(pptx: Path, out: Path):
+def render_lo(pptx: Path, out: Path) -> tuple[bool, list[str]]:
     code, text = run([sys.executable, "-X", "utf8", str(HERE / "render_check_lo.py"), "-Pptx", str(pptx), "-OutDir", str(out)], pptx.parent)
     if code == 0 and (out / "shapes.json").exists():
         return True, []
     return False, short(text, 4)
 
 
-def render(pptx: Path, out: Path):
+def render(pptx: Path, out: Path) -> tuple[bool, str, list[str]]:
     """描く。ふだんは PowerPoint を使わない描画。
     戻り値 (成功, 使った道具, 失敗の行)。新しい描画で描けないときだけ、PowerPoint（無ければ LibreOffice）に代える。"""
     ok, bad = render_py(pptx, out)
@@ -169,11 +196,14 @@ def layout_brief(lay: str) -> str:
     return "\n".join(out).strip()
 
 
-def check_lines(lay: str, notes: list, n_err: int, n_warn: int, brief: bool = False) -> list:
-    """描画の検査と、原稿・構成案どおりかの確認の、出す行。brief（標準の途中の回）なら、直す所（ERROR・✘・△「原稿と図の色」）の中身と、
-    直さない所（WARN・←・ほかの △）の数だけ。標準の流れは WARN・← を直さないので、毎回中身を出すと会話に積もって読み直しになる。"""
-    if not brief:
-        return ([lay] if n_err or n_warn or "←" in lay else []) + [f"{mk} {item}：{msg}" for mk, item, msg in notes]
+def check_lines(lay: str, notes: list, n_err: int, n_warn: int) -> list:
+    """描画の検査と、原稿・構成案どおりかの確認の、出す行（全部の中身）。"""
+    return ([lay] if n_err or n_warn or "←" in lay else []) + [f"{mk} {item}：{msg}" for mk, item, msg in notes]
+
+
+def check_lines_brief(lay: str, notes: list, n_err: int, n_warn: int) -> list:
+    """標準の流れの途中の回に出す行：直す所（ERROR・✘・△「原稿と図の色」）の中身と、直さない所（WARN・←・ほかの △）の数だけ。
+    標準の流れは WARN・← を直さないので、毎回中身を出すと会話に積もって読み直しになる（中身は最後の回に check_lines で1回だけ）。"""
     lines = [layout_brief(lay)] if n_err else []
     fix = [(mk, item, msg) for mk, item, msg in notes if mk == "✘" or item in FIX_ALWAYS]
     lines += [f"{mk} {item}：{msg}" for mk, item, msg in fix]
@@ -188,10 +218,9 @@ def check_lines(lay: str, notes: list, n_err: int, n_warn: int, brief: bool = Fa
 def flow_rows(pptx: Path) -> list:
     """原稿が流れ図を画面と逆の向きで読む枚（check_layout.flow_reading）を、✘ の行に。直すのは原稿の文だけ（図は描き直さない）。"""
     try:
-        import check_layout
         hits = check_layout.flow_reading(pptx)
-    except Exception:   # 確かめられなくても組んだ結果は出す
-        return []
+    except Exception as e:   # 確かめられなくても組んだ結果は出す（種類を問わず。黙らずに △ で出す）
+        return [("△", "原稿の流れ図の向き", f"確かめられなかった（{type(e).__name__}: {e}）")]
     if not hits:
         return []
     say = {"縦": "縦（上から下）", "横": "横（左から右）"}
@@ -200,24 +229,21 @@ def flow_rows(pptx: Path) -> list:
              + "（notes.md のその文を画面の向きに合わせて直す：縦の流れ図は「上から」、横は「左から」。図は描き直さない）")]
 
 
-def run_layout(out: Path, pptx: Path):
-    """check_layout.py --brief を走らせる。戻り値 (出力, 終了コード)。"""
-    import check_layout
-    check_layout.BRIEF = True
+def run_layout(out: Path, pptx: Path) -> tuple[str, int]:
+    """check_layout.py --brief を走らせる。戻り値 (出力, 終了コード)。出力は捨てずに返す（呼ぶ側が必要な行を出す）。"""
     buf = io.StringIO()
     with redirect_stdout(buf):
-        code = check_layout.main(str(out / "shapes.json"), str(pptx))
+        code = check_layout.main(str(out / "shapes.json"), str(pptx), brief=True)
     return buf.getvalue().strip(), code
 
 
-def line_diffs(a: Path, b: Path, limit: int = 6):
+def line_diffs(a: Path, b: Path, limit: int = 6) -> list[str]:
     """2つの shapes.json（a：PowerPoint、b：新しい描画）で、行数が違う図形。"""
-    import json
     try:
         A = json.loads(a.read_text(encoding="utf-8-sig"))["shapes"]
         B = json.loads(b.read_text(encoding="utf-8-sig"))["shapes"]
-    except Exception:
-        return []
+    except (OSError, ValueError, KeyError) as e:
+        return [f"行数を比べられなかった（{type(e).__name__}: {e}）"]
     out = []
     for x, y in zip(A, B):
         if x.get("slide") == y.get("slide") and x.get("name") == y.get("name") and (x.get("text") or y.get("text")) \
@@ -226,12 +252,10 @@ def line_diffs(a: Path, b: Path, limit: int = 6):
     return out[:limit] + ([f"…ほか {len(out) - limit} 個"] if len(out) > limit else [])
 
 
-def verify_with_powerpoint(pptx: Path, out: Path, lay_py: str):
-    """新しい描画で ERROR 0 の回に、PowerPoint で1回描いて確かめる。
-    描けたら、PowerPoint の画像と shapes.json を render/ に置き（新しい描画の分は render/python/ へ）、
-    戻り値 (PowerPoint の検査の出力, 終了コード, 食い違いの行)。描けなければ (None, None, 理由の行)。"""
-    import shutil
-    from collections import Counter
+def verify_and_swap_to_powerpoint(pptx: Path, out: Path, lay_py: str) -> tuple[str | None, int | None, list[str]]:
+    """新しい描画で ERROR 0 の回に、PowerPoint で1回描いて確かめ、render/ の中身を PowerPoint の描画に入れ替える（ファイルを動かす・消す）。
+    描けたら、PowerPoint の画像と shapes.json を render/ に置き（新しい描画の分は render/python/ へ移す）、
+    戻り値 (PowerPoint の検査の出力, 終了コード, 食い違いの行)。描けなければ render/ はそのままで (None, None, 理由の行)。"""
     tmp = out / "powerpoint"
     shutil.rmtree(tmp, ignore_errors=True)
     ok, bad = render_pp(pptx, tmp)
@@ -255,50 +279,38 @@ def verify_with_powerpoint(pptx: Path, out: Path, lay_py: str):
     return lay_pp, code, diffs
 
 
-def budget_tokens(work: Path, over: bool):
-    try:
-        import budget
-        return budget.check_tokens(work, over)
-    except Exception:
-        return None
-
-
 def second_final_ok(work: Path) -> bool:
     """最後の確かめ（--final）を1回使い、そこで ERROR が1〜2個だけ（原稿と構成案どおりかの ✘ は無し）なら、
     その ERROR だけを直したあとの確かめをもう1回許す（聞かずに）。試しで、上限まで直して ERROR 1つで止まった。"""
-    import build_log
     fin = [r for r in build_log.load(work) if r.get("final")]
     return len(fin) == 1 and 1 <= (fin[0].get("error") or 0) <= 2 and not fin[0].get("x")
 
 
+def review_started(work: Path) -> str:
+    """完成後のレビューが始まった時刻（build_log の "t" と比べる形）。review.md があるときだけ呼ぶ。
+    直しの担当が末尾に「採否と直した点」を書き足すと review.md の更新時刻が後ろにずれるので、それは使わない：
+    完成後のレビュー担当を起動した時刻があればそれ、無ければ review.md を作った時刻。"""
+    st = (Path(work) / "review.md").stat()
+    launched = [r.get("ts") for r in budget.load(work) if r.get("role") == "完成後のレビュー担当" and r.get("ts")]
+    born = launched[0] if launched else getattr(st, "st_birthtime", st.st_ctime if platform.system() == "Windows" else st.st_mtime)
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(born))
+
+
 def final_used(work: Path, stage: str) -> bool:
     """この段階で、最後の確かめ（--final）をもう使ったか。"""
-    import build_log
-    import budget
-    import time
     recs = [r for r in build_log.load(work) if r.get("final")]
     if stage == "仕上げ":
-        rv = Path(work) / "review.md"
-        return any(True for r in recs) and not rv.exists()
-    launched = [r.get("ts") for r in budget.load(work) if r.get("role") == "完成後のレビュー担当" and r.get("ts")]
-    t0 = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(launched[0])) if launched else ""
+        return bool(recs) and not (Path(work) / "review.md").exists()
+    t0 = review_started(work)
     return any(r.get("t", "") >= t0 for r in recs)
 
 
-def run_budget(work: Path):
+def run_budget(work: Path) -> tuple[str, int, int]:
     """(段階の名前, この段階で回した回数, 上限)。review.md ができたあとは、そのあとに回した回数を数える。"""
-    import build_log
-    import time
+    work = Path(work)
     recs = build_log.load(work)
-    rv = work / "review.md"
-    import budget
-    if rv.exists():
-        # review.md ができた時刻（直しの担当が末尾に「採否と直した点」を書き足すと更新時刻が後ろにずれるので、それは使わない）：
-        # 完成後のレビュー担当を起動した時刻があればそれ、無ければファイルを作った時刻
-        st = rv.stat()
-        launched = [r.get("ts") for r in budget.load(work) if r.get("role") == "完成後のレビュー担当" and r.get("ts")]
-        born = launched[0] if launched else getattr(st, "st_birthtime", st.st_ctime if platform.system() == "Windows" else st.st_mtime)
-        t0 = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(born))
+    if (work / "review.md").exists():
+        t0 = review_started(work)
         stage, used = "完成後のレビューのあとの直し", sum(1 for i, r in enumerate(recs)
                                                     if r.get("t", "") >= t0 and not r.get("final") and not build_log.same_as_before(recs, i))
     else:
@@ -316,22 +328,19 @@ def main(argv=None):
         return 1
     work = Path(argv[0]).resolve()
     no_render = "--no-render" in argv
-    import build_log
     stage, used, cap = run_budget(work)
-    tok = budget_tokens(work, "--over" in argv)
+    tok, tok_note = budget.tokens_guard(work, "--over" in argv)
     if tok:
         print(tok)
         return 1
+    if tok_note:
+        print(tok_note)
     final = "--final" in argv
     if final and final_used(work, stage) and not second_final_ok(work):
         print(f"✘ 最後の確かめ（--final）は、{stage}で1回だけ。もう使った。残った所を返答に書いて終える")
         return 1
     if used >= cap and "--over" not in argv and not final:
-        try:
-            import budget
-            standard = budget.standard_flow(work)
-        except Exception:
-            standard = False
+        standard = budget.standard_flow(work)
         print(f"✘ make_deck の上限：{stage}は {cap} 回まで（もう {used} 回回した）。ここで止める。"
               + ("残った ERROR・WARN・✘ を返答に書いて終える（ユーザーが越えてよいと言ったら、メインがあなたに続けて頼む。"
                  "そのときは --over を付けて、残った所だけ直す）。" if standard else
@@ -343,11 +352,8 @@ def main(argv=None):
     if not (work / "build.py").exists():
         print(f"✘ {work / 'build.py'} が無い（手順4で build.py を書く）")
         return 1
-    try:   # 担当を起動せずにメインが組んでいたら止める（仕上げは仕上げ役、レビューのあとは仕上げの直しの担当が走らせる）
-        import budget
-        solo = budget.solo_problem(work, "仕上げ役|仕上げの直しの担当|制作の担当")
-    except Exception:
-        solo = None
+    # 担当を起動せずにメインが組んでいたら止める（仕上げは仕上げ役、レビューのあとは仕上げの直しの担当が走らせる）
+    solo = budget.solo_problem(work, "仕上げ役|仕上げの直しの担当|制作の担当")
     if solo and "--over" not in argv:
         print(solo)
         return 1
@@ -378,7 +384,6 @@ def main(argv=None):
     # 3. 描く
     out = work / "render"
     if (out / "python").exists():   # 前の回の PowerPoint の確かめで移した新しい描画の分（この回は描き直す）
-        import shutil
         shutil.rmtree(out / "python", ignore_errors=True)
     ok, tool, bad = render(pptx, out)
     if not ok:
@@ -389,7 +394,7 @@ def main(argv=None):
     pp_note = []
     if tool.startswith("新しい描画") and not re.search(r"\[ERROR\]", lay) and "--no-pp" not in argv \
             and platform.system() == "Windows" and check_env.has_powerpoint():
-        lay_pp, code_pp, diffs = verify_with_powerpoint(pptx, out, lay)
+        lay_pp, code_pp, diffs = verify_and_swap_to_powerpoint(pptx, out, lay)
         if lay_pp is None:
             pp_note = ["△ PowerPoint で確かめられなかった（新しい描画の結果のまま進める）：" + " / ".join(diffs[:2])]
         else:
@@ -398,26 +403,26 @@ def main(argv=None):
             pp_note = (["PowerPoint と新しい描画が食い違った所（検査は PowerPoint の結果を使う）："] + ["  " + d for d in diffs]) if diffs \
                 else ["PowerPoint で確かめた：新しい描画と同じ判定"]
     # 5. 一覧の画像（PowerPoint で確かめた回は、PowerPoint の画像で）
-    import grid
-    with redirect_stdout(io.StringIO()):
-        grid.main(str(out), str(out / "grid"), 2, 6, 800)
+    with redirect_stdout(io.StringIO()):   # 出すのは画像の名前だけ（下の行で出す）。失敗は例外のまま見える
+        grid.main(str(out), str(out / "grid"), cols=2, per=6, tw=800)
     sheets = sorted(out.glob("grid-*.jpg"))
     n_err = len(re.findall(r"\[ERROR\]", lay))
     n_warn = len(re.findall(r"\[WARN\]", lay))
     # 先に全部を確かめてから出す（標準の途中の回は、直す所の中身と直さない所の数だけを出すので、最後の回かを先に決める）
-    import check_notes
-    notes = [(mk, item, msg) for mk, item, msg in check_notes.check(work, slide_texts=check_notes.slide_texts(pptx))
-             if mk in ("✘", "△")]
+    try:
+        texts, unread = check_notes.slide_texts(pptx), []
+    except check_notes.UNREADABLE as e:   # 本文の手当ての確かめは黙って省かない：省いたと △ で出す
+        texts, unread = None, [("△", "本文の手当て", f"pptx の文字を読めず、確かめなかった（{type(e).__name__}: {e}）")]
+    notes = [(mk, item, msg) for mk, item, msg in check_notes.check(work, slide_texts=texts) if mk in ("✘", "△")] + unread
     notes += flow_rows(pptx)
     # 構成案・設計メモどおりに組んだか（渡す前の確認と同じ項目。仕上げの1周目で気づけるように）
-    import check_done
     PLAN_ITEMS = ("役割と結論", "図の案どおりか", "図の無いスライド", "本文の形", "流れ図の数", "スライドの型",
                   "原稿と図の色", "青帯の言い直し")   # 原稿の「赤い棒」が画面では青い、を組んだその場で直せるように（check_colors.py）
     try:
         plan_rows = [(mk, item, msg) for mk, item, msg in check_done.check(pptx, work, record=False)
                      if item in PLAN_ITEMS and mk in ("✘", "△")]
-    except Exception as e:   # 確認が動かなくても組んだ結果は出す
-        plan_rows = [("△", "構成案どおりか", f"確かめられなかった（{type(e).__name__}）")]
+    except Exception as e:   # 確認が動かなくても組んだ結果は出す（種類を問わず。黙らずに △ で出す）
+        plan_rows = [("△", "構成案どおりか", f"確かめられなかった（{type(e).__name__}: {e}）")]
     notes += plan_rows
     n_x = sum(mk == "✘" for mk, _, _ in notes)
     runs = build_log.append(work, pptx, n_err, n_warn, n_x, final=final)
@@ -431,10 +436,7 @@ def main(argv=None):
         used -= 1   # 下の「n 回目」の表示も数えない
     # 担当2人の回は ERROR 0・✘ 0 で止める。WARN・← は返答に並べるだけ（質問回答のデッキは WARN まで直す）。
     # コミュニケーション講座の試しで、合格のあと WARN を追った3回が新しい ✘・ERROR を生み、制作の担当の読み直しの4割を使った
-    try:
-        stop_at_pass = stage == "仕上げ" and budget.standard_flow(work)
-    except Exception:
-        stop_at_pass = False
+    stop_at_pass = stage == "仕上げ" and budget.standard_flow(work)
     # 原稿の色と図の色の食い違い（△）は、標準の流れでも直す：原稿の1語か図の色1つで直り、伏せた採点では2人とも減点した
     color_todo = any(item == "原稿と図の色" and mk == "△" for mk, item, _ in notes)
     todo = n_err or n_x or color_todo or (not stop_at_pass and (n_warn or "←" in lay))
@@ -443,7 +445,7 @@ def main(argv=None):
     for line in pp_note:
         print(line)
     # 標準の途中の回（直すのは ERROR・✘・△「原稿と図の色」だけ）は、直さない WARN・←・ほかの △ を数だけにする。中身は最後の回に1回だけ
-    for line in check_lines(lay, notes, n_err, n_warn, brief=stop_at_pass and not last):
+    for line in (check_lines_brief if stop_at_pass and not last else check_lines)(lay, notes, n_err, n_warn):
         print(line)
     if changed:   # 画像はこの枚だけを見る（一覧の grid を毎回開くと、開いた画像が会話に残って読み直される）
         print("前の回から変わった枚：" + "・".join(map(str, changed))
@@ -460,14 +462,13 @@ def main(argv=None):
         saved = re.findall(r"saved (.+?\.html)", text)
         if code == 0 and saved:   # 原稿HTMLができたら、渡す前の確認まで続けて（担当が別に呼ぶ1回を省く）
             try:
-                import check_done
                 rows = check_done.check(pptx, work, record=True)
                 bad_ = [(mk, item, msg) for mk, item, msg in rows if mk == "✘"]
                 for mk, item, msg in bad_[:6]:
                     print(f"渡す前の確認 ✘ {item}：{msg[:160]}")
                 print("渡す前の確認：" + ("渡してよい" if not bad_ else f"✘ が {len(bad_)} 件"))
-            except Exception as e:
-                print(f"渡す前の確認：走らせられなかった（{type(e).__name__}）。check_done.py を単独で")
+            except Exception as e:   # 原稿HTMLまでできた結果は出す（種類を問わず。黙らずに出す）
+                print(f"渡す前の確認：走らせられなかった（{type(e).__name__}: {e}）。check_done.py を単独で")
         print(f"原稿HTML：作った（{Path(saved[-1]).name}）" if code == 0 and saved
               else "✘ 原稿HTMLが作れなかった：" + " / ".join(short(text, 3) or text.strip().splitlines()[-3:])
               + f"（python {HERE.as_posix()}/notes_html.py \"{pptx.name}\" を単独で走らせる）")

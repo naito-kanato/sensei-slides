@@ -200,8 +200,13 @@ def main():
         out.mkdir(parents=True, exist_ok=True)
         (out / "comments.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
         import answers_add
+        import livelib
         work = out.parent
-        answers = answers_add.load_answers(work)
+        try:
+            answers = answers_add.load_answers(work)
+        except livelib.Unreadable as e:   # 空とみなすと、答え済みも「まだ」に見える
+            sys.exit(f"✘ 答え（{answers_add.STORE}）が読めない：{e}\n"
+                     "  同期の途中なら終わってから、壊れていれば前の版（同期の履歴・衝突でできた写し）に戻してから、もう一度")
         if answers and not a.all:
             left = answers_add.unanswered(cm, answers)
             done_n, cm = len(cm) - len(left), left

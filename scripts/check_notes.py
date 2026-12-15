@@ -22,17 +22,18 @@ from __future__ import annotations
 
 import re
 import sys
+import zipfile
 from difflib import SequenceMatcher
 from pathlib import Path
 
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import language as LG
+from pptx.exc import PythonPptxError
+
+import language as LG   # scripts/ の中の部品（スクリプトとして走らせても、同じフォルダから import しても見つかる）
 
 SENT_MAX = 90            # 1文の長さの目安（字）
-CHARS_PER_MIN = 300      # 読み上げの速さの目安（字／分）
-LEN_TOL = 0.4            # 発表時間との釣り合いの幅
+LEN_TOL = 0.4            # 発表時間との釣り合いの幅（読み上げの速さは language.per_min：日本語 1分 300字・語で数える言語 150語）
+NOTE_LOW_SHARE = 0.5     # 発表の本文の枚の原稿の床：1枚あたりの目安（発表時間×速さ÷本文の枚数）のこの割合に届かない枚は △
+MATCH_SHARE = 0.7        # 中身の語の無い言い回し（かな・記号だけ）は、続けて一致する部分がこの割合以上なら入っているとみなす
 NOTE_MIN_COURSE = 240    # 講座の本文の枚の原稿の床：これより少ない枚は △（句読点・空白を除いた字数。見本の講座は 250〜450字）。
                          # 目安（書く量）は check_memo.SCRIPT_AIM で、これは目安とは別の「切ったら知らせる」線
 SENT_MAX_WORDS = 40      # 語で数える言語の1文の長さの目安（語）
@@ -88,8 +89,13 @@ def _contains(hay: str, needle: str) -> bool:
     words = set(WORD.findall(needle))
     if not words:
         m = SequenceMatcher(None, h, n, autojunk=False).find_longest_match(0, len(h), 0, len(n))
-        return m.size >= 0.7 * len(n)
+        return m.size >= MATCH_SHARE * len(n)
     return sum(w.lower() in hay.lower() for w in words) >= WORD_SHARE * len(words)
+
+
+def _in_any(phrase: str, *texts: str) -> bool:
+    """phrase の中身が、texts のどれかにある（_contains のゆるさで）。手当ての抜けの2つの確かめが共通に使う。"""
+    return any(_contains(t, phrase) for t in texts)
 
 
 def missing_care(plan_text: str, notes: dict, slide_texts: dict | None = None):
@@ -97,8 +103,8 @@ def missing_care(plan_text: str, notes: dict, slide_texts: dict | None = None):
     out = []
     for n, say, terms, line in care_items(plan_text):
         note = notes.get(n, "")
-        lack = [f"「{s}」" for s in say if not _contains(note, s)]
-        lack += [f"用語「{t}」" for t in terms if not (_contains(note, t) or _contains((slide_texts or {}).get(n, ""), t))]
+        lack = [f"「{s}」" for s in say if not _in_any(s, note)]
+        lack += [f"用語「{t}」" for t in terms if not _in_any(t, note, (slide_texts or {}).get(n, ""))]
         if lack:
             out.append((n, "・".join(lack)))
     return out
@@ -149,21 +155,21 @@ def missing_body_care(plan_text: str, notes: dict, slide_texts: dict):
     """[(番号, 言い回し)]：本文の側の手当ての中身が、その枚のスライドの文字にも原稿にも無い（ほかの枚に移したものは通す）。"""
     out = []
     for n, phrase in body_care_items(plan_text):
-        if _contains(slide_texts.get(n, ""), phrase) or _contains(notes.get(n, ""), phrase):
-            continue
-        if any(_contains(t, phrase) for t in list(slide_texts.values()) + list(notes.values())):
+        if _in_any(phrase, *slide_texts.values(), *notes.values()):   # その枚になくても、ほかの枚に移したものは通す
             continue
         out.append((n, phrase))
     return out
 
 
-def slide_texts(pptx) -> dict | None:
-    """スライド番号 → その枚の文字（文字の枠・グループの中・表のセル）。開けなければ None（本文の手当ては見ない）。"""
-    try:
-        from pptx import Presentation
-        prs = Presentation(str(pptx))
-    except Exception:
-        return None
+# slide_texts が pptx を開けないときに出す例外（無い・壊れた zip・python-pptx が読めない形）。呼ぶ側はこれを受けて「確かめなかった」と出す
+UNREADABLE = (OSError, zipfile.BadZipFile, KeyError, PythonPptxError)
+
+
+def slide_texts(pptx) -> dict:
+    """スライド番号 → その枚の文字（文字の枠・グループの中・表のセル）。
+    開けなければ UNREADABLE の例外のまま（前は None を返して、本文の手当ての確かめが黙って無効になっていた）。"""
+    from pptx import Presentation
+    prs = Presentation(str(pptx))
 
     def walk(shapes):
         for sh in shapes:
@@ -255,7 +261,8 @@ def check(work: Path, plan_text: str | None = None, slide_texts: dict | None = N
     body = [n for n, r in roles.items() if r == "本文"]
     if body:
         if mins:
-            per, low = mins * per_min / len(body), 0.5 * mins * per_min / len(body)
+            per = mins * per_min / len(body)
+            low = NOTE_LOW_SHARE * per
             say = f"{per:.0f}{unit}前後"
         else:   # 講座（AI講義モード）：目安は check_memo.SCRIPT_AIM の1か所から
             import check_memo
@@ -271,6 +278,8 @@ def check(work: Path, plan_text: str | None = None, slide_texts: dict | None = N
 
 
 def main(argv=None):
+    if hasattr(sys.stdout, "reconfigure"):   # cp932 の端末でも落ちないように（import しただけでは呼び手の出力を変えない）
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     argv = argv or sys.argv[1:]
     if not argv:
         print(__doc__)

@@ -119,6 +119,25 @@ def find_work(pptx: Path):
 # _work に残りやすい一時ファイル・フォルダ（原稿HTML・LibreOffice の描画・書き出しの途中でできる）
 TEMP_NAMES = re.compile(r"^(notes_html_tmp|render_lo_[0-9a-f]+|lo_profile.*|export_[0-9a-f]{16,}\.pptx|~\$.*)$")
 
+
+def answer_checks(qa: Path, html: Path) -> list:
+    """コメントへの答え（answers_add.py が入れた分）が原稿のページに入っているか。answers.json が読めなければ ✘（空とみなして ✔ にしない）"""
+    import answers_add
+    import livelib
+    try:
+        answers = answers_add.load_answers(qa)
+    except livelib.Unreadable as e:
+        return [("✘", "コメントへの答え", f"answers.json が読めない（{e}）。同期の途中なら終わってから、壊れていれば前の版に戻してから、もう一度")]
+    missing = set(answers) - answers_add.page_ids(html)
+    res = [("✘", "コメントへの答え", f"原稿のページに無い答えが {len(missing)} 件（answers_add.py {qa.as_posix()} で入れ直す）")
+           if missing else ("✔", "コメントへの答え", f"{len(answers)} 件がサイドバーに入っている")]
+    un = answers_add.unchecked_js(answers)
+    if un:   # ライブで、確かめる前に出した動かせる図（ページには「確かめる前の図」と出ている）
+        res.append(("✘", "コメントへの答え", f"まだ確かめていない動かせる図 {len(un)} 枚（{'・'.join(k for k, _ in un)}。"
+                    f"jsfig_check.py {qa.as_posix()} 名前 → answers_add.py {qa.as_posix()} --fig 番号 名前）"))
+    return res
+
+
 def check(pptx: Path, work: Path | None, record: bool = True):
     """[(✔/✘, 項目, 説明)] を返す。"""
     from pptx import Presentation
@@ -286,14 +305,7 @@ def check(pptx: Path, work: Path | None, record: bool = True):
         # コメントへの答え（answers_add.py が入れた分）：作り直しで落ちていないか
         store = (work / "質問回答" / "answers.json") if work and not qa else None
         if store and store.exists():
-            import answers_add
-            missing = set(answers_add.load_answers(store.parent)) - answers_add.page_ids(html)
-            res.append(("✘", "コメントへの答え", f"原稿のページに無い答えが {len(missing)} 件（answers_add.py {store.parent.as_posix()} で入れ直す）")
-                       if missing else ("✔", "コメントへの答え", f"{len(answers_add.load_answers(store.parent))} 件がサイドバーに入っている"))
-            un = answers_add.unchecked_js(answers_add.load_answers(store.parent))
-            if un:   # ライブで、確かめる前に出した動かせる図（ページには「確かめる前の図」と出ている）
-                res.append(("✘", "コメントへの答え", f"まだ確かめていない動かせる図 {len(un)} 枚（{'・'.join(k for k, _ in un)}。"
-                            f"jsfig_check.py {store.parent.as_posix()} 名前 → answers_add.py {store.parent.as_posix()} --fig 番号 名前）"))
+            res += answer_checks(store.parent, html)
 
     # 5. 完成後のレビュー（担当2人の回＝講座・発表は省く。検査のスクリプトで代える。質問回答のデッキだけ要る）
     review = work / "review.md" if work else None

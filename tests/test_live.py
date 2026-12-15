@@ -6,6 +6,8 @@
 - 答えの欄だけの書き換えでは「新しい版」と言わず、ページを作り直したときだけ言うこと
 - live_wait.py が未回答のコメントを拾って終わり、控え（回答中）を書くこと
 - ファイルをじかに開いたページ（file://）では、ライブの部分が動かない作りであること
+- コメント・答えのファイルが「無い」と「あるのに読めない（壊れた・同期の途中）」を分けること：読めないときは空とみなさず、
+  書きこむ処理は書かずに ✘、サーバーは前に読めた答えを出して 503、検査は ✘、待ち受けは終わりの番号 3
 """
 import json
 import re
@@ -338,3 +340,118 @@ def test_handoff_and_answer_start_default_to_live(tmp_path, monkeypatch, capsys)
     assert next_step.main([str(work / "質問回答")]) == 0
     assert "live_server.py" not in capsys.readouterr().out
 
+
+BROKEN = '{"format": "zemi-answers", "version": 1, "answers": [{"id": "c1", "te'     # 途中で切れた（同期の途中・書きかけ）
+
+
+def test_missing_is_empty_but_unreadable_is_not(tmp_path):
+    """無いファイルは空（まだ何も無い）。あるのに読めない・形が違うファイルは Unreadable（空とみなすと、上書きで消える）"""
+    w, html = setup(tmp_path)
+    assert aa.load_answers(w) == {} and aa.load_comments(w) == {} and livelib.load_json(livelib.live_path(w)) is None
+    (w / aa.STORE).write_text(BROKEN, encoding="utf-8")
+    with pytest.raises(livelib.Unreadable):
+        aa.load_answers(w)
+    (w / aa.STORE).write_text('{"answers": {"c1": "答え"}}', encoding="utf-8")       # JSON だが答えの組の形ではない
+    with pytest.raises(livelib.Unreadable):
+        aa.load_answers(w)
+    (w / aa.COMMENTS).write_text("[1, 2", encoding="utf-8")
+    with pytest.raises(livelib.Unreadable):
+        aa.load_comments(w)
+    # 読めなくても困らないもの（AI が付いている印）は、今までどおり既定値
+    livelib.working_path(w).write_text("{", encoding="utf-8")
+    assert livelib.read_working(w) == [] and livelib.working_time(w) == 0.0
+
+
+def test_writers_stop_without_writing_when_a_file_is_unreadable(tmp_path, capsys):
+    """answers_add.py：answers.json か comments.json が読めなければ、取りこまずに止まる（answers.json・原稿のページ・下書きを変えない）"""
+    w, html = setup(tmp_path, [comment(1), comment(2, text="二つ目")])
+    (w / aa.DRAFT).write_text(json.dumps({"#1": "答え。"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w)]) == 0
+    (w / aa.STORE).write_text(BROKEN, encoding="utf-8")
+    page0 = html.read_bytes()
+    (w / aa.DRAFT).write_text(json.dumps({"#2": "二つ目の答え。"}, ensure_ascii=False), encoding="utf-8")
+    draft0 = (w / aa.DRAFT).read_bytes()
+    capsys.readouterr()
+    assert aa.main([str(w)]) == 1
+    out = capsys.readouterr().out
+    assert "✘ 読めないファイルがある" in out and "answers.json" in out and "書きこまずに止めた" in out
+    assert (w / aa.STORE).read_text(encoding="utf-8") == BROKEN and html.read_bytes() == page0 and (w / aa.DRAFT).read_bytes() == draft0
+    # 読んだコメントが壊れていても同じ（「comments.json が無い」とは言わない）
+    (w / aa.STORE).unlink()
+    (w / aa.COMMENTS).write_text('{"format": "zemi-comments", "comm', encoding="utf-8")
+    assert aa.main([str(w)]) == 1
+    out = capsys.readouterr().out
+    assert "読めないファイルがある" in out and "が無い" not in out and not (w / aa.STORE).exists()
+
+
+def test_checks_fail_when_answers_are_unreadable(tmp_path, monkeypatch, capsys):
+    """check_done.py・next_step.py・comments_read.py：answers.json が読めなければ ✘（「まだ答えていない」「0 件」に倒さない）"""
+    import check_done as cd
+    import comments_read
+    import next_step
+    monkeypatch.chdir(tmp_path)
+    w, html = setup(tmp_path, [comment(1)])
+    (w / aa.DRAFT).write_text(json.dumps({"#1": "答え。"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w)]) == 0
+    assert cd.answer_checks(w, html) == [("✔", "コメントへの答え", "1 件がサイドバーに入っている")]
+    (w / aa.STORE).write_text(BROKEN, encoding="utf-8")
+    [(mark, item, msg)] = cd.answer_checks(w, html)
+    assert mark == "✘" and item == "コメントへの答え" and "answers.json が読めない" in msg
+    out, nxt = next_step.steps_for(w)
+    assert out[-1][:2] == (False, "読めないファイル") and nxt.startswith("止めてユーザーに伝える") and "前の答えが消える" in nxt
+    # comments_read.py --out：答え済みを省けないので止まる（全部を「まだ」と出さない）
+    src = tmp_path / "書き出し.json"
+    src.write_text(json.dumps(export(html, [comment(1)]), ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["comments_read.py", str(src), "--out", str(w / "comments"), "--no-move"])
+    with pytest.raises(SystemExit) as e:
+        comments_read.main()
+    assert "✘ 答え（answers.json）が読めない" in str(e.value)
+
+
+def test_server_keeps_the_last_good_data_when_files_are_unreadable(live):
+    """ライブのサーバー：answers.json が読めなければ前に読めた答えを出し、ページに「読めない」と知らせる。
+    live.json が読めなければ、コメントの読み出しも保存も 503（ページの分だけで上書きしない）。直れば元どおり"""
+    w, html, port, lv = live
+    (w / aa.DRAFT).write_text(json.dumps({"#1": "前の答え。"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w)]) == 0
+    s = call(port, "/live/state")[1]
+    assert [a["text"] for a in s["answers"]] == ["前の答え。"] and s["unreadable"] == []
+    good = (w / aa.STORE).read_bytes()
+    (w / aa.STORE).write_text(BROKEN, encoding="utf-8")
+    s = call(port, "/live/state")[1]
+    assert [a["text"] for a in s["answers"]] == ["前の答え。"] and s["unreadable"] == ["answers.json"]
+    # live.json が壊れた：読み出しも保存も 503。ファイルはそのまま
+    livelib.live_path(w).write_text('{"format": "zemi-comments", "comments": [{"id": "c', encoding="utf-8")
+    raw = livelib.live_path(w).read_bytes()
+    assert call(port, "/live/comments")[0] == 503
+    assert post(port, export(html, [comment(9, text="このタブだけ")]))[0] == 503
+    assert livelib.live_path(w).read_bytes() == raw
+    assert call(port, "/live/state")[1]["unreadable"] == ["answers.json", "live.json"]
+    # 直ると、元どおり
+    livelib.write_atomic(livelib.live_path(w), json.dumps(export(html, [comment(1)]), ensure_ascii=False))
+    (w / aa.STORE).write_bytes(good)
+    assert call(port, "/live/comments")[0] == 200
+    assert post(port, export(html, [comment(1), comment(2)]))[0] == 200
+    s = call(port, "/live/state")[1]
+    assert s["unreadable"] == [] and [a["text"] for a in s["answers"]] == ["前の答え。"]
+
+
+def test_page_resyncs_before_saving_after_an_unreadable_live_file():
+    """ページ：保存が 503（live.json が読めない）なら、次に送る前に作業フォルダのコメントを読みこんで重ねる。読めないことは「ライブ」の行に出す"""
+    js = re.findall(r"<script>(.*?)</script>", nh.build_html(DECK, ITEMS, ["", "", ""]), re.S)[-1]
+    assert re.search(r"if\(!LIVE\.resync\|\|await liveComments\(\)\)\{const r=await fetch\('/live/comments',\{method:'POST'", js)
+    assert "else if(r.status===503)LIVE.resync=true" in js and "if(r.status===503)LIVE.resync=true;return false" in js
+    assert "LIVE.unread=u" in js and "L.live_unread" in js
+
+
+def test_live_wait_stops_on_an_unreadable_file(tmp_path, capfd, monkeypatch):
+    """live_wait.py：live.json か answers.json が読めないままなら、空とみなして待ち続けず、番号 3 で止まる"""
+    monkeypatch.setattr(lw, "BAD_WAIT", 0.3)
+    w, html = setup(tmp_path, [comment(1)])
+    livelib.live_path(w).write_text('{"format": "zemi-comm', encoding="utf-8")
+    assert lw.main([str(w), "--no-server", "--timeout", "30", "--no-export"]) == 3
+    assert "読めないファイルがあります" in capfd.readouterr().out
+    livelib.write_atomic(livelib.live_path(w), json.dumps(export(html, [comment(1)]), ensure_ascii=False))
+    (w / aa.STORE).write_text(BROKEN, encoding="utf-8")
+    assert lw.main([str(w), "--no-server", "--timeout", "30", "--no-export"]) == 3
+    assert "answers.json" in capfd.readouterr().out

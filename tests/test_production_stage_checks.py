@@ -165,7 +165,7 @@ NOTES = [("✘", "原稿の作業メモ", "残ったメモ"), ("△", "原稿と
 
 
 def test_brief_round_shows_what_to_fix_and_counts_the_rest():
-    out = "\n".join(make_deck.check_lines(LAY, NOTES, 1, 2, brief=True))
+    out = "\n".join(make_deck.check_lines_brief(LAY, NOTES, 1, 2))
     assert "--- slide 2" in out and "[ERROR] 重なり" in out and "5 slides" in out
     assert "[WARN]" not in out and "--- slide 3" not in out and "← 文字量" not in out
     assert "✘ 原稿の作業メモ：残ったメモ" in out and "△ 原稿と図の色：色の食い違い" in out   # 標準でも直す所は中身を出す
@@ -175,11 +175,11 @@ def test_brief_round_shows_what_to_fix_and_counts_the_rest():
 
 def test_brief_round_without_error_prints_no_layout_lines():
     lay = "--- slide 3\n  [WARN] 本文が少ない → 足す\n4 slides: 0 errors, 1 warnings"
-    assert make_deck.check_lines(lay, [], 0, 1, brief=True) == ["直さない所：WARN 1（標準の流れでは直さない。中身は最後の回にまとめて出す）"]
-    assert make_deck.check_lines("4 slides: 0 errors, 0 warnings", [], 0, 0, brief=True) == []
+    assert make_deck.check_lines_brief(lay, [], 0, 1) == ["直さない所：WARN 1（標準の流れでは直さない。中身は最後の回にまとめて出す）"]
+    assert make_deck.check_lines_brief("4 slides: 0 errors, 0 warnings", [], 0, 0) == []
 
 
 def test_last_round_and_answer_runs_show_everything():
     """最後の回（渡す前の確認を出す回）と質問回答の回は、今までどおり全部を出す。"""
-    out = make_deck.check_lines(LAY, NOTES, 1, 2, brief=False)
+    out = make_deck.check_lines(LAY, NOTES, 1, 2)
     assert out[0] == LAY and "△ 原稿の1文の長さ：長い文の中身" in out

@@ -32,7 +32,7 @@ ROLE_CAPS = {   # 1回の講座・1つの発表で、担当を起動してよい
 }
 # 前の版の担当の名前 → 今の名前。前の版の記録（budget_log.jsonl・会話の記録）を読む所は、どれも role_name を通す（旧名はここだけ）
 RENAMED_ROLES = {"軽量の設計の担当": "設計の担当", "軽量の制作の担当": "制作の担当"}
-STANDARD_MAKE_DECK = 3  # 担当2人の回の make_deck の上限（中身が前の回と同じ回は数えない）
+STANDARD_MAKE_DECK = 3  # 担当2人の回の make_deck の上限（中身が前の回と同じ回は数えない）。制作の担当は scaffold --try で組む前に直すので、仕上げ役の4回より1回少なく（入れたときの理由）
 MAKE_DECK_CAPS = {"仕上げ": 4, "完成後のレビューのあとの直し": 2}
 SAME_WITHIN = 15 * 60   # 同じ担当が依頼文を読み直しただけなら数えない
 DEFAULT_PERCENT = 20
@@ -209,7 +209,7 @@ def main_web_problem(work: Path, rows: list | None = None) -> str | None:
     if n < MAIN_WEB_MAX:
         return None
     return (f"△ メインが自分で Web・ブラウザを {n} 回使った（メインの会話は呼び出しのたびに全部を読み直すので、いちばん重くなる）。"
-            "ここから先は調べない：事実が気になったら設計の担当に回し、担当を待つあいだは長めの wait を1回（SKILL.md「必ず守る」2）")
+            "ここから先は調べない：事実が気になったら設計の担当に回し、担当を待つあいだは様子を見ずに待つ（知らせが届く道具は知らせを、届かない道具は長めの待ちを1回。SKILL.md「必ず守る」2）")
 
 
 def check_role(work: Path, role: str, part: str = "", over: bool = False) -> str | None:
@@ -381,15 +381,13 @@ def allowances(work: Path) -> dict:
 
 
 def check_tokens(work: Path, over: bool = False, used: dict | None = None) -> str | None:
-    """上限を超えた道具があれば、止める理由の文。上限は、許可1回ごとに同じ量だけ足す。"""
+    """上限を超えた道具があれば、止める理由の文。上限は、許可1回ごとに同じ量だけ足す。
+    会話の記録が読めないときは例外のまま（「上限に達していない」の None と区別する。呼ぶ側は tokens_guard を使う）。"""
     if over:
         return None
     caps = token_caps(work)
-    try:
-        rows = window_rows(work) if used is None else None
-        used = token_usage(work, rows) if used is None else used
-    except Exception:
-        return None
+    rows = window_rows(work) if used is None else None
+    used = token_usage(work, rows) if used is None else used
     if rows is not None:
         over = role_over(work, rows)
         if over:
@@ -405,6 +403,17 @@ def check_tokens(work: Path, over: bool = False, used: dict | None = None) -> st
                     f"メインはユーザーに【質問】で聞く（続ける・ここで止める）（依頼に「質問はせず」とあっても、上限は越えない。止まるのは正しい動き。残った所を報告して終える。越えるのは、ユーザーが上限を越えてよいと言ったときだけ）。続けるなら `python <skill>/scripts/budget.py <work> --allow-tokens` "
                     f"で許可を記録してから再開する（上限が {base / 10_000:.0f}万 増える）")
     return None
+
+
+def tokens_guard(work: Path, over: bool = False) -> tuple[str | None, str | None]:
+    """トークンの上限を見る（brief.py・make_deck.py が呼ぶ）。戻り値 (止める文, 確かめられなかった文)。
+    会話の記録が読めなかったときは、「上限に達していない」と区別できるよう △ の文を返す。止めはしない
+    （数えられないことは、スライドを直しても直らない。上限は見ていないと出して進む）。"""
+    try:
+        return check_tokens(work, over), None
+    except Exception as e:   # 道具ごとの会話の記録の形はそれぞれ違い、何が起きるかを絞れない。種類を問わず受けて、黙らずに出す
+        return None, (f"△ トークンの上限を確かめられなかった（会話の記録を読めない：{type(e).__name__}: {e}）。"
+                      "上限は見ずに進める（`run_record.py <work>` で記録を確かめる）")
 
 
 def allow_role_tokens(work: Path, conv: str = "all"):

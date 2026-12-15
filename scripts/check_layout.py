@@ -66,7 +66,6 @@ TEXT_FULL_CHARS = 80     # 目安（80〜120字）の下端。これより少な
 TEXT_MEDIAN_MIN = 80     # 本文の枚の中身の字数の中央値の下限（実際のデッキは 120字前後。Codex の試作は 66字で、全体に薄かった）
 LO_GAP_SHIFT = 4.0      # LibreOffice の描画で、縦に並ぶ文字どうしの間隔に足す分（pt）。PowerPoint との差の実測の最小
 LANG = LG.DEFAULT        # デッキの言語（main が pptx の言語の印か作業フォルダの設定から決める）
-BRIEF = False            # --brief：直す所（ERROR・WARN と「←」の行）だけを出す。make_deck.py が使う（会話を短く保つ）
 TEXT_MAX_LINES = 10      # 本文の行数の上限
 TEXT_AIM = "80〜120字"   # 目安の言い方（講座は main が下の値に替える）
 # 講座（確認問題の枚があるデッキ）は前の目安 100〜150字に戻す（2026-11-27）。講座は話し手の居ない画面で学ぶので、
@@ -1449,7 +1448,8 @@ def is_course_deck(shapes, n_slides):
     return False
 
 
-def main(path, pptx_path=None, template=None, lang=None):
+def main(path, pptx_path=None, template=None, lang=None, brief=False):
+    """brief（--brief）：スライドごとの一覧は直す所（「←」の行）だけを出し、字数のまとめを省く。make_deck.py が使う（会話を短く保つ）。"""
     global LANG
     data = json.load(open(path, encoding="utf-8-sig"))
     W, H = data["slideWidth"], data["slideHeight"]
@@ -1806,7 +1806,7 @@ def main(path, pptx_path=None, template=None, lang=None):
                           None if fig_area is None else fig_area / (W * H)))
 
     # スライドごとの一覧（ERROR 0 でも必ず見る。目安から外れた値に ← を付ける）
-    if table and BRIEF:
+    if table and brief:
         rows_bad = []
         for i, chars, lines, longest, any_beside, min_gap, min_scale, qa, n_sent, n_verb, cover, area in table:
             skip = qa or cover
@@ -1860,7 +1860,7 @@ def main(path, pptx_path=None, template=None, lang=None):
             n_warn += 1
             print(f"[WARN] デッキ全体の本文が薄い（本文の枚の中身の字数の中央値 {med:.0f}字。下限 {TEXT_MEDIAN_MIN}字・実際のデッキは 120字前後）"
                   " → 少ない枚から順に、根拠の数値・具体例・よくある間違い・図の読み方を足す（字数合わせの行は足さない）")
-    if amounts and not BRIEF:
+    if amounts and not brief:
         a = sorted(amounts)
         print(f"\n本文の字数: 中央値 {a[len(a) // 2]}字 / 最大 {a[-1]}字（目安 {TEXT_AIM}、最大{TEXT_MAX_CHARS}字）")
     print(f"{data['slides']} slides: {n_err} errors, {n_warn} warnings")
@@ -1869,12 +1869,12 @@ def main(path, pptx_path=None, template=None, lang=None):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if "--brief" in args:
+    brief = "--brief" in args
+    if brief:
         args.remove("--brief")
-        BRIEF = True
     tmpl = None
     if "--template" in args:   # 自分で足したテンプレート（同梱のどれとも形が合わないもの）の本文の場所で見るとき
         k = args.index("--template")
         tmpl = args[k + 1]
         del args[k:k + 2]
-    sys.exit(main(args[0], args[1] if len(args) > 1 else None, template=tmpl))
+    sys.exit(main(args[0], args[1] if len(args) > 1 else None, template=tmpl, brief=brief))

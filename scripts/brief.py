@@ -155,7 +155,10 @@ def build(role: str, target: str, kind: str | None = None, n: str = "1", note: s
             work.mkdir(parents=True, exist_ok=True)   # 回の最初に動く担当（作業フォルダはまだ無い。地図の担当は作らない）
         if count:   # 回数の予算（budget.py）：上限なら依頼文を出さずに止める
             import budget
-            msg = budget.check_tokens(work, over) or budget.check_role(work, role, part, over)
+            msg, note = budget.tokens_guard(work, over)
+            if note:   # 会話の記録が読めなかった：上限に達していないのとは別に、そう出す
+                print(note)
+            msg = msg or budget.check_role(work, role, part, over)
             if msg:
                 raise SystemExit(msg)
         work = Path(rel(work))

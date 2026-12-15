@@ -89,17 +89,33 @@ def deck_of(html) -> str:
     return re.sub(r" (原稿|Script)$", "", title)
 
 
-def read_json(path, default=None):
-    """JSON を読む。書きかけ・同期中で読めないときは、少し待って読み直す"""
+class Unreadable(Exception):
+    """ファイルはあるのに、JSON として読めない（壊れた・書きかけ・同期中のまま）"""
+
+
+def load_json(path, missing=None):
+    """JSON を読む。ファイルが無ければ missing。あるのに読めなければ、少し待って読み直し、それでも駄目なら Unreadable。
+    「無い」と「読めない」を分ける：読めないファイルを空とみなして上書きすると、中身が消える（コメント・答え）"""
     path = Path(path)
+    err = None
     for i in range(6):
         try:
             return json.loads(path.read_text(encoding="utf-8"))
         except FileNotFoundError:
-            return default
-        except (ValueError, OSError):
+            return missing
+        except (ValueError, OSError) as e:
+            err = e
             time.sleep(0.05 * (i + 1))
-    return default
+    raise Unreadable(f"{path}（{err}）")
+
+
+def read_json(path, default=None):
+    """読めなくても困らないファイル（AI が付いている印・サーバーの記録）だけに使う：無い・読めないときは default。
+    コメント・答えは load_json で読む（読めないのを「まだ無い」とみなさない）"""
+    try:
+        return load_json(path, default)
+    except Unreadable:
+        return default
 
 
 def write_atomic(path, text: str) -> None:

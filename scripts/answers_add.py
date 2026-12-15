@@ -72,18 +72,30 @@ def comment_at(c: dict) -> str:
 
 
 def load_comments(work: Path) -> dict:
-    """読んだコメントの書き出し（comments/comments.json）。無ければ空。"""
+    """読んだコメントの書き出し（comments/comments.json）。無ければ空。あるのに読めなければ livelib.Unreadable"""
     p = Path(work) / COMMENTS
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    d = livelib.load_json(p, {})
+    if not isinstance(d, dict):
+        raise livelib.Unreadable(f"{p}（書き出しの形ではない）")
+    return d
 
 
 def load_answers(work: Path) -> dict:
-    """{id: 答えの組}。無ければ空。"""
+    """{id: 答えの組}。無ければ空。あるのに読めない・形が違うときは livelib.Unreadable
+    （空とみなして足すと、save_answers が前の答えを消す）"""
     p = Path(work) / STORE
-    if not p.exists():
-        return {}
-    d = json.loads(p.read_text(encoding="utf-8"))
-    return {a["id"]: a for a in d.get("answers", [])}
+    d = livelib.load_json(p, {"answers": []})
+    rows = d.get("answers", []) if isinstance(d, dict) else None
+    if not isinstance(rows, list) or not all(isinstance(a, dict) and a.get("id") for a in rows):
+        raise livelib.Unreadable(f"{p}（答えの組の形ではない）")
+    return {a["id"]: a for a in rows}
+
+
+def unreadable_msg(e) -> str:
+    """読めないファイルの知らせ（止まった理由と、直し方）"""
+    return (f"✘ 読めないファイルがある：{e}\n"
+            "  前の答え・コメントを消さないよう、書きこまずに止めた。同期の途中なら終わってからもう一度。"
+            "壊れていれば、前の版（同期の履歴・衝突でできた写し）に戻してから")
 
 
 def save_answers(work: Path, answers: dict, html: str = "") -> None:
@@ -138,13 +150,17 @@ def html_of(work: Path, data: dict | None = None, given: str | None = None) -> P
     if given:
         return Path(given)
     work = Path(work)
-    st = work / STORE
-    if st.exists():
-        h = json.loads(st.read_text(encoding="utf-8")).get("html")
-        if h and Path(h).exists():
-            return Path(h)
+    st = livelib.read_json(work / STORE, {})      # 場所の手がかりだけ（読めなければ、次の手がかりへ。中身は load_answers が確かめる）
+    h = st.get("html") if isinstance(st, dict) else None
+    if h and Path(h).exists():
+        return Path(h)
     from comments_read import html_path
-    h = html_path(data or load_comments(work))
+    if not data:
+        try:
+            data = load_comments(work)
+        except livelib.Unreadable:
+            data = {}
+    h = html_path(data)
     return h if h and h.exists() else None
 
 
@@ -379,12 +395,16 @@ def main(argv=None):
     ap.add_argument("--alt", help="--fig の図が何を示すかの1文（前の図の alt のままなら省く）")
     a = ap.parse_args(argv)
     work = Path(a.work)
-    data = load_comments(work)
+    try:
+        data = load_comments(work)
+        answers = load_answers(work)
+    except livelib.Unreadable as e:
+        print(unreadable_msg(e))
+        return 1
     if not data:
         print(f"✘ {work / COMMENTS} が無い。先に comments_read.py \"<書き出し>.json\" --out {work.as_posix()}/comments")
         return 1
     comments = data.get("comments", [])
-    answers = load_answers(work)
     dp = work / DRAFT
     if a.fig:   # 下書きは使わない（触らない）
         errs, warns, new = add_fig(a.fig[0], a.fig[1], a.alt, answers, work)
@@ -426,7 +446,11 @@ def main(argv=None):
               f"（jsfig_check.py {work.as_posix()} 名前 → answers_add.py {work.as_posix()} --fig 番号 名前）")
     lp = livelib.live_path(work)   # ライブ中は、読んだあとに届いたコメントも数える（live.json のほうが新しいとき）
     if lp.exists() and lp.stat().st_mtime > (work / COMMENTS).stat().st_mtime:
-        d = livelib.read_json(lp)
+        try:
+            d = livelib.load_json(lp)
+        except livelib.Unreadable as e:     # 答えはもう入れた。数えられないことだけ言う（読んだ分で数えると、足りなく見える）
+            d = None
+            print(f"！ライブのコメントが読めない：{e}。読んだコメント（{COMMENTS}）だけで数える")
         comments = d["comments"] if livelib.valid_export(d) else comments
     left = todo_labels(comments, answers)
     print("まだ答えていないコメント：" + ("・".join(left) if left else "なし"))

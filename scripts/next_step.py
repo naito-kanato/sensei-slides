@@ -282,11 +282,18 @@ def inline_answer_steps(work: Path):
              "目安2〜5文・要るときだけ図1枚）→ answers_add.py で原稿のページのサイドバーに入れる → つまずき一覧")
     if live:
         start = live_start_text(w)
-    data = answers_add.load_comments(work)
+    import livelib
+    try:
+        data = answers_add.load_comments(work)
+        answers = answers_add.load_answers(work)
+    except livelib.Unreadable as e:   # 空とみなすと「まだ読んでいない・まだ答えていない」に見え、答え直して前の答えを消しうる
+        add(False, "読めないファイル", str(e))
+        return out, ("止めてユーザーに伝える：コメントか答えのファイルが、あるのに読めない（壊れた・同期の途中）。"
+                     "同期の途中なら終わってから、壊れていれば前の版（同期の履歴・衝突でできた写し）に戻してから next_step をもう一度。"
+                     "作り直したり空から答え直したりしない（前の答えが消える）")
     if not add(bool(data), "コメントを読む（comments/comments.json）", "" if data else "まだ読んでいない"):
         return out, start
     comments = data.get("comments", [])
-    answers = answers_add.load_answers(work)
     left = answers_add.todo_labels(comments, answers)   # 追加のコメント（#3-1）も数える
     add(not left, "答え（answers.json）", "" if not left else f"まだ {len(left)} 件：" + "・".join(left[:12]))
     html = answers_add.html_of(work, data)
@@ -513,7 +520,7 @@ def start_text(kind: str, sets: dict) -> str:
             slide_profile.language_line(None, sets), "",
             slide_profile.options_table(None, sets, "講座" if kind == "講座" else "ゼミ"), "",
             "次：" + START_NEXT[kind] + "起動と同じ応答の文に設定の一覧を貼り「この設定で進めます。変えたい所があれば言ってください」と添え、"
-            "応答を一言で終えて担当の知らせを待つ（sleep・ls・next_step で様子を見ない）。担当の返答の最後の「次：」の行のとおりに、次の担当を起動する"]
+            "様子を見ずに担当を待つ（知らせが届く道具は応答を一言で終えて知らせを、届かない道具は同じ応答で長めの待ちを1回。sleep・ls・next_step で様子を見ない）。担当の返答の最後の「次：」の行のとおりに、次の担当を起動する"]
     return "\n".join(out)
 
 

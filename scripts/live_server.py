@@ -61,6 +61,7 @@ class Live:
         self._html = (None, "")   # (時刻と大きさ, 答えの欄を除いたページの指紋)
         self._snap = (None, None)
         self.wait_t = 0.0         # 待ち受け（live_wait.py）が最後に知らせてきた時刻
+        self.bad = set()          # あるのに読めないファイルの名前（サーバーの出力と、ページの「ライブ」の行に出す）
 
     def attend(self) -> bool:
         """AI がライブに付いているか：待ち受けが動いている、または、答えを書いている最中（控えの時刻が新しい）。
@@ -71,17 +72,36 @@ class Live:
         t = livelib.working_time(self.work)
         return 0 < now - t < livelib.ATTEND_AGE
 
+    def _bad(self, name, bad):
+        """読めない・読めるようになったを、変わったときに1回だけ出す"""
+        if bad and name not in self.bad:
+            self.bad.add(name)
+            print(f"！{name} が読めません（壊れた・同期の途中）。空とはみなさず、直るまで前に読めた答えを出し、コメントの保存は断ります", flush=True)
+        elif not bad and name in self.bad:
+            self.bad.discard(name)
+            print(f"{name} が読めるようになりました", flush=True)
+
     def _load(self, p):
+        """JSON を読む（変わっていなければ前のもの）。無ければ空。あるのに読めなければ、前に読めたもの（なければ空）を使い、
+        読めないことを self.bad に残す（空とみなして出すと、ページの答えが消えて見える）"""
         k = livelib.stat_key(p)
         old = self._json.get(p)
         if old and old[0] == k:
             return old[1]
         if k is None:
             self._json[p] = (None, {})
+            self._bad(p.name, False)
             return {}
-        d = livelib.read_json(p)
+        try:
+            d = livelib.load_json(p)
+        except livelib.Unreadable:
+            d = None
         if not isinstance(d, dict):
-            return old[1] if old else {}
+            self._bad(p.name, True)
+            d = old[1] if old else {}
+            self._json[p] = (k, d)          # 同じファイルを何度も読み直さない（変わったら、また読む）
+            return d
+        self._bad(p.name, False)
         self._json[p] = (k, d)
         return d
 
@@ -106,7 +126,7 @@ class Live:
         with self.lock:
             answers = self.answers()
             parts = [livelib.stat_key(self.ans_path), livelib.stat_key(self.live_path), self.html_sig(),
-                     livelib.stat_key(livelib.working_path(self.work)), self.attend()]
+                     livelib.stat_key(livelib.working_path(self.work)), self.attend(), sorted(self.bad)]
             parts += [(a[k], livelib.stat_key(self.work / a[k])) for a in answers.values() for k in ("fig", "js") if a.get(k)]
         return hashlib.md5(repr(parts).encode("utf-8")).hexdigest()[:16]
 
@@ -128,18 +148,34 @@ class Live:
                 return self._snap[1]
             rows = answers_add.page_rows(self.work, self.answers(), self.fig_url)
             snap = {"live": 1, "doc": self.deck, "v": sig, "cv": self.cv(), "answers": rows, "html": self.html_sig(),
-                    "page": self.page, "attend": self.attend(),
+                    "page": self.page, "attend": self.attend(), "unreadable": sorted(self.bad),
                     "working": livelib.read_working(self.work)}      # AI がいま答えを書いているコメント（ページに「回答中」と出す）
             self._snap = (sig, snap)
             return snap
 
+    def _read_live(self):
+        """保存してあるコメント（無ければ None）。あるのに読めなければ Unreadable（lock の中で呼ぶ）"""
+        try:
+            d = livelib.load_json(self.live_path)
+        except livelib.Unreadable:
+            self._bad(self.live_path.name, True)
+            raise
+        self._bad(self.live_path.name, False)
+        return d
+
     def comments(self):
-        d = livelib.read_json(self.live_path)
+        """保存してあるコメント。あるのに読めなければ Unreadable（None を返すと、ページが自分の分だけを送って上書きする）"""
+        with self.lock:
+            d = self._read_live()
         return d if livelib.valid_export(d, self.deck) else None
 
     def save_comments(self, d) -> str:
+        """ページのコメントを保存する。今の live.json があるのに読めなければ Unreadable で、書かない
+        （ページはそれを読みこめていないので、上書きすると、ページに無いコメントが消える）"""
         d["html"] = self.page      # 書き出したときのページの場所（comments_read.py がデッキと README の保存先を探す）
-        livelib.write_atomic(self.live_path, json.dumps(d, ensure_ascii=False, indent=1))
+        with self.lock:
+            self._read_live()
+            livelib.write_atomic(self.live_path, json.dumps(d, ensure_ascii=False, indent=1))
         return self.cv()
 
 
@@ -203,7 +239,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"live": 1, "doc": live.deck, "v": have, "same": 1})
             return self.reply(200, live.snapshot())
         if path == "/live/comments":
-            return self.reply(200, {"cv": live.cv(), "data": live.comments()})
+            try:
+                return self.reply(200, {"cv": live.cv(), "data": live.comments()})
+            except livelib.Unreadable:
+                return self.reply(503, {"error": f"{livelib.LIVE_NAME} is not readable"})
         if path.startswith("/live/ans/"):
             name = path[len("/live/ans/"):]
             p = live.work / "ans" / name
@@ -243,6 +282,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": f"not the comments of this page ({live.deck})"})
         try:
             cv = live.save_comments(d)
+        except livelib.Unreadable:
+            return self.reply(503, {"error": f"{livelib.LIVE_NAME} is not readable (not overwritten)"})
         except OSError as e:
             return self.reply(500, {"error": f"could not save: {e}"})
         return self.reply(200, {"ok": 1, "cv": cv, "n": len(d["comments"])})
@@ -293,7 +334,10 @@ def seed_comments(work: Path, deck: str, page: str):
     戻り値は表示する1行（何もしなければ空）"""
     lp = livelib.live_path(work)
     cp = work / answers_add.COMMENTS
-    d = livelib.read_json(cp)
+    try:
+        d = livelib.load_json(cp)
+    except livelib.Unreadable as e:     # 出発点にしない（ページのコメントから始まる）。読めないことだけ言う
+        return f"！読んだコメントが読めない：{e}。ライブのコメントの出発点にしなかった"
     if not lp.exists():
         if livelib.valid_export(d, deck):
             d["html"] = page
@@ -301,7 +345,11 @@ def seed_comments(work: Path, deck: str, page: str):
             return f"コメントの出発点：{cp.name}（{len(d['comments'])} 件）を {lp.name} に写した"
         return ""
     if livelib.valid_export(d, deck) and cp.stat().st_mtime > lp.stat().st_mtime:
-        old = {c.get("id") for c in (livelib.read_json(lp, {}) or {}).get("comments", [])}
+        try:
+            lv = livelib.load_json(lp)
+        except livelib.Unreadable as e:
+            return f"！ライブのコメントが読めない：{e}。直るまで、ページのコメントは保存されない（直したら、ページが送り直す）"
+        old = {c.get("id") for c in (lv if isinstance(lv, dict) else {}).get("comments", []) if isinstance(c, dict)}
         more = [c for c in d["comments"] if c.get("id") not in old]
         if more:
             return (f"！{cp.name} に、ライブのページに無いコメントが {len(more)} 件あります。"
@@ -428,14 +476,19 @@ def main(argv=None):
         threading.Thread(target=s.serve_forever, daemon=True).start()
     info = work / livelib.SERVER_NAME
     livelib.write_atomic(info, json.dumps({"port": port, "html": str(html.resolve()), "pid": os.getpid()}, ensure_ascii=False))
-    cs = (live.comments() or {}).get("comments") or []
-    left = answers_add.todo_labels(cs, answers_add.load_answers(work))   # 追加のコメント（#3-1）も数える
+    try:
+        cs = (live.comments() or {}).get("comments") or []
+        left = answers_add.todo_labels(cs, answers_add.load_answers(work))   # 追加のコメント（#3-1）も数える
+    except livelib.Unreadable as e:     # 止めない（前に読めた分を出し、ページの保存は断る）。数えられないことを言う
+        cs, left = None, []
+        note = (note + "\n  " if note else "") + f"！読めないファイル：{e}（空とはみなさない。同期の途中なら終わるのを待ち、壊れていれば前の版に戻す）"
     print(f"ライブを始めました：{url}")
     print(f"  原稿のページ：{html}")
     print(f"  作業フォルダ：{work.resolve()}")
     if note:
         print("  " + note)
-    print(f"  コメント {len(cs)} 件・まだ答えていないもの {len(left)} 件" + (f"（{'・'.join(left[:12])}）" if left else ""))
+    if cs is not None:
+        print(f"  コメント {len(cs)} 件・まだ答えていないもの {len(left)} 件" + (f"（{'・'.join(left[:12])}）" if left else ""))
     wait = f'python "{Path(__file__).with_name("live_wait.py")}" "{work.as_posix()}"'
     print(f"  待つ：{wait}（終わりの知らせが来る道具は、バックグラウンドで）")
     print(f"        {wait} --timeout 480（知らせが来ない道具。「まだ来ていません」と出たら、同じ命令をもう一度）")

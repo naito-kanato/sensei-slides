@@ -976,27 +976,28 @@ const LIVE_OK=/^https?:$/.test(location.protocol)&&/^(localhost|127\.0\.0\.1|\[:
 const DQ='doc='+encodeURIComponent(document.title.replace(/ 原稿$/,'')),A0M=Object.assign({},AM);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function liveNote(){const el=$('#live-st'),dot=$('#live-dot');dot.hidden=!LIVE.on;if(!LIVE.on){el.hidden=true;return}
-  const bad=LIVE.down||LIVE.saved===false;el.className='live-st'+(bad?' bad':'');dot.className=bad?'bad':'';
+  const bad=LIVE.down||LIVE.saved===false||!!LIVE.unread;el.className='live-st'+(bad?' bad':'');dot.className=bad?'bad':'';
   dot.textContent=bad?L.live_bad:L.live;dot.title=bad?'':L.live_t;
   const idle=!bad&&!LIVE.newer&&LIVE.ready&&!LIVE.attend&&C.some(c=>ents(c).some(todoOf));   // 答えていないコメントがあるのに、AI が待っていない
   el.hidden=!(bad||LIVE.newer||idle);
-  el.innerHTML=LIVE.down?esc(L.live_down):LIVE.saved===false?esc(L.live_unsaved)
+  el.innerHTML=LIVE.down?esc(L.live_down):LIVE.unread?esc(L.live_unread.replace('{f}',LIVE.unread)):LIVE.saved===false?esc(L.live_unsaved)
     :LIVE.newer?esc(L.live_newer)+`<button id="live-reload" type="button" title="${esc(L.reload_t)}">${esc(L.reload)}</button>`
     :idle?esc(L.live_idle)+`<button id="live-copy" type="button">${esc(L.copy)}</button>`:'';}
 $('#live-st').addEventListener('click',e=>{if(e.target.closest('#live-reload'))location.reload();
   if(e.target.closest('#live-copy')){const done=()=>toast(L.copied);try{navigator.clipboard.writeText(L.resume).then(done,()=>toast(L.resume))}catch(x){toast(L.resume)}}});
 function livePush(){if(!LIVE.on)return;liveNote();LIVE.dirty=true;clearTimeout(LIVE.pushT);LIVE.pushT=setTimeout(liveSend,250)}
 async function liveSend(){if(!LIVE.on||LIVE.pushing||!LIVE.dirty)return;LIVE.pushing=true;LIVE.dirty=false;let ok=false;
-  try{const r=await fetch('/live/comments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(exportData())});
-    if(r.ok){LIVE.cv=(await r.json()).cv;ok=true}}catch(e){}
+  /* 作業フォルダの live.json が読めなかった（503）ときは、読めるようになってから、まず読みこんで重ねてから送る（ページに無いコメントを上書きで消さない） */
+  try{if(!LIVE.resync||await liveComments()){const r=await fetch('/live/comments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(exportData())});
+    if(r.ok){LIVE.cv=(await r.json()).cv;ok=true}else if(r.status===503)LIVE.resync=true}}catch(e){}
   LIVE.pushing=false;
   if(ok){const was=LIVE.saved;LIVE.saved=true;if(was===false)liveNote();if(LIVE.dirty)liveSend();return}
   LIVE.dirty=true;if(LIVE.saved!==false){LIVE.saved=false;liveNote()}clearTimeout(LIVE.pushT);LIVE.pushT=setTimeout(liveSend,2000)}
 /* 作業フォルダのコメントを読みこむ（ライブでは、こちらが元。別のタブで書いた分もここから入る）。
    このブラウザにだけあるコメント・直した文は、作業フォルダの保存より新しいものだけ残して、送り直す（サーバーが止まっていたあいだに書いた分） */
-async function liveComments(){let d;try{const r=await fetch('/live/comments?'+DQ);if(!r.ok)return;d=await r.json()}catch(e){return}
-  LIVE.cv=d.cv;const sv=d.data;
-  if(!sv||!Array.isArray(sv.comments)){if(C.length)livePush();return}
+async function liveComments(){let d;try{const r=await fetch('/live/comments?'+DQ);if(!r.ok){if(r.status===503)LIVE.resync=true;return false}d=await r.json()}catch(e){return false}
+  LIVE.cv=d.cv;LIVE.resync=false;const sv=d.data;
+  if(!sv||!Array.isArray(sv.comments)){if(C.length)livePush();return true}
   const ex=sv.exported||'',next=sv.comments.map(({lost,...c})=>c);let extra=0;
   C.forEach(c=>{const {lost,...k}=c,i=next.findIndex(x=>x.id===c.id);
     if(i>=0){if((c.updated||'')>ex&&next[i].comment!==c.comment){const sr=next[i].replies;next[i]=Object.assign({},k);delete next[i].replies;if(sr)next[i].replies=sr;extra++}
@@ -1007,9 +1008,11 @@ async function liveComments(){let d;try{const r=await fetch('/live/comments?'+DQ
           next[i]=Object.assign({},next[i],{replies:[...sr,r2]});extra++}});
       return}
     if((c.updated||c.created||'')>ex){if(next.some(x=>x.n===k.n))k.n=next.reduce((m,x)=>Math.max(m,x.n),0)+1;next.push(k);extra++}});
-  C=next;saveLocal();if(extra)livePush()}
-/* サーバーの状態を、ページのデータ（A・AM）に入れる。ページに入っていた答えに、answers.json の答えを重ねる */
-function liveApply(s){LIVE.v=s.v;if(s.same||!s.answers)return;const got=[];let ch=false;
+  C=next;saveLocal();if(extra)livePush();return true}
+/* サーバーの状態を、ページのデータ（A・AM）に入れる。ページに入っていた答えに、answers.json の答えを重ねる。
+   作業フォルダの読めないファイル（answers.json・live.json）は、前に読めた答えを出したまま、そう出す */
+function liveApply(s){LIVE.v=s.v;if(!s.same){const u=(s.unreadable||[]).join(', ');if(u!==(LIVE.unread||'')){LIVE.unread=u;liveNote()}}
+  if(s.same||!s.answers)return;const got=[];let ch=false;
   if(s.page)LIVE.path=s.page;
   const M=Object.assign({},A0M);s.answers.forEach(a=>{M[a.id]=a});
   Object.keys(AM).forEach(k=>{if(!(k in M)){delete AM[k];ch=true}});
@@ -1201,6 +1204,7 @@ WORDS_JA = {"answer": "答え", "unread": "未読", "none": "未回答", "all": 
             "live_idle": "AI はいまコメントを待っていません。チャットに「コメントの回答を再開して」と送ると、AI が書いたコメントを見つけて、ここに答えます（コメントは貼らなくてよい）。",
             "copy": "その一言をコピー", "copied": "コピーしました。チャットに貼って送ってください", "resume": "コメントの回答を再開して",
             "live_unsaved": "⚠ コメントをまだ保存できていません。もう一度試しています。",
+            "live_unread": "⚠ 作業フォルダの {f} が読めません（壊れた・同期の途中）。前に読めた答えを出し、コメントはこのブラウザに残しています。チャットで AI に伝えてください。",
             "live_newer": "ページが作り直されました。", "reload": "新しい版を読みこむ", "reload_t": "作り直したページに替える（コメントと答えはそのまま）",
             "live_stop": "ライブが止まりました。コメントはこのブラウザに残ります。", "live_back": "ライブにつながりました。",
             "live_hold": "AI の答えが届いています。入力を終えると出ます。", "live_got": "AI の答えが届きました：", "more": " ほか",
@@ -1226,6 +1230,7 @@ WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "A
             "live_idle": "The AI is not watching for comments right now. Send \"Resume answering comments\" in the chat, and the AI will find your comments and answer them here (no need to paste them).",
             "copy": "Copy that line", "copied": "Copied. Paste it in the chat and send", "resume": "Resume answering comments",
             "live_unsaved": "⚠ Comments are not saved yet. Trying again.",
+            "live_unread": "⚠ {f} in the work folder cannot be read (broken or still syncing). The last readable answers are shown, and your comments stay in this browser. Tell the AI in the chat.",
             "live_newer": "The page was rebuilt.", "reload": "Load the new version", "reload_t": "Switch to the rebuilt page (comments and answers stay)",
             "live_stop": "Live stopped. Your comments stay in this browser.", "live_back": "Live is connected again.",
             "live_hold": "An answer from the AI has arrived. It appears when you finish typing.", "live_got": "New answer from the AI: ", "more": " and more",
@@ -1333,6 +1338,7 @@ def carried_answers(pptx, out):
     """(件数, 答えの欄の JSON)：前のページに入っていた答えと、作業フォルダの 質問回答/answers.json（あればこちらが先）。
     作り直しても答えが消えない（ブラウザのコメントは、ページの題が同じなのでそのまま残る）。"""
     import answers_add
+    import livelib
     prev = answers_add.read_page_answers(out)
     qa, stored = None, {}
     try:
@@ -1341,6 +1347,9 @@ def carried_answers(pptx, out):
         if w is not None and w.name != "質問回答" and (w / "質問回答" / answers_add.STORE).exists():
             qa = w / "質問回答"
             stored = answers_add.load_answers(qa)
+    except livelib.Unreadable as e:     # answers.json には触らない。前のページの答えだけを入れたと言う（check_done.py が ✘ にする）
+        print(f"！答えのファイルが読めない：{e}。前のページに入っていた答えだけを入れた。"
+              f"直したら answers_add.py {qa.as_posix() if qa else '<質問回答>'} で入れ直す")
     except Exception:
         pass
     merged = {**prev, **stored}

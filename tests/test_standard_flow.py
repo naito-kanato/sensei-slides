@@ -18,9 +18,9 @@ def _course(tmp_path):
 
 def test_only_the_answer_deck_leaves_the_two_roles(tmp_path):
     w = _course(tmp_path)
-    assert budget.standard_flow(w)
+    assert budget.standard_flow(w) is True
     (w / "answers.md").write_text("", encoding="utf-8")   # 質問回答のデッキだけは別の流れ
-    assert not budget.standard_flow(w)
+    assert budget.standard_flow(w) is False
 
 
 def test_next_step_sends_the_design_role_first(tmp_path):
@@ -109,7 +109,7 @@ def test_presentation_shows_the_outline_first(tmp_path):
     t = p.read_text(encoding="utf-8")
     assert "| 構成案の確認 | 任せる |\n" in t   # 見本は任せる
     p.write_text(t.replace("| 構成案の確認 | 任せる |\n", ""), encoding="utf-8")   # 確認の行を外す（既定は見せる）
-    assert budget.standard_flow(w)
+    assert budget.standard_flow(w) is True
     assert not [r for r in check_outline.check(p) if r[0] == "✘"]
     _, nxt = next_step.steps_for(w)
     assert nxt.startswith("構成案をユーザーに見せる") and "制作の担当" in nxt

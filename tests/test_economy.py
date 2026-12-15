@@ -100,20 +100,23 @@ def test_arrow_with_negative_size_is_refused():
 
 
 def test_make_deck_stops_at_the_cap(tmp_path, capsys):
-    """make_deck は仕上げ4回・レビュー後の直し2回で止まる（--over はユーザーが許したときだけ）。"""
+    """make_deck は上限の回数で止まる（担当2人の回は budget.STANDARD_MAKE_DECK、レビュー後の直しは MAKE_DECK_CAPS。--over はユーザーが許したときだけ）。"""
     import json
     import os
     import time
+    import budget
     import make_deck
     (tmp_path / "build.py").write_text("", encoding="utf-8")
     log = tmp_path / "build_log.jsonl"
-    log.write_text("\n".join(json.dumps({"t": "2026-11-08 10:00:0%d" % i, "sig": []}) for i in range(4)), encoding="utf-8")
+    n = budget.STANDARD_MAKE_DECK
+    log.write_text("\n".join(json.dumps({"t": "2026-11-08 10:00:0%d" % i, "sig": []}) for i in range(n)), encoding="utf-8")
     assert make_deck.main([str(tmp_path)]) == 1 and "上限" in capsys.readouterr().out
     rv = tmp_path / "review.md"
     rv.write_text("判定", encoding="utf-8")
-    t = time.mktime(time.strptime("2026-11-08 10:00:05", "%Y-%m-%d %H:%M:%S"))
+    t = time.mktime(time.strptime("2026-11-08 10:00:0%d" % n, "%Y-%m-%d %H:%M:%S"))   # 上の記録のあと
     os.utime(rv, (t, t))
-    assert make_deck.run_budget(tmp_path) == ("完成後のレビューのあとの直し", 0, 2)
+    stage = "完成後のレビューのあとの直し"
+    assert make_deck.run_budget(tmp_path) == (stage, 0, budget.MAKE_DECK_CAPS[stage])
 
 
 def test_libreoffice_gap_shift():
@@ -167,11 +170,12 @@ def test_token_caps_stop_and_resume(tmp_path):
     w = tmp_path / "_work" / "X講座_01"
     w.mkdir(parents=True)
     assert budget.token_caps(w) == budget.TOKEN_CAPS
-    used = {"Codex": 2_600_000}
+    cap = budget.TOKEN_CAPS["Codex"]
+    used = {"Codex": cap + 100_000}
     assert "上限" in budget.check_tokens(w, used=used)
     budget.allow_tokens(w, "Codex")
-    assert budget.check_tokens(w, used=used) is None          # 上限が 500万に
-    assert "上限" in budget.check_tokens(w, used={"Codex": 5_100_000})
+    assert budget.check_tokens(w, used=used) is None          # 許可1回で上限が2倍に
+    assert "上限" in budget.check_tokens(w, used={"Codex": 2 * cap + 100_000})
     (w / "memo.md").write_text("## 1. この回のゴールと前提\n\n- トークンの上限：Codex 100万・Claude Code なし\n", encoding="utf-8")
     caps = budget.token_caps(w)
     assert caps["Codex"] == 1_000_000 and caps["Claude Code"] is None and caps["Antigravity"] == budget.TOKEN_CAPS["Antigravity"]

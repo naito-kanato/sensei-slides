@@ -16,6 +16,7 @@
 まだ答えていないコメントがあれば、そちらを先に出す（ファイルをじかに開いて書き出した分。--no-export で見ない）。
 
 終わりの番号：0＝コメントが来た（または --timeout で時間切れ。「まだ来ていません」と出る）　2＝ライブのサーバーが動いていない
+              3＝live.json か answers.json があるのに読めない（BAD_WAIT 秒読み直しても。空とみなして待ち続けない）
 """
 from __future__ import annotations
 
@@ -32,6 +33,8 @@ sys.path.insert(0, str(HERE))
 import answers_add  # noqa: E402
 import livelib  # noqa: E402
 
+BAD_WAIT = 10.0      # 読めないファイルを読み直す長さ（秒）。同期や書きこみの途中なら、このあいだに読めるようになる
+
 
 def alive(port: int, work: Path) -> bool:
     """サーバーが動いているか。同時に「待ち受けが動いている」と知らせる（ページが、届いたコメントにすぐ「回答中」と出せる）"""
@@ -44,15 +47,12 @@ def alive(port: int, work: Path) -> bool:
 
 def todo(work: Path) -> list:
     """live.json のコメントのうち、まだ答えていないもの（答えが無い・答えたあとで文を直した）。
-    追加のコメント（#3-1）も1件に数える。[(番号, コメント, 追加のコメント か None)]"""
-    d = livelib.read_json(livelib.live_path(work))
+    追加のコメント（#3-1）も1件に数える。[(番号, コメント, 追加のコメント か None)]。
+    live.json か answers.json があるのに読めなければ livelib.Unreadable（空とみなすと、来ているコメントを見逃して待ち続ける）"""
+    d = livelib.load_json(livelib.live_path(work))
     if not livelib.valid_export(d):
         return []
-    try:
-        answers = answers_add.load_answers(work)
-    except (ValueError, OSError):
-        return []
-    return answers_add.todo_entries(d["comments"], answers)
+    return answers_add.todo_entries(d["comments"], answers_add.load_answers(work))
 
 
 def entry_id(e) -> str:
@@ -84,9 +84,10 @@ def pending_export(work: Path, html):
     deck = livelib.deck_of(html)
     try:
         answers = answers_add.load_answers(work)
-    except (ValueError, OSError):
+        lv = livelib.load_json(livelib.live_path(work), {})
+    except livelib.Unreadable:      # 書き出しは見ない。待つところ（todo）で、読めないと言って止まる
         return None
-    lv = livelib.read_json(livelib.live_path(work), {}) or {}
+    lv = lv if isinstance(lv, dict) else {}
     in_live = {((r or c).get("id"), (r or c).get("comment"))
                for _, c, r in answers_add.entries([c for c in (lv.get("comments") or []) if isinstance(c, dict)])}
     hits = []
@@ -94,7 +95,11 @@ def pending_export(work: Path, html):
         for f in {*d.glob("*_コメント*.json"), *d.glob("*_comments*.json")}:
             if f.name == livelib.LIVE_NAME:
                 continue
-            x = livelib.read_json(f)
+            try:
+                x = livelib.load_json(f)
+            except livelib.Unreadable as e:     # 飛ばすが、黙らない（それがいちばん新しい書き出しかもしれない）
+                print(f"！書き出しが読めない（飛ばした）：{e}")
+                continue
             if not livelib.valid_export(x, deck):
                 continue
             left = [e for e in answers_add.todo_entries(x["comments"], answers)
@@ -135,10 +140,10 @@ def main(argv=None):
         print(f"書き出しのコメントを先に拾う：{exp}\n")
         sys.stdout.flush()
         r = subprocess.run([sys.executable, str(HERE / "comments_read.py"), str(exp), "--out", str(work / "comments")])
-        d = answers_add.load_comments(work)
         try:
+            d = answers_add.load_comments(work)
             livelib.write_working(work, [i for i in map(entry_id, answers_add.todo_entries(d.get("comments", []), answers_add.load_answers(work))) if i])
-        except OSError:
+        except (OSError, livelib.Unreadable):     # 読めないことは comments_read.py が言って、終わりの番号を返す
             pass
         print(f"\n答え方：{work.as_posix()}/answers_add.json に下書き → answers_add.py（原稿のページの答えの欄に入る）。"
               "答えを入れると、ライブのページにも答えとの組で出る（ファイルのページは開き直すと出る）")
@@ -147,12 +152,21 @@ def main(argv=None):
 
     lp, ap_ = livelib.live_path(work), work / answers_add.STORE
     t0 = checked = time.monotonic()
-    seen, left = None, []
+    seen, left, bad_since = None, [], None
     while True:
         key = (livelib.stat_key(lp), livelib.stat_key(ap_))
         if key != seen:
-            seen = key
-            left = todo(work)
+            try:
+                left = todo(work)
+            except livelib.Unreadable as e:
+                bad_since = bad_since or time.monotonic()
+                if time.monotonic() - bad_since > BAD_WAIT:
+                    print(f"読めないファイルがあります：{e}\n"
+                          "直してから（同期の途中なら終わってから。壊れていれば前の版に戻してから）、もう一度走らせる")
+                    return 3
+                time.sleep(0.5)
+                continue
+            seen, bad_since = key, None
             if left:
                 break
         if a.timeout and time.monotonic() - t0 > a.timeout:
@@ -166,7 +180,10 @@ def main(argv=None):
         time.sleep(0.5)
 
     time.sleep(0.3)      # 続けて保存された分も入るよう、少しだけ待つ
-    left = todo(work) or left
+    try:
+        left = todo(work) or left
+    except livelib.Unreadable:
+        pass
     try:                 # ページに「回答中」と出す（拾ったコメントの控え。答えが付くと、ページの側で消える）
         livelib.write_working(work, [i for i in map(entry_id, left) if i])
     except OSError:
