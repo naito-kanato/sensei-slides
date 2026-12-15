@@ -198,12 +198,13 @@ def overclaims(review_text: str) -> list:
     return out
 
 
-OVERCLAIM_MSG = ("。芯は像を言い、資料に無い限定を足さない（食い違いを消すための「〜のときだけ」は言い過ぎになる。"
-                 "「この像で見れば食い違いでなくなる」までにする）。資料が実際にそう限っているなら、芯の行の末尾に「（資料：どこに）」")
+OVERCLAIM_MSG = ("。読み直して、範囲を限る言い切りになっていたら直す（範囲を限らない言い方ならそのまま）。芯は像を言い、資料に無い限定を足さない"
+                 "（食い違いを消すための「〜のときだけ」は言い過ぎになる。「この像で見れば食い違いでなくなる」までにする）。"
+                 "資料が実際にそう限っているなら、芯の行の末尾に「（資料：どこに）」")
 
 
 def root_check(review_text: str):
-    """根を書いた直後（②の前）の検査：節がある・3つまで・芯がある・芯に言い切りが無い・穴2つ以上。"""
+    """根を書いた直後（②の前）の検査：節がある・3つまで・芯がある（✘）。芯の言い切りの語・穴2つ以上は △。"""
     if not re.search(r"^##\s*根\s*$", review_text, re.M):
         return [("✘", "根", "「## 根」の節が無い（根が無いときも `- なし（理由）` の1行で書く）")]
     rs = roots(review_text)
@@ -216,8 +217,8 @@ def root_check(review_text: str):
     if nocore:
         res.append(("✘", "根", "芯（「芯：「…」」の一文）が無い根：" + "・".join(nocore)))
     over = overclaims(review_text)
-    if over:
-        res.append(("✘", "根の芯", "芯に範囲を限る言い切り：" + "・".join(over) + OVERCLAIM_MSG))
+    if over:   # △：語だけでは範囲を限る言い切りかが決まらない（「雑音だけで偶然そろう」でも当たり、✘ で止めて2回とも誤りだった）
+        res.append(("△", "根の芯", "芯に範囲を限る言い切りの語：" + "・".join(over) + OVERCLAIM_MSG))
     thin = [rid for rid, _, nums, _ in rs if len(set(nums)) < 2]
     if thin:
         res.append(("△", "根", "穴が1つしかつながっていない根：" + "・".join(thin) + "（2つ以上の穴が通らないなら、根にせず葉のままでよい）"))
@@ -294,8 +295,8 @@ def root_care(review_text: str, plan_text: str, measure: bool = False):
     if nocore:
         res.append(("△", "推論距離の根", "芯（あとの枚で言い直す一文）が無い根：" + "・".join(nocore)))
     over = overclaims(review_text)
-    if over:   # 測るだけの回は記録なので △
-        res.append(("△" if measure else "✘", "推論距離の根", "芯に範囲を限る言い切り：" + "・".join(over) + OVERCLAIM_MSG))
+    if over:   # △：語だけでは範囲を限る言い切りかが決まらない（root_check と同じ）
+        res.append(("△", "推論距離の根", "芯に範囲を限る言い切りの語：" + "・".join(over) + OVERCLAIM_MSG))
     if measure:
         res.append(("・", "推論距離の根", "・".join(f"{rid} {name}（穴 {len(nums)}）" for rid, name, nums, _ in rs) + "（測るだけの回：記録だけ）"))
         return res

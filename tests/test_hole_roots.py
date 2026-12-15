@@ -136,11 +136,14 @@ def test_leaf_care_under_a_root_is_replaced_not_added():
     assert not any("葉の手当ても残っている" in msg for _, _, msg in co.root_care(rv2, other))
 
 
-def test_core_overclaim_is_stopped_unless_the_source_says_so():
-    """芯に範囲を限る言い切り（だけ・必ず など）は ✘。資料がそう言うなら「（資料：…）」で通す。"""
+def test_core_overclaim_is_listed_unless_the_source_says_so():
+    """芯に範囲を限る言い切りの語（だけ・必ず など）は △（止めない。語だけでは範囲を限るかが決まらず、「雑音だけで偶然そろう」でも当たり、
+    ✘ で止めて2回とも誤りだった）。資料がそう言うなら「（資料：…）」で出さない。"""
     over = REVIEW.replace("指数で増える」", "指数で増えるのは山が1つのときだけ」")
     assert co.overclaims(over) == ["R1（だけ）"]
-    assert any(m == "✘" and "言い切り" in msg for m, _, msg in co.root_check(over))
+    assert any(m == "△" and "言い切り" in msg for m, _, msg in co.root_check(over))
+    assert not any(m == "✘" for m, _, _ in co.root_check(over))
+    assert not any(m == "✘" and "言い切り" in msg for m, _, msg in co.root_care(over, ""))
     ok = over.replace("のときだけ」", "のときだけ」（資料：3節の事実2）")
     assert co.overclaims(ok) == []
     # 「どれだけ」「だけでなく」は限定ではない
