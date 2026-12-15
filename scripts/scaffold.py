@@ -525,7 +525,7 @@ def short_source(src: str) -> str:
 
 
 def figs_py(work: Path, rows, text: str) -> str:
-    """軽量の回の figs.py の出発点：データの棒グラフ（2列の表）は描き上げ、ほかの図は TODO の関数（下書きの雛形を埋めて描く）。"""
+    """標準の回の figs.py の出発点：データの棒グラフ（2列の表）は描き上げ、ほかの図は TODO の関数（下書きの雛形を埋めて描く）。"""
     import data as datamod
     import figplan
     try:
@@ -1074,7 +1074,7 @@ def try_part(work: Path, n: int) -> int:
     head = b[:min(a for a, _ in bl.values())]
     if part.exists():
         code = MARK.sub("", part.read_text(encoding="utf-8")).strip("\n")
-    else:   # parts を使わない回（軽量）：build.py のその枚
+    else:   # parts を使わない回（標準）：build.py のその枚
         x0, y0 = bl[n]
         code = MARK.sub("", b[x0:y0]).strip("\n")
     tmp = work / f"_try_{n:02d}.py"
@@ -1239,7 +1239,7 @@ def spoken(text: str, src_tags: bool = False) -> str:
     return t.strip()
 
 
-# 原稿が図について言っていること（--light が、図を描く枚ごとに出す）。原稿は設計の担当が図より先に書くので、原稿の「図の左は…、右は…」
+# 原稿が図について言っていること（--prep が、図を描く枚ごとに出す）。原稿は設計の担当が図より先に書くので、原稿の「図の左は…、右は…」
 # 「赤い棒」「2本の線」と、描いた図（1枚・青・1本）が食い違いやすい（比べ・見本で19本以上、検査を足しても再発）。描く瞬間に原稿の言葉を
 # 目の前に置く。拾うのは図を指す手がかりのある文だけ：位置・パネル・色・印・数と、図・グラフ・画面などの語
 _TN = r"[0-9０-９一二三四五六七八九十]+"
@@ -1377,7 +1377,7 @@ def drawn_slides(work: Path) -> list:
 
 
 def figure_talk(work: Path) -> list:
-    """--light の「原稿は図についてこう言う」の行：図を描く枚ごとに「[N] 『…』『…』」。図を指す文が無い枚は出さない。
+    """--prep の「原稿は図についてこう言う」の行：図を描く枚ごとに「[N] 『…』『…』」。図を指す文が無い枚は出さない。
     全部で TALK_LINES 行を超えるなら、枚の番号だけ。script.md が無い・拾う文が無ければ空。"""
     sp = work / "script.md"
     if not sp.exists():
@@ -1478,7 +1478,7 @@ def main(argv=None):
         import io
         bad = 0
         nums = sorted(int(f.stem) for f in (work / "parts").glob("[0-9][0-9].py"))
-        if not nums and (work / "build.py").exists():   # parts を使わない回（軽量）：build.py の本文の枚
+        if not nums and (work / "build.py").exists():   # parts を使わない回（標準）：build.py の本文の枚
             nums = [k for k in sorted(blocks((work / "build.py").read_text(encoding="utf-8"))) if k > 1]
         for k in nums:   # 全部の枚：直す所がある枚だけ中身を出す
             buf = io.StringIO()
@@ -1490,7 +1490,7 @@ def main(argv=None):
         import figplan
         body = [t for t, is_body in TRY_TYPES.values() if is_body]
         side = sum(t == "左文右図" for t in body)
-        if body and side > figplan.MAX_SHARE * len(body):   # 渡す前の確認の「左に文・右に図の数」と同じ基準（試しで、軽量の回が10枚中9枚になった）
+        if body and side > figplan.MAX_SHARE * len(body):   # 渡す前の確認の「左に文・右に図の数」と同じ基準（試しで、標準の回が10枚中9枚になった）
             print(f"[型] ✘ 左に文・右に図が本文 {len(body)} 枚のうち {side} 枚（半分まで）。図そのものを読ませる枚は s.figure_main、"
                   "横長の図は下に、並べる中身はカード、比べるなら比較にする（組む前に直す。渡す前の確認が ✘ にする）")
             bad += 1
@@ -1506,7 +1506,7 @@ def main(argv=None):
         bad += any(m == "✘" for m, _, _ in fig_rows)
         print(f"\n✘ のある枚：{bad}。✘ と「1行20字」「出どころの断り」「下付き」の △ を直してから渡す（字数の値は参考）")
         return 1 if bad else 0
-    if "--light" in argv:   # 軽量の制作の担当の準備を1回の呼び出しで（呼ぶたびに会話を読み直すので、続けてよいものはまとめる）
+    if "--prep" in argv:   # 制作の担当の準備を1回の呼び出しで（呼ぶたびに会話を読み直すので、続けてよいものはまとめる）
         import subprocess
         py = [sys.executable, "-X", "utf8"]
         if not (work / "build.py").exists():
@@ -1563,7 +1563,7 @@ def main(argv=None):
         done, left = fill_notes(work, Path(argv[k + 1]))
         print(f"入れた：{'・'.join(map(str, done)) or 'なし'}" + (f"。まだ TODO の枚：{'・'.join(map(str, left))}" if left else "。notes.md の TODO は無い"))
         return 0
-    if "--figs" in argv:   # 軽量の回：figs.py の出発点（データの棒グラフは描き上げ、ほかは TODO）。もうあれば書かない
+    if "--figs" in argv:   # 標準の回：figs.py の出発点（データの棒グラフは描き上げ、ほかは TODO）。もうあれば書かない
         fp = work / "figs.py"
         if fp.exists():
             print("figs.py はもうある（書き換えない）")

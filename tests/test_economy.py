@@ -245,6 +245,24 @@ def test_role_token_caps(tmp_path, monkeypatch):
     assert budget.role_over(w, [main]) == []                                 # メインは全体の上限だけで見る
 
 
+def test_old_role_names_in_records_are_read_as_now(tmp_path):
+    """前の版の名前（軽量の設計の担当・軽量の制作の担当）で残った記録も、今の担当として数える（読み替えは budget.RENAMED_ROLES の1か所）。"""
+    import json
+    import budget
+    import next_step
+    import run_record
+    w = tmp_path / "_work" / "試し_01"
+    w.mkdir(parents=True)
+    (w / budget.LOG).write_text(json.dumps({"t": "", "ts": 0, "role": "軽量の設計の担当", "part": ""}, ensure_ascii=False) + "\n",
+                                encoding="utf-8")
+    (w / "x.txt").write_text("", encoding="utf-8")   # 起動のあと担当が書いた（同じ起動とはみなさない）
+    assert budget.count(w, "設計の担当") == 1 and budget.check_role(w, "設計の担当").startswith("✘ 回数の上限")
+    assert next_step.steps_for(w)[1].startswith("設計の担当が書き終えるのを待つ")
+    conv = tmp_path / "agent-old.jsonl"
+    conv.write_text('{"x": "あなたは sensei-slides スキルの「軽量の制作の担当」です（講座）"}\n', encoding="utf-8")
+    assert run_record.role_of(conv) == "制作の担当" and budget.tier_of(run_record.role_of(conv)) == "大"
+
+
 def test_solo_main_is_stopped(tmp_path):
     """担当を起動せずに（brief.py を通らずに）メインが作っていたら止める。見本や _work の外は見ない。"""
     import budget

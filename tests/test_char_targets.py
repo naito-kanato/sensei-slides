@@ -189,7 +189,7 @@ def test_script_aim_reaches_briefs_and_notes(tmp_path):
     """依頼文の {script_aim} と、scaffold が notes.md のコメントに書く目安が、定数の値になる。"""
     import check_memo
     import scaffold
-    for name in ("軽量の設計の担当.md", "軽量の制作の担当.md"):
+    for name in ("設計の担当.md", "制作の担当.md"):
         assert "{script_aim}" in (ROOT / "assets" / "briefs" / name).read_text(encoding="utf-8"), name
     rows = [{"#": 1, "役割": "表紙"}, {"#": 2, "役割": "本文"}]
     assert f"目安 {check_memo.SCRIPT_AIM}（" in scaffold.notes_md("memo", rows, {})

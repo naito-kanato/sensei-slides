@@ -150,9 +150,9 @@ def check(pptx: Path, work: Path | None, record: bool = True):
 
     try:
         import budget
-        light = bool(work) and budget.light(work)
+        standard = bool(work) and budget.standard_flow(work)
     except Exception:
-        light = False
+        standard = False
     if work:   # 担当を起動せずにメインが作った（別の目のレビューも、担当ごとの上限も働いていない）
         try:
             import budget
@@ -165,7 +165,7 @@ def check(pptx: Path, work: Path | None, record: bool = True):
     outline = work / "outline.md" if work else None
     if outline and outline.exists() and not (work / "memo.md").exists() and not qa:
         import check_outline  # 関数の中で読む（check_outline → check_memo → check_done の循環を避ける）
-        for mark, item, msg in check_outline.check(outline, require_review=not light):
+        for mark, item, msg in check_outline.check(outline, require_review=not standard):
             if mark != "・":
                 if item == "データ" and msg.startswith("data_1.md が無い"):
                     mark = "△"   # 渡す前に筋を組み直させない（数字の組を探すのは構成案の段。前の版の構成案にも無い）
@@ -176,13 +176,13 @@ def check(pptx: Path, work: Path | None, record: bool = True):
     memo = work / "memo.md" if work else None
     if memo and memo.exists() and not qa:
         import check_memo
-        for mark, item, msg in check_memo.check(memo, require_review=not light):
+        for mark, item, msg in check_memo.check(memo, require_review=not standard):
             if item in ("前提と丁寧さ", "推論距離の手当て") and mark != "・":
                 res.append((mark, f"設計メモ：{item}", msg))
     # 1d. 推論距離の段（講座・発表）：推論距離の担当と根の担当を通ったか（next_step と同じ定義）。
     #     前は上の「・ 推論距離の手当て まだ」を捨てていて、どちらの担当も通らずに「渡してよい」になれた
     plan_kind = "memo" if memo and memo.exists() else "outline" if outline and outline.exists() else None
-    if plan_kind and light and not qa:
+    if plan_kind and standard and not qa:
         import check_memo
         import next_step
         if check_memo.bundled_example(work):
@@ -297,7 +297,7 @@ def check(pptx: Path, work: Path | None, record: bool = True):
 
     # 5. 完成後のレビュー（担当2人の回＝講座・発表は省く。検査のスクリプトで代える。質問回答のデッキだけ要る）
     review = work / "review.md" if work else None
-    if light and (not review or not review.exists()):
+    if standard and (not review or not review.exists()):
         res.append(("✔", "完成後のレビュー", "担当2人の回：別のレビューは省いた（検査のスクリプトで代えた）"))
     elif not review or not review.exists():
         res.append(("✘", "完成後のレビュー", "review.md が無い（手順5b のレビューの判定と直した点を書く）"))

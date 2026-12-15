@@ -5,11 +5,11 @@
 （<work> は作業フォルダ。地図の担当だけは講座名。ユーザーの答えがあれば、その下に「ユーザーの答え：…」と続ける）
 
     python <skill>/scripts/brief.py --list                       # 担当の一覧
-    python <skill>/scripts/brief.py 軽量の設計の担当 _work/〇〇講座_01
+    python <skill>/scripts/brief.py 設計の担当 _work/〇〇講座_01
     python <skill>/scripts/brief.py 地図の担当 X講座 --note "学習者：…／回数：3"
     python <skill>/scripts/brief.py 回答の担当 _work/X講座_01/質問回答   # コメントへの答え（既定）：原稿のページの右のサイドバーに入れる
     python <skill>/scripts/brief.py 制作役 _work/X講座_01/質問回答 --part 1/2   # 質問回答のデッキ：本文が8枚以上なら2人（next_step が言う）と、図の担当（brief.py 図の担当 <work>。自分で描く図が8枚以上なら --part 1/2・2/2 の2人）
-    python <skill>/scripts/brief.py 軽量の制作の担当 _work/X講座_01 --over      # 回数の上限を超えて起動する（ユーザーが許したときだけ）
+    python <skill>/scripts/brief.py 制作の担当 _work/X講座_01 --over      # 回数の上限を超えて起動する（ユーザーが許したときだけ）
 
 依頼文を出すたびに、その担当の起動を1回と数える（budget.py。上限なら依頼文を出さずに ✘ で止まる）。
 メインが中身を確かめるだけなら --peek（数えない）。担当を起動したあと作業フォルダに何も書かれていなければ、次の起動と同じ1回とみなす。
@@ -32,7 +32,7 @@ if hasattr(sys.stdout, "reconfigure"):
 SKILL = Path(__file__).resolve().parents[1]
 BRIEFS = SKILL / "assets" / "briefs"
 NO_WORK = ("地図の担当",)
-FIRST_ROLES = ("軽量の設計の担当", "回答の担当")   # 作業フォルダがまだ無くても起動できる担当（回答の担当は <回の作業フォルダ>/質問回答 を作る）
+FIRST_ROLES = ("設計の担当", "回答の担当")   # 作業フォルダがまだ無くても起動できる担当（回答の担当は <回の作業フォルダ>/質問回答 を作る）
 QA_DIR = "質問回答"   # 質問回答のデッキの作業フォルダ：<回の作業フォルダ>/質問回答（references/answer-deck.md）
 SPLIT_AT = 8   # カードがこの枚数以上なら、制作役（質問回答のデッキ）を前半と後半の2人に分ける（1つの会話が長くなると、呼び出しごとに読み直す量が増える）
 
@@ -82,9 +82,9 @@ def rel(p: Path) -> str:
 LANG_COMMON = ("**出力の言語：{lang}**。スライド・原稿（notes.md）・確認問題と解答の文は{lang}で書く。"
                "構成案・設計メモの説明、手当ての書き方、返答は日本語のままでよい。")
 LANG_NOTES = {
-    "軽量の設計の担当": "表のタイトル・●見出し・青帯（結論）・本文の要点の列と、確認問題・解答の文は{lang}で書く（そのままスライドに載る）。"
+    "設計の担当": "表のタイトル・●見出し・青帯（結論）・本文の要点の列と、確認問題・解答の文は{lang}で書く（そのままスライドに載る）。"
                        "表紙の行の「第N回」も {lang} で（英語なら Lecture N: …）。数値・出典は元のまま。字数の目安は全角に直した幅（半角の字・空白は0.5）。引用する原文は元の言語のまま",
-    "軽量の制作の担当": "書き方の読み替えは `cards/00_共通.md` の「## 言語」の節。図の中の文字も{lang}。スライドと原稿は{lang}で、日本語の文字を残さない",
+    "制作の担当": "書き方の読み替えは `cards/00_共通.md` の「## 言語」の節。図の中の文字も{lang}。スライドと原稿は{lang}で、日本語の文字を残さない",
     "制作役": "書き方の読み替えは `cards/00_共通.md` の「## 言語」の節（字数は全角に直した幅、本文は短い句、原稿は話し言葉の{lang}）",
     "図の担当": "図の中の文字（軸・目盛りの単位・ラベル・凡例）は{lang}で書く。数値と記号はそのまま",
     "仕上げ役": "スライドと原稿は{lang}。check_layout は全角に直した幅で数え、文末の記号で終わる行を「文の形の行」として出す（短い句に直す）。"
@@ -223,7 +223,7 @@ def build(role: str, target: str, kind: str | None = None, n: str = "1", note: s
     import language as LG
     if not LG.is_japanese(lang):
         text += "\n" + LANG_COMMON.format(lang=lang) + ("\n" + LANG_NOTES[role].format(lang=lang) if role in LANG_NOTES else "")
-    if role == "軽量の設計の担当" and k == "講座" and readme is not None and readme.exists():
+    if role == "設計の担当" and k == "講座" and readme is not None and readme.exists():
         try:   # この回の型の拍ごとのおすすめの図を、図を選ぶ前に目に入れる（ねらいは地図の担当が書いてあり、--aim を呼ばない回が多い。比べで、型と図の ✘ が最初の検査で出続けた）
             import story
             arc = story.map_arc(readme.read_text(encoding="utf-8"), n or 1)
@@ -241,7 +241,7 @@ def build(role: str, target: str, kind: str | None = None, n: str = "1", note: s
     return text + embed(specs) + TAIL
 
 
-SOURCE_READERS = ("地図の担当", "軽量の設計の担当")   # 制作・仕上げは資料を開かない（要る文言は設計メモにある）
+SOURCE_READERS = ("地図の担当", "設計の担当")   # 制作・仕上げは資料を開かない（要る文言は設計メモにある）
 
 
 def source_text_line(course_dir, note: str = "") -> str:

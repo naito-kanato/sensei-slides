@@ -15,6 +15,6 @@ def test_settings_list_shows_landing_point_as_auto():
 def test_course_readme_and_briefs_carry_the_landing_point():
     readme = (ROOT / "assets" / "course" / "README.md").read_text(encoding="utf-8")
     assert "- 聞き手の着地点：おまかせ" in readme
-    design = (ROOT / "assets" / "briefs" / "軽量の設計の担当.md").read_text(encoding="utf-8")
+    design = (ROOT / "assets" / "briefs" / "設計の担当.md").read_text(encoding="utf-8")
     assert "着地点の行" in design.split("返すもの：", 1)[1]
     assert "「おまかせ」以外" in design

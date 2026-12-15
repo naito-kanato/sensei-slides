@@ -93,7 +93,7 @@ def test_noun_phrases_headings_hedges_pass():
 
 def _course(tmp_path):
     (tmp_path / "X講座").mkdir()
-    (tmp_path / "X講座" / "00_README.md").write_text("# X講座\n\n## 学習者とゴール\n\n- 学習者：初学者\n- 軽さ：軽量\n", encoding="utf-8")
+    (tmp_path / "X講座" / "00_README.md").write_text("# X講座\n\n## 学習者とゴール\n\n- 学習者：初学者\n", encoding="utf-8")
     w = tmp_path / "_work" / "X講座_01"
     w.mkdir(parents=True)
     for f in ("memo.md", "script.md", "data_1.md"):

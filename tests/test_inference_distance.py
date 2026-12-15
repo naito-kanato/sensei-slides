@@ -63,5 +63,5 @@ def test_landing_point_reaches_rules_and_briefs(capsys):
     assert "底より下" in s3 and "向き違い" in s3 and "通貨のずれ" in s3
     from pathlib import Path
     briefs = Path(__file__).resolve().parents[1] / "assets" / "briefs"
-    assert "聞き手の着地点" in (briefs / "軽量の設計の担当.md").read_text(encoding="utf-8")
+    assert "聞き手の着地点" in (briefs / "設計の担当.md").read_text(encoding="utf-8")
     assert "着地点" in (briefs / "推論距離の担当.md").read_text(encoding="utf-8")

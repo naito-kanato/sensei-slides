@@ -358,7 +358,7 @@ main{position:relative}
       <tbody>
         <tr><td><code>…_slides.pptx</code></td><td>The PowerPoint slides. The speaker notes hold the spoken script.</td></tr>
         <tr><td><code>…_script.html</code></td><td>A page with the slide images and the script side by side. Double-click it to open it in your browser. You also write comments and quiz answers here.</td></tr>
-        <tr><td><code>…_answers_slides.pptx</code></td><td>A deck that replies to your comments and quiz answers. Made only when you export your comments and ask.</td></tr>
+        <tr><td><code>…_answers_slides.pptx</code></td><td>A deck that replies to your comments and quiz answers. Made only when you want the answers as slides (when you ask "answer with slides"). Usually the answers go into the sidebar of the script page.</td></tr>
       </tbody>
     </table>
     <p>For a deck in Japanese the names end in <code>_スライド.pptx</code>, <code>_原稿.html</code> and <code>_質問回答_スライド.pptx</code> instead.</p>
@@ -496,7 +496,7 @@ main{position:relative}
       <tbody>
         <tr><td><code>…_slides.pptx</code></td><td>The PowerPoint slides. The speaker notes hold the spoken script.</td></tr>
         <tr><td><code>…_script.html</code></td><td>A page with the slide images and the script side by side. Double-click it to open it in your browser. Use it to practice the talk or to read it again.</td></tr>
-        <tr><td><code>…_answers_slides.pptx</code></td><td>A deck that answers the questions you wrote on the script page. Made only when you export your comments and ask.</td></tr>
+        <tr><td><code>…_answers_slides.pptx</code></td><td>A deck that answers the questions you wrote on the script page. Made only when you want the answers as slides (when you ask "answer with slides"). Usually the answers go into the sidebar of the script page.</td></tr>
       </tbody>
     </table>
     <p>For a deck in Japanese the names end in <code>_スライド.pptx</code>, <code>_原稿.html</code> and <code>_質問回答_スライド.pptx</code> instead.</p>
@@ -746,7 +746,7 @@ main{position:relative}
       <li><b>全体の地図を確認する</b>回ごとの題と「この回で言えるようになること」の表が出ます。回数や順番を直すならここで言います。</li>
       <li><b>第1回が届く</b>スライドと原稿のページが届きます。届くまでに、数字と事実の探しと確かめ、描画の検査と直しが済んでいます。本文が10〜15枚に収まっているか、出典から資料を特定できるかも、設計の段階でプログラムが確かめています。</li>
       <li><b>読んで、コメントと答えを書く</b>原稿のページで、わからない所にコメントし、確認問題に答えます。</li>
-      <li><b>「コメントした」と伝える</b>答えが原稿のページの右のサイドバーに入ります（ページを開き直す）。そのあと「次の回を作って」と頼むと、つまずいた所を冒頭で補った次の回が作られます。</li>
+      <li><b>答えがページに出る</b>原稿のページを開いたまま書いたコメントを AI が見つけて、答えをそのページの右のサイドバーに入れます（チャットにコメントを貼らなくてよい）。AI が待つのをやめているときは、チャットに「コメントの回答を再開して」と送ります。そのあと「次の回を作って」と頼むと、つまずいた所を冒頭で補った次の回が作られます。</li>
     </ol>
   </div>
 
@@ -811,7 +811,7 @@ main{position:relative}
       <li><b>Check the course map</b>A table appears with each lecture's title and "what you will be able to explain after this lecture". If you want to change the number or order of lectures, say so here.</li>
       <li><b>Lecture 1 arrives</b>You get the slides and the script page. Before that, the search for numbers and facts and their checking, and the render checks and fixes, are all done. At the design stage, programs also check that the body fits in 10–15 slides and that each source can be traced to its document.</li>
       <li><b>Read, then write comments and answers</b>On the script page, comment where you are unsure and answer the quiz.</li>
-      <li><b>Say "I commented"</b>The answers appear in the sidebar of the script page (reopen it). Then ask "Make the next lecture", and you get the next lecture with what you stumbled on covered at the start.</li>
+      <li><b>The answers appear on the page</b>Keep the script page open and write your comments; the AI finds them and puts the answers in the sidebar of that page (no need to paste your comments into the chat). If the AI has stopped waiting, send "Resume answering comments" in the chat. Then ask "Make the next lecture", and you get the next lecture with what you stumbled on covered at the start.</li>
     </ol>
   </div>
 
@@ -1147,7 +1147,7 @@ main{position:relative}
     <table class="kv">
       <thead><tr><th>ボタン</th><th>何が起きるか</th></tr></thead>
       <tbody>
-        <tr><td>書き出し</td><td>コメント<span class="only-course">と答え</span>を1つのファイル（<code>〇〇_コメント.json</code>）にして、ダウンロードフォルダに保存します。AI に渡すのはこのファイルです。</td></tr>
+        <tr><td>書き出し</td><td>コメント<span class="only-course">と答え</span>を1つのファイル（<code>〇〇_コメント.json</code>）にして、ダウンロードフォルダに保存します。ファイルをじかに開いたページでは、AI に渡すのはこのファイルです（ライブで開いたページでは要りません）。</td></tr>
         <tr><td>文章でコピー</td><td>コメントを文章にしてコピーします。チャットに貼り付けて渡すこともできます。</td></tr>
         <tr><td>保存先フォルダを登録</td><td>しなくてもよい設定です。一度フォルダを選ぶと、以後の書き出しはダウンロードを通さず、そのフォルダへ直接保存されます（使えないブラウザもあります）。
           AI があとでファイルを移す「書き出しの保存先」（「質問に答えてもらう」の章）とは別の設定です。</td></tr>
@@ -1156,7 +1156,7 @@ main{position:relative}
       </tbody>
     </table>
     <div class="caution"><b class="h">コメントはブラウザの中に保存されます。</b>
-      書いた途中で閉じても消えませんが、別のブラウザや別のパソコンでは見えません。書き終えたら「書き出し」でファイルにしてください。</div>
+      書いた途中で閉じても消えませんが、別のブラウザや別のパソコンでは見えません。ライブで開いたページでは、作業フォルダにも自動で保存されます。ファイルをじかに開いたページでは、書き終えたら「書き出し」でファイルにしてください。</div>
     <div class="ban"><b class="h">「全部消す」の前に、必ず書き出す。</b> 消したコメントは戻せません。</div>
   </div>
 </div>
@@ -1213,7 +1213,7 @@ main{position:relative}
     <table class="kv">
       <thead><tr><th>Button</th><th>What it does</th></tr></thead>
       <tbody>
-        <tr><td>Export</td><td>Saves the comments<span class="only-course"> and answers</span> as one file (<code>…_comments.json</code>) in your Downloads folder. This is the file you give the AI.</td></tr>
+        <tr><td>Export</td><td>Saves the comments<span class="only-course"> and answers</span> as one file (<code>…_comments.json</code>) in your Downloads folder. On a page opened as a file, this is the file you give the AI (on a live page you do not need it).</td></tr>
         <tr><td>Copy as text</td><td>Copies the comments as text. You can also paste them into the chat.</td></tr>
         <tr><td>Register save folder</td><td>Optional. Once you choose a folder, later exports are saved straight into it instead of going through Downloads (some browsers do not support this).
           This is separate from the "export save folder" that the AI uses to move the files later (see the "Getting answers" chapter).</td></tr>
@@ -1222,7 +1222,7 @@ main{position:relative}
       </tbody>
     </table>
     <div class="caution"><b class="h">Comments are saved inside the browser.</b>
-      They are not lost if you close the page midway, but you cannot see them in another browser or on another computer. When you are done, use "Export" to save them as a file.</div>
+      They are not lost if you close the page midway, but you cannot see them in another browser or on another computer. On a live page they are also saved to the work folder automatically. On a page opened as a file, use "Export" to save them as a file when you are done.</div>
     <div class="ban"><b class="h">Always export before "Delete all".</b> Deleted comments cannot be brought back.</div>
   </div>
 </div>
@@ -1233,21 +1233,22 @@ main{position:relative}
 <div class="ja">
   <p class="eyebrow">使い方</p>
   <h1>質問に答えてもらう</h1>
-  <p class="lead">コメントを書き出して「コメントした」と伝えると、答えが原稿のページの右のサイドバーに、コメントと1組で入ります。</p>
+  <p class="lead">原稿のページを開いたままコメントを書くと、AI がそれを見つけて、答えをそのページの右のサイドバーに、コメントと1組で入れます。</p>
 
   <div class="card">
     <h2>流れ</h2>
     <div class="flow">
       <div class="b">原稿にコメント</div><span class="a">→</span>
-      <div class="b">書き出し</div><span class="a">→</span>
-      <div class="b">「コメントした」と伝える</div><span class="a">→</span>
+      <div class="b">AI が見つけて答える<small>チャットに貼らない</small></div><span class="a">→</span>
       <div class="b last">サイドバーの答え</div>
     </div>
     <ol class="steps">
-      <li><b>書き出す</b>原稿のページで「書き出し」を押します。ファイルはダウンロードフォルダに入ります。</li>
-      <li><b>伝える</b>エージェントに「コメントした」と言います。ファイルの場所を言わなくても、ダウンロードフォルダから新しいものを探してくれます。</li>
-      <li><b>読む</b>原稿のページを開き直すと、右のサイドバーにコメントと答えが1組で並びます。答えは短い文（2〜5文ほど）で、要るときだけ図が1枚付きます（押すと大きくなります）。
+      <li><b>開く</b>スライドと原稿が届くときに、原稿のページの番地（<code>http://localhost:…</code>）が渡されます。この PC の中だけの小さなサーバーが出しているページです。ブラウザで開いたままにします（上に「● ライブ」と出ます）。</li>
+      <li><b>書く</b>コメントを保存すると、そのまま作業フォルダに保存されます。「書き出し」も、チャットにコメントを貼ることも要りません。AI が見つけると、コメントに「回答中」と出ます。</li>
+      <li><b>読む</b>開いたままのページの右のサイドバーに、コメントと答えが1組で並びます（開き直さなくてよい）。答えは短い文（2〜5文ほど）で、要るときだけ図が1枚付きます（押すと大きくなります）。
         本文の番号の印は、緑＝答えあり・青＝まだ読んでいない答え・橙＝まだ答えなし。印を押すとサイドバーのその答えへ、答えを押すと本文の場所へ移ります。狭い画面では、印を押すと下から出てきます。</li>
+      <li><b>止まっているとき</b>ページに「AI はいまコメントを待っていません」（その一言をコピーするボタンつき）か「ライブが止まっています」と出たら、チャットに「コメントの回答を再開して」と送ります。新しい会話でも、同じ会話でもかまいません。</li>
+      <li><b>ファイルで開いたとき</b>原稿のページのファイルをじかに開いた（ダブルクリックした）ときや、ライブにできないときは、今までどおり「書き出し」を押してから、チャットに「コメントの回答を再開して」と送ります。ファイルの場所を言わなくても、ダウンロードフォルダから新しいものを探してくれます。答えは、ページを開き直すと出ます。</li>
     </ol>
   </div>
 
@@ -1258,7 +1259,7 @@ main{position:relative}
       <li class="only-course">確認問題の答えの添削（○・△・× と、足りない点）。「1-1 に答える」の横に「添削あり」の札が付きます</li>
       <li>元のスライドや原稿に誤りがあったときは、正しい言い方</li>
     </ul>
-    <p>続けて質問するときは、また同じページにコメントして書き出すだけです。答えはたまっていき、前の答えは消えません（ブラウザのコメントを消しても、答えはページに残ります）。
+    <p>続けて質問するときは、また同じページにコメントするだけです。答えはたまっていき、前の答えは消えません（ブラウザのコメントを消しても、答えはページに残ります）。
       長い説明がほしいときは「スライドで答えて」と頼むと、答えのデッキ（<code>〇〇_質問回答_スライド.pptx</code>）を作ります。</p>
   </div>
 
@@ -1280,21 +1281,22 @@ main{position:relative}
 <div class="en">
   <p class="eyebrow">User guide</p>
   <h1>Getting answers</h1>
-  <p class="lead">Export your comments and say "I commented", and the answers appear in a sidebar on the script page, each next to its comment.</p>
+  <p class="lead">Keep the script page open and write your comments; the AI finds them and puts the answers in a sidebar on that page, each next to its comment.</p>
 
   <div class="card">
     <h2>How it goes</h2>
     <div class="flow">
       <div class="b">Comment on the script</div><span class="a">→</span>
-      <div class="b">Export</div><span class="a">→</span>
-      <div class="b">Say "I commented"</div><span class="a">→</span>
+      <div class="b">The AI finds it and answers<small>no pasting into the chat</small></div><span class="a">→</span>
       <div class="b last">Answers in the sidebar</div>
     </div>
     <ol class="steps">
-      <li><b>Export</b>Press "Export" on the script page. The file goes into your Downloads folder.</li>
-      <li><b>Tell the agent</b>Say "I commented" to the agent. You do not need to say where the file is; it finds the newest one in your Downloads folder.</li>
-      <li><b>Read</b>Reopen the script page: the sidebar on the right lists each comment with its answer. Answers are short (about 2–5 sentences), with one figure only when it helps (click it to enlarge).
+      <li><b>Open</b>When a lecture or talk is handed over, you get the address of the script page (<code>http://localhost:…</code>). It is served by a small server that only this PC can reach. Keep it open in your browser ("● Live" shows at the top).</li>
+      <li><b>Write</b>When you save a comment, it is saved straight to the work folder. You do not need to Export or paste your comments into the chat. When the AI picks a comment up, it is marked "Answering".</li>
+      <li><b>Read</b>The sidebar on the right of the open page lists each comment with its answer (no need to reopen the page). Answers are short (about 2–5 sentences), with one figure only when it helps (click it to enlarge).
         The numbered marks in the text are green when answered, blue when the answer is new to you, and orange when not answered yet. Click a mark to jump to its answer, or an answer to jump to the text. On a narrow screen, clicking a mark slides the sidebar up from the bottom.</li>
+      <li><b>If it has stopped</b>If the page says "The AI is not watching for comments right now" (with a button that copies the line) or "Live is stopped", send "Resume answering comments" in the chat. A new chat or the same chat both work.</li>
+      <li><b>If you opened the file</b>If you opened the script page file directly (double-clicked it), or live answering is not possible, press "Export" as before, then send "Resume answering comments" in the chat. You do not need to say where the file is; it finds the newest one in your Downloads folder. Reopen the page to see the answers.</li>
     </ol>
   </div>
 
@@ -1305,7 +1307,7 @@ main{position:relative}
       <li class="only-course">Marking of your quiz answers (○, △, × and what was missing). A "Feedback" tag appears next to the answer button</li>
       <li>If the original slides or script had an error, the correct wording</li>
     </ul>
-    <p>To ask more, just comment on the same page again and export. Answers add up and earlier ones are kept (even if you delete the comments in your browser, the answers stay in the page).
+    <p>To ask more, just comment on the same page again. Answers add up and earlier ones are kept (even if you delete the comments in your browser, the answers stay in the page).
       If you want a longer explanation, ask "answer with slides", and an answer deck (<code>…_answers_slides.pptx</code>) is made.</p>
   </div>
 
@@ -1338,7 +1340,7 @@ main{position:relative}
   <div class="card faq">
     <details class="fold only-course"><summary><svg class="i"><use href="#i-chev"/></svg>講座を全部まとめて作れる？</summary>
       <div class="in"><p>「まとめて作って」と言えば、続けて作ります。ただし前の回のつまずきを次の回に入れられないので、ふだんは1回ずつがおすすめです。</p>
-        <p>次の回とコメントへの答えは、<b>新しい会話</b>で頼んでください（「次の回を作って」「コメントした」）。前の回の会話を続けると、その長い会話を毎回読み直すぶん、使用量が増えます。途中の状態は講座フォルダに残っているので、新しい会話でもそこから続きます。</p></div></details>
+        <p>次の回とコメントへの答えは、<b>新しい会話</b>で頼んでください（「次の回を作って」「コメントの回答を再開して」）。前の回の会話を続けると、その長い会話を毎回読み直すぶん、使用量が増えます。途中の状態は講座フォルダに残っているので、新しい会話でもそこから続きます。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>トークンをどのくらい使う？</summary>
       <div class="in"><p>少なくはありません。資料の読み込み・事実の確かめ・図の描き直し・描画の検査のやり直しを、1デッキごとに行うからです。
           目安は、約50頁の論文をまるごと読ませると約18万トークンです。使いすぎを防ぐため、1回で使ってよいトークンには上限があり（設定の「トークンの上限」）、超えると止まって、続けてよいかを聞きます。</p>
@@ -1377,7 +1379,7 @@ main{position:relative}
   <div class="card faq">
     <details class="fold only-course"><summary><svg class="i"><use href="#i-chev"/></svg>Can I make the whole course at once?</summary>
       <div class="in"><p>Say "Make them all at once" and it makes them one after another. But then what you stumble on cannot feed into the next lecture, so one at a time is usually better.</p>
-        <p>Ask for the next lecture and for answers to comments in a <b>new chat</b> ("Make the next lecture", "I commented"). If you continue the previous lecture's chat, the agent rereads that long chat every time, and usage goes up. The state so far is kept in the course folder, so a new chat picks up from there.</p></div></details>
+        <p>Ask for the next lecture and for answers to comments in a <b>new chat</b> ("Make the next lecture", "Resume answering comments"). If you continue the previous lecture's chat, the agent rereads that long chat every time, and usage goes up. The state so far is kept in the course folder, so a new chat picks up from there.</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>How many tokens does it use?</summary>
       <div class="in"><p>Quite a few. For each deck it reads the materials, redraws figures, redoes the render checks, and checks the facts.
           As a rough guide, having it read a whole paper of about 50 pages takes about 180k tokens. To prevent overuse, there is a limit on the tokens one run may use (the "Token limit" setting); when it is exceeded, it stops and asks whether to continue.</p>

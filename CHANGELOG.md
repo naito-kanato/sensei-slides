@@ -2,6 +2,12 @@
 
 版の番号は「大きな変更.機能の追加.直し」の順です。
 
+## 0.12.2（2026-12-15）
+
+- README（日英）の一番上の流れの GIF を今の流れで作り直した（後半を、原稿のページで文を選んでコメント → AI が見つけて、開いたままのページに答える、に）。使い方のページ（how_to_use.html）の答えの所も、ライブの流れと「コメントの回答を再開して」に直した（日英）
+- 担当の名前 `軽量の設計の担当`・`軽量の制作の担当` を `設計の担当`・`制作の担当` に変えた（オプション「軽さ」はもう無く、流れはいつも標準のため）。前の版の名前で残った記録（budget_log.jsonl・会話の記録）は、今の名前に読み替えて数える（budget.py の `RENAMED_ROLES` の1か所）。依頼文を作るときは新しい名前で `brief.py 設計の担当 <work>` のように呼ぶ。あわせて、制作の担当の準備の `scaffold.py --light` を `--prep` に、コードの名前（budget の `light`→`standard_flow`、`LIGHT_MAKE_DECK`→`STANDARD_MAKE_DECK`、next_step の `light_steps`→`standard_steps`）と tests/test_light.py（→ test_standard_flow.py）を変えた。
+- 前の版で「軽さ：念入り」を選んだ作業フォルダへの知らせと読み替え（next_step・budget の1行、`budget.py --set-lightness`、会話の記録の念入りの担当の組）を外した。古い README・構成案に「軽さ」の行が残っていても、黙って標準で進む。
+
 ## 0.12.1（2026-12-15）
 
 - 部品の指紋（MANIFEST）で、assets/jsfig.js の改行の形（CRLF/LF）を書き換えとみなしていたのを直した。git から取り出した（clone した・Mac や Linux・CI）スキルでは、何も変えていないのに check_done が「部品が書き換えられている」と止まっていた（0.12.0 の zip は Windows で作ったので当たらない）。改行を数えない種類に .js（と .bat・.sh）を足し、部品の文字のファイルを全部 CRLF と LF にしても指紋が変わらないこと、部品の種類が文字か絵・pptx のどちらかに入っていることをテストで見る

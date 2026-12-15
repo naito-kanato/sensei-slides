@@ -27,6 +27,7 @@ from pathlib import Path
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import budget  # noqa: E402
 import review_record as rr  # noqa: E402
 
 LOOKBACK_DAYS = 3   # 作業フォルダのいちばん古いファイルの日時から、これだけ前の記録まで見る
@@ -62,19 +63,17 @@ def start_time(work: Path) -> float:
 
 
 ROLE_HEAD = re.compile(r"スキルの「(?!〇〇)([^」{}]+)」です")   # 「〇〇」は説明の文の例（担当が run_record.py を読むと会話に入る）
-# 1つの会話に【続けて頼む】で2つの役の依頼文が入る組（Antigravity は会話ごとに役を見分けるので、この組は担当として数える。役は後のほう）
-CONTINUED = ({"レビュー担当の先読み", "レビュー担当"}, {"設計の担当", "直しの担当"})   # 前の版の「念入り」の会話の記録を読むため（今の版にこの担当はいない）
 
 
 def role_of(path) -> str | None:
     """担当の会話の役：依頼文の頭「あなたは sensei-slides スキルの「〇〇」です」の、最後に出てきたもの
-    （Codex は担当の会話に親の会話が写るので最後。先読みのあと続けてレビューを頼まれた担当は「レビュー担当」）。"""
+    （Codex は担当の会話に親の会話が写るので最後）。前の版の名前は今の名前に読む（budget.role_name）。"""
     try:
         text = Path(path).read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
     found = ROLE_HEAD.findall(text)
-    return found[-1] if found else None
+    return budget.role_name(found[-1]) if found else None
 
 
 def _row(tool, kind, name, path):
@@ -331,8 +330,8 @@ def antigravity_rows(work: Path, since: float, root_dir: Path | None = None):
             con.close()
         except Exception:
             continue
-        roles = set(ROLE_HEAD.findall(f.read_bytes().decode("utf-8", "replace")))
-        solo = len(roles) == 1 or roles in CONTINUED   # 続けて頼まれた担当（先読み→レビュー、講座の設計→直し）
+        roles = {budget.role_name(r) for r in ROLE_HEAD.findall(f.read_bytes().decode("utf-8", "replace"))}
+        solo = len(roles) == 1
         r = _row("Antigravity", "担当" if solo else "会話", f.stem, f)
         for g in gens:
             u = (_pb_get(g, [1, 4]) or [None])[0]

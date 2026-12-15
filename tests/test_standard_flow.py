@@ -1,4 +1,4 @@
-"""担当2人（設計・制作）で作る流れ（講座・発表はいつもこれ。前の版の「軽さ：念入り」も標準として読む）。"""
+"""担当2人（設計・制作）で作る流れ（講座・発表はいつもこれ）。"""
 from pathlib import Path
 
 import brief
@@ -6,57 +6,53 @@ import budget
 import next_step
 
 
-def _course(tmp_path, light=True):
+def _course(tmp_path):
     (tmp_path / "X講座").mkdir()
     (tmp_path / "X講座" / "00_README.md").write_text(
-        "# X講座\n\n## 学習者とゴール\n\n- 学習者：初学者\n" + ("- 軽さ：軽量\n" if light else "- 軽さ：念入り\n") + "\n## 地図\n\n| 回 | 題 |\n|---|---|\n| 1 | はじめに |\n",
+        "# X講座\n\n## 学習者とゴール\n\n- 学習者：初学者\n\n## 地図\n\n| 回 | 題 |\n|---|---|\n| 1 | はじめに |\n",
         encoding="utf-8")
     w = tmp_path / "_work" / "X講座_01"
     w.mkdir(parents=True)
     return w
 
 
-def test_light_is_read_from_the_course_readme(tmp_path):
-    a, b = tmp_path / "a", tmp_path / "b"
-    a.mkdir()
-    b.mkdir()
-    assert budget.light(_course(a)) and budget.careful_note(a / "_work" / "X講座_01") is None
-    old = _course(b, light=False)   # 前の版の念入り：標準として読み、1行知らせる
-    assert budget.light(old) and "念入りは無くなった" in budget.careful_note(old)
-    (old / "answers.md").write_text("", encoding="utf-8")   # 質問回答のデッキだけは別の流れ
-    assert not budget.light(old)
+def test_only_the_answer_deck_leaves_the_two_roles(tmp_path):
+    w = _course(tmp_path)
+    assert budget.standard_flow(w)
+    (w / "answers.md").write_text("", encoding="utf-8")   # 質問回答のデッキだけは別の流れ
+    assert not budget.standard_flow(w)
 
 
-def test_next_step_sends_the_light_design_role_first(tmp_path):
+def test_next_step_sends_the_design_role_first(tmp_path):
     w = _course(tmp_path)
     _, nxt = next_step.steps_for(w)
-    assert "軽量の設計の担当" in nxt and "数字を探す" not in nxt.split("：")[0]
+    assert "設計の担当" in nxt and "数字を探す" not in nxt.split("：")[0]
 
 
-def test_light_briefs_are_whole(tmp_path, monkeypatch):
+def test_design_and_production_briefs_are_whole(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     w = _course(tmp_path)
     (w / "memo.md").write_text("# 設計メモ\n", encoding="utf-8")
-    d = brief.build("軽量の設計の担当", str(w), count=False)
+    d = brief.build("設計の担当", str(w), count=False)
     own = d.split("\n---\n# 手順書の節")[0]
     assert "{" not in own and "[講座]" not in own and "[節]" not in own
     assert "① **数字**" in d and "split --n" not in d
     assert "4a. 設計メモの中身" in d and "4c. 担当の順" not in d   # 設計メモの中身だけを写す（担当の順は写さない）
     assert "inference-distance.md" in d and "書くときから避ける" in d
-    m = brief.build("軽量の制作の担当", str(w), count=False)
-    assert "scaffold.py" in m and "--light" in m and "1回の応答で書く" in m and "3回まで" in m and "## 2. 描き方のルール" in m
+    m = brief.build("制作の担当", str(w), count=False)
+    assert "scaffold.py" in m and "--prep" in m and "1回の応答で書く" in m and "3回まで" in m and "## 2. 描き方のルール" in m
     assert "## 5. 描画して確認する" not in m   # 「WARN も直す」が依頼文の頭の「止める」と逆なので写さない
 
 
-def test_light_make_deck_cap(tmp_path):
+def test_standard_make_deck_cap(tmp_path):
     import make_deck
     w = _course(tmp_path)
     (w / "memo.md").write_text("# 設計メモ\n", encoding="utf-8")
-    assert make_deck.run_budget(w)[2] == budget.LIGHT_MAKE_DECK
+    assert make_deck.run_budget(w)[2] == budget.STANDARD_MAKE_DECK
 
 
-def test_light_memo_stops_on_unchecked_facts(tmp_path):
-    """裏取りの担当はいないので、確認がまだの事実を check_memo が ✘ にする（前の版の念入りの回も同じ）。"""
+def test_memo_stops_on_unchecked_facts(tmp_path):
+    """裏取りの担当はいないので、確認がまだの事実を check_memo が ✘ にする。"""
     import check_memo
     src = (Path(__file__).resolve().parents[1] / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md").read_text(encoding="utf-8")
     m = src.replace("| 175 billion、2020年 | Brown, T. et al.（2020）arXiv:2005.14165 Abstract | ○（計算：175 billion＝175×10⁹＝1750億） |",
@@ -67,10 +63,6 @@ def test_light_memo_stops_on_unchecked_facts(tmp_path):
     (lw / "memo.md").write_text(m, encoding="utf-8")
     items = {item: mk for mk, item, _ in check_memo.check(lw / "memo.md")}
     assert items.get("事実の確かめ") == "✘"
-    (tmp_path / "s").mkdir()
-    sw = _course(tmp_path / "s", light=False)
-    (sw / "memo.md").write_text(m, encoding="utf-8")
-    assert {item: mk for mk, item, _ in check_memo.check(sw / "memo.md")}.get("事実の確かめ") == "✘"
 
 
 def test_scaffold_builds_more_from_the_memo():
@@ -101,7 +93,7 @@ def test_design_content_hook_and_repeat():
     assert [m for m, _, _ in check_memo.design_content(good)] == ["✔"]
 
 
-def test_light_presentation_shows_the_outline_first(tmp_path):
+def test_presentation_shows_the_outline_first(tmp_path):
     """発表（担当2人）：構成案の検査が通ったら、組む前にユーザーに見せる（「構成案の確認：任せる」なら見せずに制作へ）。"""
     import shutil
     import check_outline
@@ -115,14 +107,14 @@ def test_light_presentation_shows_the_outline_first(tmp_path):
     rv.write_text(rv.read_text(encoding="utf-8") + "\n## 根\n- なし（試し）\n", encoding="utf-8")
     p = w / "outline.md"
     t = p.read_text(encoding="utf-8")
-    assert "| 軽さ |" not in t and "| 構成案の確認 | 任せる |\n" in t   # 見本は標準（軽さの行は無くなった）・任せる
+    assert "| 構成案の確認 | 任せる |\n" in t   # 見本は任せる
     p.write_text(t.replace("| 構成案の確認 | 任せる |\n", ""), encoding="utf-8")   # 確認の行を外す（既定は見せる）
-    assert budget.light(w)
+    assert budget.standard_flow(w)
     assert not [r for r in check_outline.check(p) if r[0] == "✘"]
     _, nxt = next_step.steps_for(w)
-    assert nxt.startswith("構成案をユーザーに見せる") and "軽量の制作の担当" in nxt
+    assert nxt.startswith("構成案をユーザーに見せる") and "制作の担当" in nxt
     p.write_text(p.read_text(encoding="utf-8").replace("| 丁寧さ | 0 |\n", "| 丁寧さ | 0 |\n| 構成案の確認 | 任せる |\n"), encoding="utf-8")
-    assert next_step.steps_for(w)[1].startswith("軽量：制作の担当1人を起動")
+    assert next_step.steps_for(w)[1].startswith("制作の担当1人を起動")
 
 
 def test_opening_mystery_points_to_the_surprise():
@@ -155,7 +147,7 @@ def test_quoted_speech_is_not_prose():
 
 
 def test_scaffold_lists_todos_and_fills_notes(tmp_path):
-    """scaffold --light の準備：notes.md・figs.py の TODO を一覧にし、--fill-notes で原稿を TODO の所に入れる（※ の行は残す）。"""
+    """scaffold --prep の準備：notes.md・figs.py の TODO を一覧にし、--fill-notes で原稿を TODO の所に入れる（※ の行は残す）。"""
     import scaffold
     w = tmp_path / "w"
     w.mkdir()
@@ -172,7 +164,7 @@ def test_scaffold_lists_todos_and_fills_notes(tmp_path):
     assert done == [2] and left == [1] and "二枚目の原稿\n\n※ 出典：A" in t and "もう書いた" in t
 
 
-def test_light_memo_shows_the_audit_is_pending(tmp_path):
+def test_memo_shows_the_audit_is_pending(tmp_path):
     """担当2人の回はレビューが無いので、「推論距離の手当て：まだレビュー前」を出さない。"""
     import check_memo
     src = (Path(__file__).resolve().parents[1] / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md").read_text(encoding="utf-8")
@@ -240,10 +232,10 @@ def test_source_pdf_is_read_once_as_text(tmp_path, monkeypatch):
         doc.new_page().insert_text((72, 72), t)
     doc.save(str(src / "book.pdf"))
     (w / "memo.md").write_text("# 設計メモ\n", encoding="utf-8")
-    d = brief.build("軽量の設計の担当", str(w), count=False)
+    d = brief.build("設計の担当", str(w), count=False)
     assert "資料の文" in d and "book_text/" in d and "PDF を Read で開かない" in d
     assert (src / "book_text" / "p02.txt").read_text(encoding="utf-8").startswith("Chapter 2")
-    assert "資料の文" not in brief.build("軽量の制作の担当", str(w), count=False)
+    assert "資料の文" not in brief.build("制作の担当", str(w), count=False)
     import io
     from contextlib import redirect_stdout
     buf = io.StringIO()
@@ -265,7 +257,7 @@ def test_deepen_the_question():
     assert story.deepen_check(dict(base, 対立=("なし", None)), "outline")[0] == "✘"
 
 
-def test_light_flow_runs_the_inference_audit(tmp_path):
+def test_standard_flow_runs_the_inference_audit(tmp_path):
     """標準（担当2人）でも推論距離は見る：設計の検査が通ったら推論距離の担当、穴が出たら設計の担当に手当てを頼む。"""
     import shutil
     root = Path(__file__).resolve().parents[1]
@@ -274,12 +266,11 @@ def test_light_flow_runs_the_inference_audit(tmp_path):
     for f in ("outline.md", "data_1.md"):
         shutil.copy(root / "examples" / "zemi" / f, w / f)
     p = w / "outline.md"
-    assert "| 軽さ |" not in p.read_text(encoding="utf-8")   # 見本は標準（軽さの行は無くなった）
     assert next_step.steps_for(w)[1].startswith("推論距離の担当1人を起動")
     # 見本の手当ての節に無い枚（9）の穴
     (w / "outline_review.md").write_text("## 推論距離\n\n- [9] 「A ⇒ B」｜用語｜語｜補う前提：x｜使う所：9｜架け方：括弧\n", encoding="utf-8")
     nxt = next_step.steps_for(w)[1]
-    assert nxt.startswith("軽量：設計の担当に続けて頼む")   # 推論距離の担当をまだ起動していない（記録が無い）なら設計の担当へ
+    assert nxt.startswith("設計の担当に続けて頼む")   # 推論距離の担当をまだ起動していない（記録が無い）なら設計の担当へ
     d = brief.build("推論距離の担当", str(w), count=True)   # 起動を記録する
     assert "## 3. 監査" in d and "## 5. 手当て" in d and "outline_review.md" in d and "資料の文" not in d
     nxt = next_step.steps_for(w)[1]
@@ -382,14 +373,9 @@ def test_script_length_and_position_words(tmp_path, monkeypatch):
     assert out["原稿の図の指し方"][0] == "△" and "3「グラフの右」" in out["原稿の図の指し方"][1] and "5「左から見」" in out["原稿の図の指し方"][1]
 
 
-def _zemi(tmp_path, lightness="標準"):
-    """ゼミの見本の構成案を写した発表の作業フォルダ（軽さを替えられる）。"""
-    import re
+def _zemi(tmp_path):
+    """ゼミの見本の構成案を写した発表の作業フォルダ。"""
     src = (Path(__file__).resolve().parents[1] / "examples" / "zemi" / "outline.md").read_text(encoding="utf-8")
-    src, n = re.subn(r"(\|\s*軽さ\s*\|\s*)[^|]*\|", rf"\g<1>{lightness} |", src, count=1)
-    if n == 0:   # 見本の構成案には軽さの行が無い（オプションは無くなった）。前の版の構成案として行を足す
-        src, n = re.subn(r"(\| オプション \| 値 \|\n\|---\|---\|\n)", rf"\g<1>| 軽さ | {lightness} |\n", src, count=1)
-    assert n == 1
     w = tmp_path / "_work" / "ゼミ"
     w.mkdir(parents=True)
     (w / "outline.md").write_text(src, encoding="utf-8")
@@ -398,7 +384,7 @@ def _zemi(tmp_path, lightness="標準"):
 
 def test_outline_script_fills_the_notes(tmp_path, monkeypatch):
     """発表の標準の回も、設計の担当が書いた script.md の原稿を scaffold が notes.md に入れる（読み上げる行の出どころ〔…〕は外し、※ の行には残す）。
-    原稿が無い・短い枚は check_outline が △。前の版で念入りにした構成案も、同じく script.md を求める。"""
+    原稿が無い・短い枚は check_outline が △。"""
     monkeypatch.delenv("SENSEI_SKIP_EXAMPLE_COPY", raising=False)
     import re
     import check_outline
@@ -413,8 +399,6 @@ def test_outline_script_fills_the_notes(tmp_path, monkeypatch):
     assert scaffold.main([str(w)]) == 0
     notes = re.sub(r"<!--.*?-->", "", (w / "notes.md").read_text(encoding="utf-8"), flags=re.S)   # 枚ごとのコメント（構成案の列）は見ない
     assert "い" * 440 + "と書かれています。" in notes and "〔Fig. 3〕" not in notes and "※（資料外の補足）根拠〔p.2〕" in notes
-    careful = _zemi(tmp_path / "c", "念入り")
-    assert "原稿" in {i for _, i, _ in check_outline.check(careful / "outline.md")}
 
 
 def test_outline_script_checks(tmp_path, monkeypatch):

@@ -304,7 +304,7 @@ def run_budget(work: Path):
     else:
         stage, used = "仕上げ", sum(1 for i, r in enumerate(recs) if not r.get("final") and not build_log.same_as_before(recs, i))
     # 中身が前の回とまったく同じ回（何も直さずにもう一度回した）は数えない。Codex の試しで、仕上げの4回のうち2回がこれだった
-    base = budget.LIGHT_MAKE_DECK if stage == "仕上げ" and budget.light(work) else budget.MAKE_DECK_CAPS[stage]
+    base = budget.STANDARD_MAKE_DECK if stage == "仕上げ" and budget.standard_flow(work) else budget.MAKE_DECK_CAPS[stage]
     c = budget.cap(work, base)   # オプション「回数の上限」（標準・多め・なし）
     return stage, used, (10 ** 6 if c is None else c)
 
@@ -329,14 +329,14 @@ def main(argv=None):
     if used >= cap and "--over" not in argv and not final:
         try:
             import budget
-            light = budget.light(work)
+            standard = budget.standard_flow(work)
         except Exception:
-            light = False
+            standard = False
         print(f"✘ make_deck の上限：{stage}は {cap} 回まで（もう {used} 回回した）。ここで止める。"
               + ("残った ERROR・WARN・✘ を返答に書いて終える（ユーザーが越えてよいと言ったら、メインがあなたに続けて頼む。"
-                 "そのときは --over を付けて、残った所だけ直す）。" if light else
+                 "そのときは --over を付けて、残った所だけ直す）。" if standard else
                  "残った ERROR・WARN・✘ を返答に書いて終える（完成後のレビューが、直すかを決める）。")
-              + ("完成後のレビューのあとの直しには、これとは別に回数がある（許可は要らない）。" if stage == "仕上げ" and not light else "")
+              + ("完成後のレビューのあとの直しには、これとは別に回数がある（許可は要らない）。" if stage == "仕上げ" and not standard else "")
               + "上限のあとに直した所があるなら、確かめるだけの1回（--final）は許可なしで回せる。"
               + "続けるのは、ユーザーが許したときだけ（--over を付ける）" + "（依頼に「質問はせず」とあっても、上限は越えない。止まるのは正しい動き。残った所を報告して終える。越えるのは、ユーザーが上限を越えてよいと言ったときだけ）")
         return 1
@@ -345,7 +345,7 @@ def main(argv=None):
         return 1
     try:   # 担当を起動せずにメインが組んでいたら止める（仕上げは仕上げ役、レビューのあとは仕上げの直しの担当が走らせる）
         import budget
-        solo = budget.solo_problem(work, "仕上げ役|仕上げの直しの担当|軽量の制作の担当")
+        solo = budget.solo_problem(work, "仕上げ役|仕上げの直しの担当|制作の担当")
     except Exception:
         solo = None
     if solo and "--over" not in argv:
@@ -432,7 +432,7 @@ def main(argv=None):
     # 担当2人の回は ERROR 0・✘ 0 で止める。WARN・← は返答に並べるだけ（質問回答のデッキは WARN まで直す）。
     # コミュニケーション講座の試しで、合格のあと WARN を追った3回が新しい ✘・ERROR を生み、制作の担当の読み直しの4割を使った
     try:
-        stop_at_pass = stage == "仕上げ" and budget.light(work)
+        stop_at_pass = stage == "仕上げ" and budget.standard_flow(work)
     except Exception:
         stop_at_pass = False
     # 原稿の色と図の色の食い違い（△）は、標準の流れでも直す：原稿の1語か図の色1つで直り、伏せた採点では2人とも減点した

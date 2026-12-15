@@ -207,7 +207,7 @@ def plan_from_text(text: str, kind: str):
     """{スライド番号: 図の案の一文}。kind="memo"（講座の設計メモ）か "outline"（発表の構成案）。表が無ければ None。"""
     from check_memo import table_rows
     rows = table_rows(text, "図の案") if kind == "memo" else table_rows(text, "構成")
-    if not rows and kind == "memo":   # 5節「図の案」を書かない設計メモ（軽量）：2節の表の「図で見せるもの」の列を図の案として読む（同じ案を2回書かない）
+    if not rows and kind == "memo":   # 5節「図の案」を書かない設計メモ：2節の表の「図で見せるもの」の列を図の案として読む（同じ案を2回書かない）
         rows = table_rows(text, "話の順番")
         if rows:
             i_f = next((k for k, h in enumerate(rows[0]) if "図で見せる" in h), None)

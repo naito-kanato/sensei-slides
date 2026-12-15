@@ -138,13 +138,13 @@ def distance_review(work: Path, kind: str) -> Path:
 
 def distance_stages(work: Path, kind: str) -> list:
     """推論距離の段を通ったか [(済みか, 段, 担当)]：推論距離の担当がレビューの結果を書いた・根の担当がそこに「## 根」の節を書いた。
-    次の担当を決める light_steps と、渡す前の確認 check_done が、この1つの定義を使う。"""
+    次の担当を決める standard_steps と、渡す前の確認 check_done が、この1つの定義を使う。"""
     review = distance_review(work, kind)
     has_roots = review.exists() and bool(re.search(r"^##\s*根\s*$", review.read_text(encoding="utf-8"), re.M))
     return [(review.exists(), "推論距離", "推論距離の担当"), (has_roots, "推論距離の根", "根の担当")]
 
 
-def light_steps(work: Path, kind: str):
+def standard_steps(work: Path, kind: str):
     """講座・発表の回（担当2人）：設計の担当 → 推論距離の担当（戻す穴があれば設計の担当へ）→ 制作の担当 → 渡す前の確認。"""
     import budget
     out = []
@@ -155,15 +155,13 @@ def light_steps(work: Path, kind: str):
 
     w = _shown(work)
     launched = {r.get("role") for r in budget.load(work)}
-    # 前の版の「念入り」の作業フォルダ：設計の担当（軽量の）はまだいないので、続けて頼めない。新しく起動する
-    again = ("設計の担当に続けて頼む（【続けて頼む】。新しく起動しない）" if "軽量の設計の担当" in launched or not budget.old_careful(work)
-             else f"軽量の設計の担当を新しく起動して頼む（`brief.py 軽量の設計の担当 {w}`。前の版の念入りの作業フォルダなので）")
+    again = "設計の担当に続けて頼む（【続けて頼む】。新しく起動しない）"
     plan = work / ("memo.md" if kind == "memo" else "outline.md")
     if not plan.exists():
-        add(False, "設計（軽量）", "まだ")
-        if "軽量の設計の担当" in launched:
-            return out, "軽量：設計の担当が書き終えるのを待つ（終わりの知らせを待つ。コマンドで様子を見ない）"
-        return out, (f"標準：設計の担当1人を起動（`brief.py 軽量の設計の担当 {w}`）。"
+        add(False, "設計", "まだ")
+        if "設計の担当" in launched:
+            return out, "設計の担当が書き終えるのを待つ（終わりの知らせを待つ。コマンドで様子を見ない）"
+        return out, (f"設計の担当1人を起動（`brief.py 設計の担当 {w}`）。"
                      "数字・筋・事実の確かめまで1人で、検査の ✘ 0 まで")
     if kind == "memo":
         import check_memo
@@ -175,7 +173,7 @@ def light_steps(work: Path, kind: str):
     else:
         import check_outline
         bad, todo = _fails(check_outline.check(plan)), []
-    add(not bad and not todo, "設計（軽量）", "；".join(bad[:3]) + (f"（確認がまだの事実 {len(todo)} 行）" if todo else ""))
+    add(not bad and not todo, "設計", "；".join(bad[:3]) + (f"（確認がまだの事実 {len(todo)} 行）" if todo else ""))
     review = distance_review(work, kind)
     holes = returned_holes(review, plan)
     if bad or todo:
@@ -187,7 +185,7 @@ def light_steps(work: Path, kind: str):
             # 推論距離の担当が手当てまで入れる（設計の担当の長い会話を読み直さない）。手当てで出た ✘ もこの担当が直す
             return out, ("推論距離の担当に続けて頼む（【続けて頼む】。新しく起動しない）：" + "；".join(bad[:3])
                          + "（手当ては `guide.py inference-distance 5`。青帯・話の筋を変えないと直らない筋の穴だけは、設計の担当に【続けて頼む】）")
-        return out, ("軽量：" + again + "：" + "；".join(bad[:3])
+        return out, (again + "：" + "；".join(bad[:3])
                      + (f"。確認がまだの事実 {len(todo)} 行をその場で確かめる" if todo else ""))
     build = work / "build.py"
     if holes and not build.exists():   # 推論距離の担当が、事実か筋が要る穴を設計の担当に戻した
@@ -214,14 +212,14 @@ def light_steps(work: Path, kind: str):
     import language
     html = language.sibling(pptx, "slides", "script") if pptx else None
     done = bool(pptx) and _newer(pptx, build) and _newer(work / "render" / "shapes.json", pptx) and _newer(html, pptx)
-    add(done, "制作（軽量）", "" if done else "まだ")
+    add(done, "制作", "" if done else "まだ")
     if not done:
-        if "軽量の制作の担当" in launched:
-            return out, "軽量：制作の担当が書き終えるのを待つ（終わりの知らせを待つ）。担当がもう戻っていて残っているなら、残った所を【続けて頼む】"
+        if "制作の担当" in launched:
+            return out, "制作の担当が書き終えるのを待つ（終わりの知らせを待つ）。担当がもう戻っていて残っているなら、残った所を【続けて頼む】"
         if kind == "outline" and not build.exists() and not leave_outline(work):   # 発表：構成案をユーザーに見せてから組む（オプション「構成案の確認：見せる」）
             return out, ("構成案をユーザーに見せる（最初に筋の表の「対立」「それで」の2行＝問いの深め、次に outline.md の話の順番の表。オプション「構成案の確認：見せる」）。直しは設計の担当に【続けて頼む】（直した枚は script.md の原稿も）。"
-                         f"OK が出たら、制作の担当1人を起動（`brief.py 軽量の制作の担当 {w}`）")
-        return out, (f"軽量：制作の担当1人を起動（`brief.py 軽量の制作の担当 {w}`）。scaffold（設計メモから組む）→ 図 → 残った TODO と原稿 → make_deck（3回まで）→ 原稿HTML")
+                         f"OK が出たら、制作の担当1人を起動（`brief.py 制作の担当 {w}`）")
+        return out, (f"制作の担当1人を起動（`brief.py 制作の担当 {w}`）。scaffold（設計メモから組む）→ 図 → 残った TODO と原稿 → make_deck（3回まで）→ 原稿HTML")
     return out, (f"手順7：制作の担当の返答に make_deck の「渡す前の確認：渡してよい」があれば、そのままユーザーに渡す（check_done は make_deck が最後の回に走らせ済み。"
                  f"返答に無いときだけ python {SKILL}/scripts/check_done.py \"{pptx.as_posix()}\"）。" + handoff_text(work) +
                  "✘ が残ったら（制作の担当が make_deck の上限で止まったとき）、残った所を報告してユーザーに【質問】（越えて直す・このまま受け取る）。"
@@ -331,7 +329,7 @@ def steps_for(work: Path):
     if kind != "answers":
         if kind == "outline" and re.search(r"_\d{2}$", work.name):
             kind = "memo"   # 講座の回（設計メモはまだ）
-        return light_steps(work, kind)
+        return standard_steps(work, kind)
     # ここから下は質問回答のデッキ（references/answer-deck.md）：制作役（と図の担当）→ 仕上げ役 → 完成後のレビュー → 仕上げの直し
     out = []
 
@@ -437,7 +435,7 @@ def course_next(course: Path):
         return lines, f"{w.name} の途中：{steps_for(root / w.name)[1]}"   # その回の次の1手まで（メインが next_step をもう1回呼ばずに済む）
     n = max(int(m[:2]) for m in made) + 1 if made else 1
     w = f"_work/{course.name}_{n:02d}"
-    first = f"軽量の設計の担当を起動（`brief.py 軽量の設計の担当 {w}`）。数字・筋・事実の確かめまで1人で {w}/memo.md を書く"
+    first = f"設計の担当を起動（`brief.py 設計の担当 {w}`）。数字・筋・事実の確かめまで1人で {w}/memo.md を書く"
     if made:
         return lines, f"第{n}回：{first}。設計の前に、前の回のコメント・答え（00_README.md のつまずき一覧）を読む"
     t = readme.read_text(encoding="utf-8")
@@ -485,7 +483,7 @@ START_ASK = {
 START_NEXT = {
     "講座": ("答えがそろったら（聞かない回はすぐ）、地図の担当を【別のエージェント】で起動：依頼は「`python <skill>/scripts/brief.py 地図の担当 <講座名>` を走らせ、出た依頼のとおりに進める」の1行と、"
             "その下の「ユーザーの答え：…」（テーマ・詳しさ・回数・資料・ゴール。講座名は講座フォルダの名前になる）。"),
-    "発表": ("答えがそろったら（聞かない回はすぐ）、設計の担当を【別のエージェント】で起動：依頼は「`python <skill>/scripts/brief.py 軽量の設計の担当 _work/<資料名>` を走らせ、出た依頼のとおりに進める」の1行と、"
+    "発表": ("答えがそろったら（聞かない回はすぐ）、設計の担当を【別のエージェント】で起動：依頼は「`python <skill>/scripts/brief.py 設計の担当 _work/<資料名>` を走らせ、出た依頼のとおりに進める」の1行と、"
             "その下の「ユーザーの答え：…」（詳しさ（段か聞き手の説明）・発表時間・構成案・資料の場所）。"),
 }
 
@@ -536,10 +534,6 @@ def main(argv=None):
     if not p.exists():
         print(f"{p} が無い")
         return 1
-    import budget
-    note = budget.careful_note(p.resolve())   # 前の版の「念入り」の作業フォルダ・講座：標準として読み、1行だけ知らせる
-    if note:
-        print(note)
     if (p / "00_README.md").exists() and not any((p / f).exists() for f in ("outline.md", "memo.md")):
         lines, nxt = course_next(p)
         print("\n".join(lines))

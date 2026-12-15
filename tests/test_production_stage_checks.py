@@ -179,7 +179,7 @@ def test_brief_round_without_error_prints_no_layout_lines():
     assert make_deck.check_lines("4 slides: 0 errors, 0 warnings", [], 0, 0, brief=True) == []
 
 
-def test_last_round_and_careful_runs_show_everything():
-    """最後の回（渡す前の確認を出す回）と念入り・質問回答の回は、今までどおり全部を出す。"""
+def test_last_round_and_answer_runs_show_everything():
+    """最後の回（渡す前の確認を出す回）と質問回答の回は、今までどおり全部を出す。"""
     out = make_deck.check_lines(LAY, NOTES, 1, 2, brief=False)
     assert out[0] == LAY and "△ 原稿の1文の長さ：長い文の中身" in out

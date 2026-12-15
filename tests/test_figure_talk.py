@@ -1,4 +1,4 @@
-"""scaffold.py --light の「原稿は図についてこう言う」：図を描く枚ごとに、その枚の原稿（script.md）のうち図を指す文だけを出す。
+"""scaffold.py --prep の「原稿は図についてこう言う」：図を描く枚ごとに、その枚の原稿（script.md）のうち図を指す文だけを出す。
 
 原稿は設計の担当が図より先に書くので、原稿の「図の左は…、右は…」「赤い棒」「2本の線」と、描いた図が食い違いやすい。
 拾う文（位置・パネル・色・印・数・図の語）、拾わない文（言い回しの中の同じ字・ほかの枚の図・中身の無い「図を見て」）、
@@ -124,14 +124,14 @@ def test_figure_talk_stays_within_the_line_limit(tmp_path):
     assert len(lines) == 2 and lines[0].startswith("図を指す文がある枚：2・3・4") and "番号だけ" in lines[0]
 
 
-def test_light_prints_the_figure_talk_next_to_the_figure_todos(root, tmp_path, capsys):
-    """--light の出力：figs.py の TODO の図のすぐあとに、図を描く枚の原稿の言葉（40行まで）。依頼文と同じ見出しの言葉。"""
+def test_prep_prints_the_figure_talk_next_to_the_figure_todos(root, tmp_path, capsys):
+    """--prep の出力：figs.py の TODO の図のすぐあとに、図を描く枚の原稿の言葉（40行まで）。依頼文と同じ見出しの言葉。"""
     src = root / "examples" / "course" / "_work" / "AI活用講座_01"
     w = tmp_path / "_work" / "AI活用講座_01"
     w.mkdir(parents=True)
     for f in ("memo.md", "memo_review.md", "script.md", "data_1.md"):
         shutil.copy2(src / f, w / f)
-    assert scaffold.main([str(w), "--light"]) == 0
+    assert scaffold.main([str(w), "--prep"]) == 0
     out = capsys.readouterr().out
     head = "===== 図を描く前に：原稿は図についてこう言う"
     assert out.index("===== figs.py の TODO の図") < out.index(head)
@@ -140,5 +140,5 @@ def test_light_prints_the_figure_talk_next_to_the_figure_todos(root, tmp_path, c
     drawn = scaffold.drawn_slides(w)
     for line in sec[1:-1]:
         assert line.startswith("[") and "] 『" in line and int(line[1:line.index("]")]) in drawn
-    brief = (root / "assets" / "briefs" / "軽量の制作の担当.md").read_text(encoding="utf-8")
+    brief = (root / "assets" / "briefs" / "制作の担当.md").read_text(encoding="utf-8")
     assert "原稿は図についてこう言う" in brief
