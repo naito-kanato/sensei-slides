@@ -23,6 +23,7 @@ from __future__ import annotations
 import re
 import sys
 import zipfile
+from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -193,8 +194,127 @@ def talk_minutes(plan_text: str):
     return float(m.group(1)) if m else None
 
 
+@dataclass
+class NotesCtx:
+    """確かめに共通の材料：原稿（枚 → 文）・構成案か設計メモの文・組んだスライドの文字（組む前は None）・言語に合わせた数え方。"""
+    notes: dict
+    plan_text: str
+    slide_texts: dict | None
+    lang: str | None
+    words: bool          # 語で数える言語か
+    unit: str            # 数える単位（字・語）
+    per_min: float       # 1分に読み上げる量
+    sent_max: int        # 1文の長さの目安
+    mins: float | None   # 発表時間（分）。講座は None
+
+    def amount(self, t):   # 原稿の量（字数で見る言語は句読点・空白を除いた字数、ほかは語数）
+        return LG.words(t) if self.words else len(_norm(t))
+
+
+def check_care(c: NotesCtx) -> list:
+    """✘ 手当てで原稿に回すと書いたのに、原稿に無い（無ければ ✔ の1行）。"""
+    items = care_items(c.plan_text)
+    lack = missing_care(c.plan_text, c.notes, c.slide_texts)
+    if lack:
+        return [("✘", "原稿の手当て", "手当てで原稿に回すと書いたのに、原稿に無い：" + "、".join(f"[{n}] {w}" for n, w in lack[:6])
+                 + "（notes.md のその枚に、その言い回し・用語の説明を入れる。言い方を変えたなら、手当ての行も直す）")]
+    if items:
+        return [("✔", "原稿の手当て", f"原稿に回した手当て {len(items)}件が、原稿に入っている")]
+    return []
+
+
+def check_body_care(c: NotesCtx) -> list:
+    """✘ 手当てで本文に入れると書いた中身が、スライドにも原稿にも無い。組んだあと（スライドの文字があるとき）だけ。"""
+    if c.slide_texts is None:   # 組んだあと（make_deck・渡す前の確認）だけ。設計の段の原稿の検査は本文がまだ無い
+        return []
+    gone = missing_body_care(c.plan_text, c.notes, c.slide_texts)
+    if not gone:
+        return []
+    return [("✘", "本文の手当て", "手当てで本文に入れると書いた中身が、スライドにも原稿にも無い："
+             + "、".join(f"[{n}] 「{p}」" for n, p in gone[:6])
+             + "（本文を縮めたときに消したなら、その枚の本文か原稿に1文で戻す。言い方は変えてよい）")]
+
+
+def check_language(c: NotesCtx) -> list:
+    """△ 日本語でない原稿に日本語が残っている枚。"""
+    left = [n for n, t in c.notes.items() if LG.japanese_left(t, c.lang)]
+    if not left:
+        return []
+    return [("△", "原稿の言語", f"{LG.lang_name(c.lang)}の原稿に日本語が残っている枚：" + "・".join(map(str, left[:10]))
+             + "（日本語の語を言うのでなければ、その言語に直す）")]
+
+
+def check_work_memo(c: NotesCtx) -> list:
+    """✘ 読み上げる原稿に作業のメモ（TODO・確認できていません など）が残っている。"""
+    memo = [(n, m.group(0)) for n, t in c.notes.items() for m in [WORK_MEMO.search(t)] if m]
+    if not memo:
+        return []
+    return [("✘", "原稿の作業メモ", "読み上げる原稿に作業のメモが残っている：" + "、".join(f"[{n}] 「{w}」" for n, w in memo[:6])
+             + "（迷った所・確かめたい所は原稿から消し、返答に書く。資料にあるかは資料を開いて確かめる）")]
+
+
+def check_sentence_length(c: NotesCtx) -> list:
+    """△ 1文が長い（字数か語数で sent_max を超える）。"""
+    size = LG.words if c.words else len
+    long = [(n, size(s)) for n, t in c.notes.items() for s in sentences(t) if size(s) > c.sent_max]
+    if not long:
+        return []
+    return [("△", "原稿の1文の長さ", f"{c.sent_max}{c.unit}を超える文：" + "、".join(f"[{n}] {k}{c.unit}" for n, k in long[:6])
+             + "（読み上げで息が続かない。2文に分ける）")]
+
+
+def check_empty_links(c: NotesCtx) -> list:
+    """△ 中身の無いつなぎだけの文（「では次に。」など）。"""
+    empty = [n for n, t in c.notes.items() for s in sentences(t) if EMPTY_LINK.match(s) or EMPTY_LINK_EN.match(s)]
+    if not empty:
+        return []
+    return [("△", "原稿のつなぎ", "中身の無いつなぎだけの文：" + "・".join(map(str, sorted(set(empty))))
+             + "（「では次に」で済ませず、次の枚で何を見るか・なぜそこへ進むかを1文で）")]
+
+
+def check_total_length(c: NotesCtx) -> list:
+    """発表時間があるとき：原稿全体の長さが発表時間に釣り合うか（外れたら △、合えば ✔）。"""
+    if not c.mins:
+        return []
+    total = sum(c.amount("\n".join(sentences(t))) for t in c.notes.values())
+    want = c.mins * c.per_min
+    if abs(total - want) > LEN_TOL * want:
+        return [("△", "原稿の長さ", f"原稿 {total}{c.unit}（読み上げ約 {total / c.per_min:.0f}分）、発表時間 {c.mins:g}分"
+                 f"（目安 {want:.0f}{c.unit} ±{LEN_TOL:.0%}）。{'削る（細部はスライドに無い補足から）' if total > want else '図の読み方・つなぎを足す'}")]
+    return [("✔", "原稿の長さ", f"原稿 {total}{c.unit}（約 {total / c.per_min:.0f}分）、発表時間 {c.mins:g}分")]
+
+
+def check_per_slide(c: NotesCtx) -> list:
+    """△ 1枚あたりの原稿：本文の役割の枚で、発表は目安の半分、講座は床 NOTE_MIN_COURSE に届かない枚。"""
+    import structures
+    kind = "memo" if "話の順番" in c.plan_text else "outline"
+    roles = structures.plan_roles(c.plan_text, kind) or {}
+    body = [n for n, r in roles.items() if r == "本文"]
+    if not body:
+        return []
+    if c.mins:
+        per = c.mins * c.per_min / len(body)
+        low = NOTE_LOW_SHARE * per
+        say = f"{per:.0f}{c.unit}前後"
+    else:   # 講座（AI講義モード）：目安は check_memo.SCRIPT_AIM の1か所から
+        import check_memo
+        r = WORD_RATIO if c.words else 1.0
+        low = round(NOTE_MIN_COURSE * r, -1)
+        say = "〜".join(f"{round(int(x) * r, -1):.0f}" for x in re.findall(r"\d+", check_memo.SCRIPT_AIM)) + c.unit
+    short = [(n, c.amount("\n".join(sentences(c.notes.get(n, ""))))) for n in body]
+    short = [(n, k) for n, k in short if k < low]
+    if not short:
+        return []
+    return [("△", "1枚あたりの原稿", f"目安 {say}に対して少ない枚：" + "、".join(f"[{n}] {k}{c.unit}" for n, k in short[:8])
+             + "（図のどこを見て何が読めるか・具体例・よくある間違い・次の枚へのつなぎを足す）")]
+
+
+CHECKS = (check_care, check_body_care, check_language, check_work_memo, check_sentence_length, check_empty_links,
+          check_total_length, check_per_slide)   # 出す順
+
+
 def check(work: Path, plan_text: str | None = None, slide_texts: dict | None = None, lang: str | None = None):
-    """[(印, 項目, 説明)]。lang を省くと、構成案・設計メモの設定の「言語」（無ければ日本語）。"""
+    """[(印, 項目, 説明)]。lang を省くと、構成案・設計メモの設定の「言語」（無ければ日本語）。確かめは CHECKS の順に1つずつ。"""
     from set_notes import load_notes
     work = Path(work)
     nf = work / "notes.md"
@@ -208,73 +328,9 @@ def check(work: Path, plan_text: str | None = None, slide_texts: dict | None = N
         from slide_profile import read_options
         lang = read_options(plan_text or "").get("言語")
     words = LG.spaced(lang)   # 語で数える言語か
-    unit = LG.script_unit(lang)
-    per_min = LG.per_min(lang)
-    sent_max = SENT_MAX_WORDS if words else SENT_MAX
-
-    def amount(t):   # 原稿の量（字数で見る言語は句読点・空白を除いた字数、ほかは語数）
-        return LG.words(t) if words else len(_norm(t))
-
-    res = []
-    items = care_items(plan_text)
-    lack = missing_care(plan_text, notes, slide_texts)
-    if lack:
-        res.append(("✘", "原稿の手当て", "手当てで原稿に回すと書いたのに、原稿に無い：" + "、".join(f"[{n}] {w}" for n, w in lack[:6])
-                    + "（notes.md のその枚に、その言い回し・用語の説明を入れる。言い方を変えたなら、手当ての行も直す）"))
-    elif items:
-        res.append(("✔", "原稿の手当て", f"原稿に回した手当て {len(items)}件が、原稿に入っている"))
-    if slide_texts is not None:   # 組んだあと（make_deck・渡す前の確認）だけ。設計の段の原稿の検査は本文がまだ無い
-        gone = missing_body_care(plan_text, notes, slide_texts)
-        if gone:
-            res.append(("✘", "本文の手当て", "手当てで本文に入れると書いた中身が、スライドにも原稿にも無い："
-                        + "、".join(f"[{n}] 「{p}」" for n, p in gone[:6])
-                        + "（本文を縮めたときに消したなら、その枚の本文か原稿に1文で戻す。言い方は変えてよい）"))
-    left = [n for n, t in notes.items() if LG.japanese_left(t, lang)]
-    if left:
-        res.append(("△", "原稿の言語", f"{LG.lang_name(lang)}の原稿に日本語が残っている枚：" + "・".join(map(str, left[:10]))
-                    + "（日本語の語を言うのでなければ、その言語に直す）"))
-    memo = [(n, m.group(0)) for n, t in notes.items() for m in [WORK_MEMO.search(t)] if m]
-    if memo:
-        res.append(("✘", "原稿の作業メモ", "読み上げる原稿に作業のメモが残っている：" + "、".join(f"[{n}] 「{w}」" for n, w in memo[:6])
-                    + "（迷った所・確かめたい所は原稿から消し、返答に書く。資料にあるかは資料を開いて確かめる）"))
-    size = LG.words if words else len
-    long = [(n, size(s)) for n, t in notes.items() for s in sentences(t) if size(s) > sent_max]
-    if long:
-        res.append(("△", "原稿の1文の長さ", f"{sent_max}{unit}を超える文：" + "、".join(f"[{n}] {k}{unit}" for n, k in long[:6]) + "（読み上げで息が続かない。2文に分ける）"))
-    empty = [n for n, t in notes.items() for s in sentences(t) if EMPTY_LINK.match(s) or EMPTY_LINK_EN.match(s)]
-    if empty:
-        res.append(("△", "原稿のつなぎ", "中身の無いつなぎだけの文：" + "・".join(map(str, sorted(set(empty))))
-                    + "（「では次に」で済ませず、次の枚で何を見るか・なぜそこへ進むかを1文で）"))
-    mins = talk_minutes(plan_text)
-    if mins:
-        total = sum(amount("\n".join(sentences(t))) for t in notes.values())
-        want = mins * per_min
-        if abs(total - want) > LEN_TOL * want:
-            res.append(("△", "原稿の長さ", f"原稿 {total}{unit}（読み上げ約 {total / per_min:.0f}分）、発表時間 {mins:g}分"
-                        f"（目安 {want:.0f}{unit} ±{LEN_TOL:.0%}）。{'削る（細部はスライドに無い補足から）' if total > want else '図の読み方・つなぎを足す'}"))
-        else:
-            res.append(("✔", "原稿の長さ", f"原稿 {total}{unit}（約 {total / per_min:.0f}分）、発表時間 {mins:g}分"))
-    # 1枚あたりの原稿：本文の役割の枚で、発表は目安の半分、講座は床 NOTE_MIN_COURSE に届かない枚
-    import structures
-    kind = "memo" if "話の順番" in plan_text else "outline"
-    roles = structures.plan_roles(plan_text, kind) or {}
-    body = [n for n, r in roles.items() if r == "本文"]
-    if body:
-        if mins:
-            per = mins * per_min / len(body)
-            low = NOTE_LOW_SHARE * per
-            say = f"{per:.0f}{unit}前後"
-        else:   # 講座（AI講義モード）：目安は check_memo.SCRIPT_AIM の1か所から
-            import check_memo
-            r = WORD_RATIO if words else 1.0
-            low = round(NOTE_MIN_COURSE * r, -1)
-            say = "〜".join(f"{round(int(x) * r, -1):.0f}" for x in re.findall(r"\d+", check_memo.SCRIPT_AIM)) + unit
-        short = [(n, amount("\n".join(sentences(notes.get(n, ""))))) for n in body]
-        short = [(n, k) for n, k in short if k < low]
-        if short:
-            res.append(("△", "1枚あたりの原稿", f"目安 {say}に対して少ない枚：" + "、".join(f"[{n}] {k}{unit}" for n, k in short[:8])
-                        + "（図のどこを見て何が読めるか・具体例・よくある間違い・次の枚へのつなぎを足す）"))
-    return res
+    c = NotesCtx(notes=notes, plan_text=plan_text, slide_texts=slide_texts, lang=lang, words=words, unit=LG.script_unit(lang),
+                 per_min=LG.per_min(lang), sent_max=SENT_MAX_WORDS if words else SENT_MAX, mins=talk_minutes(plan_text))
+    return [row for f in CHECKS for row in f(c)]
 
 
 def main(argv=None):

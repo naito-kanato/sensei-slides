@@ -43,6 +43,7 @@ import sys
 import time
 from collections import Counter
 from contextlib import redirect_stdout
+from dataclasses import dataclass, field
 from pathlib import Path
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -321,13 +322,35 @@ def run_budget(work: Path) -> tuple[str, int, int]:
     return stage, used, (10 ** 6 if c is None else c)
 
 
-def main(argv=None):
-    argv = sys.argv[1:] if argv is None else argv
-    if not argv:
-        print(__doc__)
-        return 1
-    work = Path(argv[0]).resolve()
-    no_render = "--no-render" in argv
+@dataclass
+class Round:
+    """1回の make_deck の材料と結果（gate → build_and_render → collect_checks → report → finish の順に埋まる）。"""
+    work: Path
+    argv: list
+    stage: str
+    used: int
+    cap: int
+    final: bool
+    pptx: Path | None = None
+    out: Path | None = None
+    tool: str = ""
+    lay: str = ""
+    lay_code: int = 0
+    pp_note: list = field(default_factory=list)
+    sheets: list = field(default_factory=list)
+    n_err: int = 0
+    n_warn: int = 0
+    notes: list = field(default_factory=list)
+    n_x: int = 0
+    color_todo: bool = False
+    stop_at_pass: bool = False
+    todo: bool = False
+    last: bool = False
+
+
+def gate(work: Path, argv: list):
+    """組む前に止める所（回数の上限・トークンの上限・--final の使い済み・build.py が無い・担当を起動せずに組んだ）。
+    止めるなら終わりの番号（int）、進むなら Round。"""
     stage, used, cap = run_budget(work)
     tok, tok_note = budget.tokens_guard(work, "--over" in argv)
     if tok:
@@ -357,6 +380,12 @@ def main(argv=None):
     if solo and "--over" not in argv:
         print(solo)
         return 1
+    return Round(work=work, argv=argv, stage=stage, used=used, cap=cap, final=final)
+
+
+def build_and_render(r: Round):
+    """1. 図 → 2. 組む → 3. 描く。止めるなら終わりの番号、進むなら None（r.pptx・r.out・r.tool を埋める）。"""
+    work = r.work
     # 1. 図
     if figs_stale(work):
         code, text = run([sys.executable, "-X", "utf8", "figs.py"], work)
@@ -377,7 +406,7 @@ def main(argv=None):
         return 1
     pptx = Path(m[-1][0])
     print(f"組んだ：{pptx.name}（{m[-1][1]}枚）" + ("" if not lines else "\n  " + "\n  ".join(lines)))
-    if no_render:
+    if "--no-render" in r.argv:
         build_log.append(work, pptx)
         print("描画は省いた（--no-render）。描けるようになったら、もう一度これを走らせる")
         return 0
@@ -389,43 +418,57 @@ def main(argv=None):
     if not ok:
         print("✘ 描けなかった。" + "\n  ".join(bad or ["check_env.py で確かめる"]))
         return 1
-    # 4. 描画の検査（新しい描画で ERROR 0 なら、PowerPoint で1回描いて確かめ、PowerPoint の結果を使う）
+    r.pptx, r.out, r.tool = pptx, out, tool
+    return None
+
+
+def collect_checks(r: Round):
+    """4. 描画の検査（新しい描画で ERROR 0 なら PowerPoint で1回描いて確かめる）・5. 一覧の画像・原稿の確認・構成案どおりか。
+    出すのは report（先に全部を確かめてから出す）。"""
+    pptx, out = r.pptx, r.out
     lay, lay_code = run_layout(out, pptx)
     pp_note = []
-    if tool.startswith("新しい描画") and not re.search(r"\[ERROR\]", lay) and "--no-pp" not in argv \
+    if r.tool.startswith("新しい描画") and not re.search(r"\[ERROR\]", lay) and "--no-pp" not in r.argv \
             and platform.system() == "Windows" and check_env.has_powerpoint():
         lay_pp, code_pp, diffs = verify_and_swap_to_powerpoint(pptx, out, lay)
         if lay_pp is None:
             pp_note = ["△ PowerPoint で確かめられなかった（新しい描画の結果のまま進める）：" + " / ".join(diffs[:2])]
         else:
             lay, lay_code = lay_pp, code_pp
-            tool = "新しい描画で ERROR 0 → PowerPoint で確かめた"
+            r.tool = "新しい描画で ERROR 0 → PowerPoint で確かめた"
             pp_note = (["PowerPoint と新しい描画が食い違った所（検査は PowerPoint の結果を使う）："] + ["  " + d for d in diffs]) if diffs \
                 else ["PowerPoint で確かめた：新しい描画と同じ判定"]
     # 5. 一覧の画像（PowerPoint で確かめた回は、PowerPoint の画像で）
     with redirect_stdout(io.StringIO()):   # 出すのは画像の名前だけ（下の行で出す）。失敗は例外のまま見える
         grid.main(str(out), str(out / "grid"), cols=2, per=6, tw=800)
-    sheets = sorted(out.glob("grid-*.jpg"))
-    n_err = len(re.findall(r"\[ERROR\]", lay))
-    n_warn = len(re.findall(r"\[WARN\]", lay))
+    r.sheets = sorted(out.glob("grid-*.jpg"))
+    r.lay, r.lay_code, r.pp_note = lay, lay_code, pp_note
+    r.n_err = len(re.findall(r"\[ERROR\]", lay))
+    r.n_warn = len(re.findall(r"\[WARN\]", lay))
     # 先に全部を確かめてから出す（標準の途中の回は、直す所の中身と直さない所の数だけを出すので、最後の回かを先に決める）
     try:
         texts, unread = check_notes.slide_texts(pptx), []
     except check_notes.UNREADABLE as e:   # 本文の手当ての確かめは黙って省かない：省いたと △ で出す
         texts, unread = None, [("△", "本文の手当て", f"pptx の文字を読めず、確かめなかった（{type(e).__name__}: {e}）")]
-    notes = [(mk, item, msg) for mk, item, msg in check_notes.check(work, slide_texts=texts) if mk in ("✘", "△")] + unread
+    notes = [(mk, item, msg) for mk, item, msg in check_notes.check(r.work, slide_texts=texts) if mk in ("✘", "△")] + unread
     notes += flow_rows(pptx)
     # 構成案・設計メモどおりに組んだか（渡す前の確認と同じ項目。仕上げの1周目で気づけるように）
     PLAN_ITEMS = ("役割と結論", "図の案どおりか", "図の無いスライド", "本文の形", "流れ図の数", "スライドの型",
                   "原稿と図の色", "青帯の言い直し")   # 原稿の「赤い棒」が画面では青い、を組んだその場で直せるように（check_colors.py）
     try:
-        plan_rows = [(mk, item, msg) for mk, item, msg in check_done.check(pptx, work, record=False)
+        plan_rows = [(mk, item, msg) for mk, item, msg in check_done.check(pptx, r.work, record=False)
                      if item in PLAN_ITEMS and mk in ("✘", "△")]
     except Exception as e:   # 確認が動かなくても組んだ結果は出す（種類を問わず。黙らずに △ で出す）
         plan_rows = [("△", "構成案どおりか", f"確かめられなかった（{type(e).__name__}: {e}）")]
     notes += plan_rows
-    n_x = sum(mk == "✘" for mk, _, _ in notes)
-    runs = build_log.append(work, pptx, n_err, n_warn, n_x, final=final)
+    r.notes = notes
+    r.n_x = sum(mk == "✘" for mk, _, _ in notes)
+
+
+def report(r: Round):
+    """組みの記録に1行足し、最後の回かを決めて、検査の結果を出す（標準の途中の回は直す所の中身と直さない所の数だけ）。"""
+    work, lay = r.work, r.lay
+    runs = build_log.append(work, r.pptx, r.n_err, r.n_warn, r.n_x, final=r.final)
     recs = build_log.load(work)
     same = bool(recs) and build_log.same_as_before(recs, len(recs) - 1)
     changed = []
@@ -433,36 +476,41 @@ def main(argv=None):
         a, b = recs[-2]["sig"], recs[-1]["sig"]
         changed = [k + 1 for k in range(max(len(a), len(b))) if k >= len(a) or k >= len(b) or a[k] != b[k]]
     if same:
-        used -= 1   # 下の「n 回目」の表示も数えない
+        r.used -= 1   # 下の「n 回目」の表示も数えない
     # 担当2人の回は ERROR 0・✘ 0 で止める。WARN・← は返答に並べるだけ（質問回答のデッキは WARN まで直す）。
     # コミュニケーション講座の試しで、合格のあと WARN を追った3回が新しい ✘・ERROR を生み、制作の担当の読み直しの4割を使った
-    stop_at_pass = stage == "仕上げ" and budget.standard_flow(work)
+    r.stop_at_pass = r.stage == "仕上げ" and budget.standard_flow(work)
     # 原稿の色と図の色の食い違い（△）は、標準の流れでも直す：原稿の1語か図の色1つで直り、伏せた採点では2人とも減点した
-    color_todo = any(item == "原稿と図の色" and mk == "△" for mk, item, _ in notes)
-    todo = n_err or n_x or color_todo or (not stop_at_pass and (n_warn or "←" in lay))
-    last = final or not todo or used + 1 >= cap
-    print(f"描いた（{tool}）：一覧の画像 {len(sheets)}枚（{', '.join(s.name for s in sheets)}）")
-    for line in pp_note:
+    r.color_todo = any(item == "原稿と図の色" and mk == "△" for mk, item, _ in r.notes)
+    r.todo = r.n_err or r.n_x or r.color_todo or (not r.stop_at_pass and (r.n_warn or "←" in lay))
+    r.last = r.final or not r.todo or r.used + 1 >= r.cap
+    print(f"描いた（{r.tool}）：一覧の画像 {len(r.sheets)}枚（{', '.join(s.name for s in r.sheets)}）")
+    for line in r.pp_note:
         print(line)
     # 標準の途中の回（直すのは ERROR・✘・△「原稿と図の色」だけ）は、直さない WARN・←・ほかの △ を数だけにする。中身は最後の回に1回だけ
-    for line in (check_lines_brief if stop_at_pass and not last else check_lines)(lay, notes, n_err, n_warn):
+    for line in (check_lines_brief if r.stop_at_pass and not r.last else check_lines)(lay, r.notes, r.n_err, r.n_warn):
         print(line)
     if changed:   # 画像はこの枚だけを見る（一覧の grid を毎回開くと、開いた画像が会話に残って読み直される）
         print("前の回から変わった枚：" + "・".join(map(str, changed))
               + "（見るのは " + "・".join(f"render/slide-{n:02d}.png" for n in changed[:6]) + ("…" if len(changed) > 6 else "") + " だけ）")
     if same:
         print("（前の回とスライドの中身がまったく同じ：何も直していない。回数には数えないが、直してから回す）")
-    if final:
+    if r.final:
         print("（最後の確かめ：回数に数えない。ここで直したら、もう確かめられない。残った所は返答に書く）")
-    if runs > 6 and (n_err or n_warn or n_x):
+    if runs > 6 and (r.n_err or r.n_warn or r.n_x):
         print(f"△ make_deck は {runs} 回目。出た所を1回で全部直す（直す前に、上の一覧を全部読んでから手を付ける）。"
               "同じ枚が何度も出るなら、本文を削るか図を小さくするなど、形を変える")
-    if last:
+
+
+def finish(r: Round) -> int:
+    """最後の回なら原稿HTML（notes_html.py）と渡す前の確認まで。最後に1行（数と次にやること）。終わりの番号を返す。"""
+    pptx, lay = r.pptx, r.lay
+    if r.last:
         code, text = run([sys.executable, "-X", "utf8", str(HERE / "notes_html.py"), str(pptx)], pptx.parent)
         saved = re.findall(r"saved (.+?\.html)", text)
         if code == 0 and saved:   # 原稿HTMLができたら、渡す前の確認まで続けて（担当が別に呼ぶ1回を省く）
             try:
-                rows = check_done.check(pptx, work, record=True)
+                rows = check_done.check(pptx, r.work, record=True)
                 bad_ = [(mk, item, msg) for mk, item, msg in rows if mk == "✘"]
                 for mk, item, msg in bad_[:6]:
                     print(f"渡す前の確認 ✘ {item}：{msg[:160]}")
@@ -472,19 +520,35 @@ def main(argv=None):
         print(f"原稿HTML：作った（{Path(saved[-1]).name}）" if code == 0 and saved
               else "✘ 原稿HTMLが作れなかった：" + " / ".join(short(text, 3) or text.strip().splitlines()[-3:])
               + f"（python {HERE.as_posix()}/notes_html.py \"{pptx.name}\" を単独で走らせる）")
-    if todo:
-        nxt = ("上に出た ERROR・✘" + ("・△「原稿と図の色」" if color_todo else "")
+    if r.todo:
+        nxt = ("上に出た ERROR・✘" + ("・△「原稿と図の色」" if r.color_todo else "")
                + " を**全部**直してから、もう一度だけ make_deck.py（1か所ずつ回さない。WARN・← は直さなくてよい：標準の流れは ERROR 0・✘ 0 で止める）"
-               if stop_at_pass else
+               if r.stop_at_pass else
                "上に出た所を**全部**（ERROR・WARN・←・✘、直せる △ も）直してから、もう一度だけ make_deck.py（1か所ずつ回さない）")
-    elif stop_at_pass:
+    elif r.stop_at_pass:
         nxt = ("できあがり。ここで止めて返答を書く（WARN・← は直さず、返答に1行ずつ並べる。直すかはユーザーが決める）"
-               if (n_warn or "←" in lay) else "できあがり。ここで止めて返答を書く")
+               if (r.n_warn or "←" in lay) else "できあがり。ここで止めて返答を書く")
     else:
         nxt = "完成後のレビュー（手順5b。レビュー担当には render/grid-*.jpg を見せる）"
-    print(f"\n=> ERROR {n_err}・WARN {n_warn}・原稿と構成案どおりか ✘ {n_x}・△ {len(notes) - n_x}（{stage} {used + 1}/{cap} 回目"
-          + ("。完成後のレビューのあとの直しは別に数える" if stage == "仕上げ" else "") + f"）。次：{nxt}")
-    return 1 if (n_err or n_x or lay_code) else 0
+    print(f"\n=> ERROR {r.n_err}・WARN {r.n_warn}・原稿と構成案どおりか ✘ {r.n_x}・△ {len(r.notes) - r.n_x}（{r.stage} {r.used + 1}/{r.cap} 回目"
+          + ("。完成後のレビューのあとの直しは別に数える" if r.stage == "仕上げ" else "") + f"）。次：{nxt}")
+    return 1 if (r.n_err or r.n_x or r.lay_code) else 0
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv:
+        print(__doc__)
+        return 1
+    r = gate(Path(argv[0]).resolve(), argv)
+    if isinstance(r, int):
+        return r
+    code = build_and_render(r)
+    if code is not None:
+        return code
+    collect_checks(r)
+    report(r)
+    return finish(r)
 
 
 if __name__ == "__main__":
