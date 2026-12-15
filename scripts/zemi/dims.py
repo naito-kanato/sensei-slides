@@ -159,7 +159,7 @@ def _recolor_slide_number(layout, pal: dict):
 
 def body_area(style: dict) -> dict:
     """構造の本文の場所（in）：テンプレートの .json の area に既定を補ったもの。結論の囲みの構造（box）では囲みの上で切る。
-    Deck と check_layout.py（構造に合わせた検査）が同じ値を使うように、ここで1か所にまとめる。"""
+    Deck と check_layout/（構造に合わせた検査）が同じ値を使うように、ここで1か所にまとめる。"""
     area = {"x": BODY_X, "top": 1.9, "right": SLIDE_W - BODY_X, "bottom": CONTENT_BOTTOM,
             "heading": HEADING_POS, "fig_x": 7.6, **style.get("area", {})}
     if style.get("conclusion", "band") == "box":

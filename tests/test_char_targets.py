@@ -1,4 +1,4 @@
-"""字数の目安の一致：本文の字数の目安（発表・講座の1枚の「N〜M字」）は、check_layout.py の定数（TALK_AMOUNT・COURSE_AMOUNT の
+"""字数の目安の一致：本文の字数の目安（発表・講座の1枚の「N〜M字」）は、check_layout/settings.py の定数（TALK_AMOUNT・COURSE_AMOUNT の
 TEXT_AIM）を正とする。目安は SKILL.md・references・依頼文・雛形・検査の文の何か所にも書いてあり、何度か変えたので、
 書いた所が定数とずれていないかを見る。
 
@@ -120,7 +120,7 @@ def test_text_targets_match_constants():
     answers = {aim(text) for _, _, text in found["answer"]}
     if len(answers) > 1:
         bad += [f"{p}:{i}: {text}（質問回答デッキの目安が、書いた所でそろっていない）" for p, i, text in found["answer"]]
-    assert not bad, "本文の字数の目安が check_layout.py の定数とずれている：\n" + "\n".join(bad)
+    assert not bad, "本文の字数の目安が check_layout/settings.py の定数とずれている：\n" + "\n".join(bad)
 
 
 def test_amount_constants_in_order():

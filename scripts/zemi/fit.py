@@ -312,7 +312,7 @@ _RULES: dict = {}
 
 
 def _rule(name: str):
-    """描画の検査（check_layout.py）の基準の値（下端の許し・図との間隔・箱の決まりなど）。二重に持たないように、検査のものを読む。"""
+    """描画の検査（check_layout/）の基準の値（下端の許し・図との間隔・箱の決まりなど）。二重に持たないように、検査のものを読む。"""
     if name not in _RULES:
         import check_layout
         _RULES[name] = getattr(check_layout, name)

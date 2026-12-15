@@ -70,7 +70,7 @@ def box(name, left, top, width, height, text="", size=20, ph=None, type_=17):
 
 
 def layout(tmp_path, capsys, monkeypatch, body, head="● How to Decide", lang="英語"):
-    monkeypatch.setattr(cl, "LANG", cl.LANG)   # main が変える言語を、テストのあとに戻す
+    monkeypatch.setattr(cl.cfg, "LANG", cl.cfg.LANG)   # main が変える言語（cfg の1か所）を、テストのあとに戻す
     shapes = [box("Title 1", 40, 20, 600, 60, "Rules", size=44, ph=cl.PH_TITLE, type_=14),
               box("見出し", 40, 90, 600, 40, head, size=24), box("TextBox 2", 72, 140, 400, 200, body)]
     f = tmp_path / "shapes.json"

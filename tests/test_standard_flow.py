@@ -140,7 +140,7 @@ def test_opening_mystery_points_to_the_surprise():
 def test_quoted_speech_is_not_prose():
     """会話の例（かぎかっこの中）と、動詞の形の名前を＋で並べた行は、文章調・動詞止めに数えない。"""
     import check_layout as c
-    c.LANG = "ja"
+    c.cfg.LANG = "ja"
     assert not c.SENTENCE_END.search(c.unquoted("例：「趣味は？」「映画です」"))
     assert c.SENTENCE_END.search(c.unquoted("話が止まってしまいます"))
     assert c.unquoted("「すごい！」") == ""
