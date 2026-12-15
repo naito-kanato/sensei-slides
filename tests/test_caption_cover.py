@@ -1,4 +1,4 @@
-"""図の注記が図の左へ伸びないこと、表紙の長い題が幅に入るまで小さくなること（zemi.py）。"""
+"""図の注記が図の左へ伸びないこと、表紙の長い題が幅に入るまで小さくなること（zemi/）。"""
 from pptx import Presentation
 
 import figkit

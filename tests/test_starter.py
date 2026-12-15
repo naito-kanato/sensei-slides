@@ -26,7 +26,7 @@ def test_starter_zip_has_everything(tmp_path):
     assert not any("スライド作業フォルダ" in n for n in names)              # フォルダで包まない（解凍で二重にならない）
     for d in (".agents/skills", ".claude/skills"):
         assert f"{d}/sensei-slides/SKILL.md" in names
-        assert f"{d}/sensei-slides/scripts/zemi.py" in names
+        assert f"{d}/sensei-slides/scripts/zemi/__init__.py" in names
         assert f"{d}/sensei-slides/scripts/MANIFEST.txt" in names
         assert not any(n.startswith(f"{d}/sensei-slides/tools/") for n in names)   # 配る側の道具は入れない
     assert f".codex/rules/sensei-slides.rules" in names

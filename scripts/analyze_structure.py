@@ -55,7 +55,7 @@ def slide_forms(slide, W, H):
     if len(re.sub(r"\s", "", body)) < 15:
         return None
     paras = [p for s in texts for p in s.text_frame.paragraphs if p.text.strip()]
-    found = set(detect_forms(slide))          # zemi.py の部品で作ったデッキ（部品の名前）
+    found = set(detect_forms(slide))          # zemi/ の部品で作ったデッキ（部品の名前）
     if any(p.text.strip().startswith(("⇒", "→", "⇨")) for p in paras):
         found.add("帰結")
     if any(re.search(r"[：:]\s*$", p.text.strip()) for p in paras) or any(

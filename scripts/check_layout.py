@@ -35,7 +35,7 @@ render_check_py.py（PowerPoint を使わない描画。"engine": "python"）の
 **ERROR 0 は「収まっている」という意味でしかない。** 一覧の値を目安（80〜120字、講座は 100〜150字・図の横は1行20字・間隔 0.4 in 以上・縮尺 1.0）に
 寄せるところまでが描画確認（過去の質問回答デッキで、文章調・1行23〜26字のまま上限に収まるのを合格扱いにした反省）。
 
-図の注目点に重ねる輪（zemi.py の s.oval、名前「注目の輪」）は図と重なるのが役目なので、重なり検査から外す。
+図の注目点に重ねる輪（zemi/ の s.oval、名前「注目の輪」）は図と重なるのが役目なので、重なり検査から外す。
 
 文字量は「本文のテキストボックス」（18pt以上。●見出し・タイトル・青帯・表のセル・小さな注記は除く）で数える。
 図の縮尺は pptx を python-pptx で開き、画像のピクセル数と dpi から「描いた幅」を出して「置いた幅」と比べる
@@ -962,8 +962,8 @@ RIGHT_TOL = 0.03 * PT        # 右の許し（右はページの余白 0.4 in �
 PAGE_MARGIN = 0.4 * PT       # 四辺の余白の目安（make_templates.py の構造はこれに合わせてある）
 TOUCH = 2.0                  # 飾り・見出しの領域との重なりを数える下限 (pt)。接しているだけは数えない
 NUM_CONTRAST_MIN = 3.0       # ページ番号（12pt の灰色）と下の地の明暗差の下限
-HEADER_SHAPES = ("見出し", "結論の一文", "結論の線", "章のナビ")   # zemi.py が上の見出しの領域に置く図形（Deck.HEADER_NAMES と同じ）
-NAV_BOTTOM = 0.46 * PT       # 章のナビの行の下端（zemi.py の _draw_nav：y 0.08 + 高さ 0.38 in）
+HEADER_SHAPES = ("見出し", "結論の一文", "結論の線", "章のナビ")   # zemi/deck.py が上の見出しの領域に置く図形（Deck.HEADER_NAMES と同じ）
+NAV_BOTTOM = 0.46 * PT       # 章のナビの行の下端（zemi/deck.py の _draw_nav：y 0.08 + 高さ 0.38 in）
 try:
     from zemi import BOX_TOP as _BOX_TOP, MESSAGE_POS as _MESSAGE_POS
 except ImportError:   # 単体で写して使うとき
@@ -1333,7 +1333,7 @@ def template_checks(items, g, area, conclusion, W, H, band_top, inks=(), right_t
                 r = rect_of(s)
                 if s.get("text") and r[0] < d["rect"][2] - TOUCH < r[2] - TOUCH:
                     msgs.append(("ERROR", f"表紙の文が「{d['name']}」の縁をまたぐ: {label(s)}"
-                                          " → 題は柱の右の白い所の中央に（zemi.py の title_slide は柱を避けて置く）"))
+                                          " → 題は柱の右の白い所の中央に（zemi/deck.py の title_slide は柱を避けて置く）"))
 
     # 4. 高さ：タイトル・結論の一文がそれぞれの場所に収まり、上の見出しの領域が本文の上端より上で終わる
     if content and title and g["title"] and title.get("text") and title["lines"] <= title["paras"]:   # 折り返しは上の検査が出す
@@ -1385,12 +1385,12 @@ def template_checks(items, g, area, conclusion, W, H, band_top, inks=(), right_t
             c = contrast(col, d["fill"])
             if c < NUM_CONTRAST_MIN:
                 msgs.append(("WARN", f"ページ番号の文字（#{col}）が下の「{d['name']}」（#{d['fill']}）に埋もれる（明暗差 {c:.1f}:1）"
-                                     " → テンプレートのページ番号の色を地に合わせる（make_templates.py の sldnum_style・zemi.py の recolor）"))
+                                     " → テンプレートのページ番号の色を地に合わせる（make_templates.py の sldnum_style・zemi/dims.py の recolor）"))
     return msgs, edge
 
 
 def unit_msgs(items):
-    """文の塊の数の ERROR・WARN（[(印, 文)]）。描画の検査（main）と、組む時点の zemi.py（Deck.save）が同じ基準で使う。"""
+    """文の塊の数の ERROR・WARN（[(印, 文)]）。描画の検査（main）と、組む時点の zemi/deck.py（Deck.save）が同じ基準で使う。"""
     nu = text_units(items)
     if nu >= UNITS_MAX:
         return [("ERROR", f"文の塊が多い（{nu} つ。{UNITS_WARN - 1}つまで、多くて{UNITS_WARN}つ）"
@@ -1403,7 +1403,7 @@ def unit_msgs(items):
 
 def box_msgs(items, W, band_top):
     """箱の型の枚の ERROR（箱が小さい・箱の図のまわりが空いている・比較の列が短い）。items は1枚の図形の行（shapes.json の形）。
-    描画の検査（main）と、組む時点の zemi.py（Deck.save）が同じ基準で使う。"""
+    描画の検査（main）と、組む時点の zemi/deck.py（Deck.save）が同じ基準で使う。"""
     msgs = []
     if not any((s.get("name") or "").startswith(BOX_NAMES) for s in items):
         return msgs
@@ -1720,7 +1720,7 @@ def main(path, pptx_path=None, template=None, lang=None, brief=False):
             low = max((rect_of(s)[3] for s in items if s.get("ph") is None and s.get("name") not in ("見出し", "章のナビ")), default=0)
             if low and band_top - low > EMPTY_BELOW_NOBAND:
                 msgs.append(("WARN", f"下が空いている（本文の下端 {low / PT:.2f}in、ページの下まで {(band_top - low) / PT:.1f}in。帯の無い構造）"
-                                     " → 図を縦に大きく描くか、本文の行間を広げる。zemi.py は帯の無い構造で本文を縦の中央に寄せるが、"
+                                     " → 図を縦に大きく描くか、本文の行間を広げる。zemi/ は帯の無い構造で本文を縦の中央に寄せるが、"
                                      "それでも空くなら中身が足りない（2枚を1枚にまとめるか、図・例を足す）"))
         # 図の大きさ：枠ではなく、描いてある範囲で測る（細い線1本・小さな箱2つの図を、大きな枠に置いて通していた反省）
         parts = [f for f in figs if f["top"] < band_top - 10 and f.get("name") != "青帯"]

@@ -235,7 +235,7 @@ YES_NO = {"日本語": ("はい", "いいえ"), "英語": ("Yes", "No"), "中国
 
 # ---- 並べる項目の形（英語だけ）。日本語の体言止めに当たる、英語のスライドの決まり：並べる項目の形をそろえる
 # （全部を名詞句に、手順なら全部を命令形に。名詞句と文、命令形と名詞句、-ing と名詞句を1つのリストに混ぜない）。
-# 組んだ pptx では「1項目の折り返し」と「次の項目」が区別できないので、zemi.py が項目のリストを受け取った所で見る。
+# 組んだ pptx では「1項目の折り返し」と「次の項目」が区別できないので、zemi/ が項目のリストを受け取った所で見る。
 AUX = re.compile(r"\b(is|are|was|were|isn't|aren't|wasn't|weren't|can|cannot|can't|could|will|won't|would|should|must|"
                  r"has|have|had|hasn't|haven't|does|do|did|doesn't|don't|didn't|may|might)\b", re.I)
 VERBS = set("""add adjust apply ask assume avoid build calculate choose cite collect combine compare compute confirm consider

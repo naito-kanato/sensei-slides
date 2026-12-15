@@ -121,7 +121,7 @@ def test_try_one_part_reports_plan_checks(work, capsys):
 
 
 def test_card_lists_every_part_in_skeleton(work):
-    """骨組みに出てくる部品は、全部カードに書き方がある（無いと書き手が zemi.py を読みに行く）。"""
+    """骨組みに出てくる部品は、全部カードに書き方がある（無いと書き手が zemi/ を読みに行く）。"""
     import re
     for c in (work / "cards").glob("[0-9][0-9].md"):
         t = c.read_text(encoding="utf-8")

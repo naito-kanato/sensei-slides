@@ -1,4 +1,4 @@
-"""スライドの型の部品（zemi.py）と、型の見分け・単調さの確認（figplan.py）。"""
+"""スライドの型の部品（zemi/）と、型の見分け・単調さの確認（figplan.py）。"""
 from pptx import Presentation
 
 import figkit

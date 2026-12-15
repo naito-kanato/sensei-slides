@@ -115,7 +115,7 @@ def context(dirs, root):
     src = sources(dirs)
     worker = [(p, text_lines(p)) for p in [root / "SKILL.md", *sorted((root / "references").glob("*.md")),
                                            *sorted((root / "assets" / "briefs").glob("*.md"))]]
-    worker += [(p, py_strings(p)) for p in sorted((root / "scripts").glob("*.py"))]
+    worker += [(p, py_strings(p)) for p in sorted((root / "scripts").rglob("*.py"))]
     templates = [(p, text_lines(p)) for p in sorted((root / "assets").glob("*/*.md")) if p.parent.name not in ("briefs", "claude")]
     groups = {}                                       # 見本は .md・.py をまるごと（担当が形を見るために読む）。言語違い（zemi と zemi_en）は1つの組
     for p in sorted((root / "examples").rglob("*")):

@@ -6,7 +6,7 @@ AI の判断を入れずに、毎回同じ結果になるように、python-pptx
 値は「実際のスライドで一番多いもの」を基本にし、スライドに無いものはマスター・レイアウト・テーマから取る。
 「目安」の列は、研究発表・スライドデザインの手引きの値（下の出典）。外れていても直さずに、元のスライドの好みとして扱う
 （ユーザーに伝えるだけ。直すかはユーザーが決める）。
-表のあとに、zemi.py に渡す見た目の設定（テンプレートの横に置く .json：色・見出しの印・まとめの帯の寄せ）を出す。
+表のあとに、zemi/ に渡す見た目の設定（テンプレートの横に置く .json：色・見出しの印・まとめの帯の寄せ）を出す。
 
 目安の出典（2026-11 に読んだもの）：
   伝わるデザイン（tsutawarudesign.com：レイアウト・文字組み・配色・フォント・箇条書き）
@@ -460,7 +460,7 @@ def analyze(path):
     ncol = len([c for c, n in text_colors.items() if n >= 2])
     row("手引きと比べる", "色の数", f"文字 {ncol} 色・塗り {len(fills)} 色", "2回以上使われた文字の色と、塗りの色の数", "背景・文字・主色・強調の 3〜4 色")
 
-    # zemi.py に渡す見た目の設定
+    # zemi/ に渡す見た目の設定
     accent = theme.get("accent1")
     if body_color:
         style["colors"]["TEXT"] = body_color
@@ -489,7 +489,7 @@ def print_report(res):
     print("| 分類 | 項目 | 値 | 目安 | 測り方 |\n|---|---|---|---|---|")
     for r in res["rows"]:
         print(f"| {r['分類']} | {r['項目']} | {r['値']} | {r.get('目安', '')} | {r['測り方']} |")
-    print("\nzemi.py に渡す見た目の設定（テンプレートの横の .json）：")
+    print("\nzemi/ に渡す見た目の設定（テンプレートの横の .json）：")
     print(json.dumps(res["style"], ensure_ascii=False, indent=2))
 
 

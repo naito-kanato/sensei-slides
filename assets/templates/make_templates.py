@@ -5,7 +5,7 @@
 
 テンプレートは「構造」（タイトルの置き方・結論の置き場・本文の場所と割合）で分け、色は「配色」で変える。
 どの構造にも標準の配色があり、`deck_options(P, color="深緑")` か設定の一覧の「色」で別の配色にできる。
-マスター・レイアウトの飾りの図形は名前に役割（{main} {accent} {tint} {band_bg}）を付けてあり、zemi.py が配色を差し替える。
+マスター・レイアウトの飾りの図形は名前に役割（{main} {accent} {tint} {band_bg}）を付けてあり、zemi/ が配色を差し替える。
 構造は、研究発表のデッキと公開されているフリーのテンプレート（研究発表用・論文発表用）の形から、研究発表に合うものを選んで白紙から作った。
 どれも白地で、研究発表のデザインの手引きの目安に合わせた：本文 20 pt、文字と背景の明暗差 4.5:1 以上、四辺の余白 0.4 in 以上。
 ライセンスはこのリポジトリと同じ（MIT）。作り直したら tests/update_manifest.py で部品の指紋も作り直す。
@@ -20,7 +20,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches
 
 W, H = Inches(13.333), Inches(7.5)
-BAND_TOP = Inches(6.76)       # 下のまとめの帯（zemi.py の BAND_TOP と同じ）
+BAND_TOP = Inches(6.76)       # 下のまとめの帯（zemi/dims.py の BAND_TOP と同じ）
 NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"'
 
 # ---- 配色（役割 → 色）。main：主色（見出し・帯）、accent：差し色（●・線）、ink：本文、emph：強調、pale：薄い主色の塗り、
@@ -53,7 +53,7 @@ for _p in PALETTES.values():
     _p.setdefault("rule", "D0D0D0")   # 本文と見出しを分ける細い線
 
 # ---- 構造。title：タイトルの位置・大きさ・色の役割、deco：マスターの飾り、band：下の帯（無ければ None）、
-#      conclusion：結論の置き場（zemi.py）、area：本文の場所（in）。番号は下の ORDER（見やすさの順。1 が既定）
+#      conclusion：結論の置き場（zemi/）、area：本文の場所（in）。番号は下の ORDER（見やすさの順。1 が既定）
 STRUCTURES = [
     dict(label="下の帯", palette="青", mark="●",
          desc="左上の縦棒とタイトル、下の帯に結論の1行（ゼミの基本の形）",
@@ -150,7 +150,7 @@ def label(id_, name, x, y, w, h, color, text, text_color="FFFFFF", size=1600):
 
 
 def deco(tree, items, pal, start=90):
-    """飾りの図形を、名前に役割を付けて後ろに置く（zemi.py が {role} を見て配色を差し替える）。"""
+    """飾りの図形を、名前に役割を付けて後ろに置く（zemi/ が {role} を見て配色を差し替える）。"""
     for k, (name, x, y, w, h, role) in enumerate(items):
         behind(tree, rect(start + k, f"{name} {{{role}}}", inch(x), inch(y), inch(w), inch(h), pal[role]))
 
@@ -280,12 +280,12 @@ def contrast(c1, c2):
 
 
 def tag_text(pal):
-    """「まとめ」の札（差し色の地）の文字色：白か主色の、明暗差の大きいほう。zemi.py の recolor も同じ決め方。"""
+    """「まとめ」の札（差し色の地）の文字色：白か主色の、明暗差の大きいほう。zemi/dims.py の recolor も同じ決め方。"""
     return max(("FFFFFF", pal["main"]), key=lambda c: contrast(c, pal["accent"]))
 
 
 def colors_of(pal):
-    """zemi.py の C の名前へ。"""
+    """zemi/dims.py の C の名前へ。"""
     return {"TEXT": pal["ink"], "RED": pal["emph"], "BULLET": pal["bullet"], "BAND": pal["main"], "ARROW": pal["arrow"],
             "PALE": pal["pale"], "LIGHT": pal["light"], "CONCLUDE": pal["conclude"], "ACCENT": pal["accent"], "TINT": pal["tint"]}
 
@@ -307,7 +307,7 @@ def sldnum_style(ltree, color):
 def content_layout(lay, st, pal):
     tree = lay.shapes._spTree
     b = st["band"]
-    if b is None:   # 帯の無い構造：まとめの帯の枠を作らない（結論は zemi.py が置く）
+    if b is None:   # 帯の無い構造：まとめの帯の枠を作らない（結論は zemi/ が置く）
         sldnum_style(tree, "8C8C8C")
         return
     left = {"tag": Inches(1.75)}.get(b, Inches(0.4))

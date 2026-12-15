@@ -234,7 +234,7 @@ AI は自分の知識で穴を埋めて「分かる」と言ってしまうた�
 | `references/course.md` | 講座の手順（ヒアリング・地図・設計メモ・レビュー・コメントから次の回へ） |
 | `references/` | ほかに、書式ガイド・図のガイド・レビューの手順と雛形・構成案と図の実例と、ときどき使う流れ（コメントへの答えとスライドの回答デッキ `answer-deck.md`・続きもの `series.md`・テンプレートを作る `templates.md`） |
 | `assets/` | スライドのテンプレート、講座の README と設計メモの雛形、配布の一式の準備のスクリプト 準備.bat・.sh（`assets/starter/`）、Codex の決まり（`assets/codex/`） |
-| `scripts/` | `zemi.py`（スライドの部品）、`figkit.py`・`figlib.py`（図）、`check_layout.py`・`render_check_py.py`・`render_check.ps1`（描画検査）、`notes_html.py`（原稿のページ）、`comments_read.py`（コメントの読み込み）・`answers_add.py`（答えを原稿のページのサイドバーに入れる）・`live_server.py`・`live_wait.py`（ページを開いたまま答える）ほか |
+| `scripts/` | `zemi/`（スライドの部品）、`figkit.py`・`figlib.py`（図）、`check_layout.py`・`render_check_py.py`・`render_check.ps1`（描画検査）、`notes_html.py`（原稿のページ）、`comments_read.py`（コメントの読み込み）・`answers_add.py`（答えを原稿のページのサイドバーに入れる）・`live_server.py`・`live_wait.py`（ページを開いたまま答える）ほか |
 | `examples/course/` | 講座の見本（AI活用講座：講座フォルダの README と、第1回の設計メモ・図・ビルド・原稿） |
 | `examples/zemi/` | 発表の見本（論文紹介。構成案 → 図 → ビルド → 原稿） |
 | `examples/zemi_en/`・`examples/course_en/` | 2つの見本と同じテーマを、英語で頼んで作ったもの（英語の README と使い方のページの英語版の画像） |

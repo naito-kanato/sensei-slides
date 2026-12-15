@@ -571,7 +571,7 @@ def figs_py(work: Path, rows, text: str) -> str:
                   + (f", highlight={hi}" if hi is not None else "") + (f', unit="{q(unit)}"' if unit else "") + ")",
                   f'    save(f, OUT / "s{n:02d}.png")', ""]
         else:
-            # 描いた大きさのまま置かれるので、置き場所に入る大きさを渡す（試しで、制作の担当が zemi.py・figkit.py を読みに行っていた）
+            # 描いた大きさのまま置かれるので、置き場所に入る大きさを渡す（試しで、制作の担当が zemi/・figkit.py を読みに行っていた）
             mk = "fig" if re.search(r"グラフ|棒|推移|分布|散布", fig) else "blank"
             size = (f"{mk}(6.6, 4.3)・図が主役（左に図・右に細い列の文。これより大きく描くと置くときに縮み、14pt の字が下限を割る）" if place.get(n) == "main"
                     else f"{mk}(5.6, 4.0)・左文右図（右の列。本文の右端しだいで幅 5.0〜5.8）")
@@ -981,7 +981,7 @@ FIT_BIG = 0.3   # これより大きい超え（in）を先に出す（zemi が�
 
 def fit_estimate(work: Path) -> list:
     """設計メモ（memo.md）・構成案（outline.md）の各枚を、骨組み（build_py）と同じ部品・同じ幅・同じ折り返しで組んでみて
-    （描かない。図はまだ無いので、figs_py が渡す大きさの白い画像を置く）、zemi.py が組む時点に出す知らせを集める。
+    （描かない。図はまだ無いので、figs_py が渡す大きさの白い画像を置く）、zemi/ が組む時点に出す知らせを集める。
     戻り値 [(枚, 超え in, 文)]：本文の場所に入らない枚（超えの大きい順）と、列・図の横に入らず折り返した要点（超え 0）。
     見積もり：要点の言い方は制作の担当が変えるので、外れることがある（check_memo は △ で出す）。"""
     import contextlib
@@ -1116,7 +1116,7 @@ def try_part(work: Path, n: int) -> int:
         bad = structures.role_mismatches(prs, {1: "本文"})
         rows_.append(("✘" if bad else "✔", "結論の一文", bad[0][1] if bad else "ある"))
     rows_ += geometry_marks(prs, check_layout)
-    for ln in (r.stdout or "").splitlines():   # 組む時点の知らせ（zemi.py：本文の場所に入るか・図との間・構造の決まり）
+    for ln in (r.stdout or "").splitlines():   # 組む時点の知らせ（zemi/：本文の場所に入るか・図との間・構造の決まり）
         if "[WARN]" in ln and "1枚目：" in ln:
             rows_.append(("△", "組む時点", ln.split("1枚目：", 1)[1].strip()))
     TRY_TYPES[n] = (figplan.slide_type(prs.slides[0], prs.slide_width, prs.slide_height), roles.get(n) == "本文")

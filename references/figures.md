@@ -268,7 +268,7 @@
 **これまでの図のカタログ**：`python <skill>/scripts/catalog.py _work _work/figure-catalog` で、全デッキの `figs/*.png` を
 デッキごとに並べた一覧（各図の下に元の関数名）ができる。新しい図を描く前に見て、同じ話題・同じ形の図があれば流用する。
 
-スライド上の部品（`zemi.py`）：箱と矢印の流れ図は `s.flow([...], x, y, w, direction="down"|"right", arrow_labels=[...])`、
+スライド上の部品（`zemi/`）：箱と矢印の流れ図は `s.flow([...], x, y, w, direction="down"|"right", arrow_labels=[...])`、
 比較表は `s.table(...)`、図の注記は `s.caption(box, "...")`。
 
 `figure-style-examples.jpg` は、以前の見本の図（重力波の輪の伸び縮み・干渉計の模式図＝今は `examples/structures/figs.py` の `f_strain`・`f_michelson`、AI講座の次の語の確率・実在しない文献の割合の棒）と

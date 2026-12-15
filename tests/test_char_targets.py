@@ -105,7 +105,7 @@ def all_targets(root=ROOT):
     files = [root / "SKILL.md", root / "README.md", root / "README.ja.md", *sorted((root / "docs").glob("*.md")),
              *sorted((root / "references").glob("*.md")), *sorted((root / "assets").rglob("*.md"))]
     found = {"talk": [], "course": [], "answer": []}
-    for p in [f for f in files if f.is_file()] + sorted((root / "scripts").glob("*.py")):
+    for p in [f for f in files if f.is_file()] + sorted((root / "scripts").rglob("*.py")):
         for i, text, kind in targets(p, py_lines(p) if p.suffix == ".py" else md_lines(p)):
             found[kind].append((p.relative_to(root).as_posix(), i, text))
     return found
@@ -147,7 +147,7 @@ def script_targets(root=ROOT):
     files = [root / "SKILL.md", root / "README.md", root / "README.ja.md", *sorted((root / "docs").glob("*.md")),
              *sorted((root / "references").glob("*.md")), *sorted((root / "assets").rglob("*.md"))]
     out = []
-    for p in [f for f in files if f.is_file()] + sorted((root / "scripts").glob("*.py")):
+    for p in [f for f in files if f.is_file()] + sorted((root / "scripts").rglob("*.py")):
         for i, line, _ in (py_lines(p) if p.suffix == ".py" else md_lines(p)):
             for m in re.finditer(r"(\d+)\s*[〜～~]\s*(\d+)\s*字|(\d{3})\s*字(前後|を切らない)", line):
                 sentence = line[:m.end()][line[:m.start()].rfind("。") + 1:]

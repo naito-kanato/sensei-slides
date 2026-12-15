@@ -39,8 +39,8 @@ FORM_METHODS = {"帰結": ["lead"], "ラベル": ["block"], "展開": ["develop"
 
 
 def api_lines(forms: str, figure: bool, table: bool, extra=()):
-    """カードに入れる、この枚で使う部品の書き方（zemi.py の引数と説明の1〜2行）。書き手が部品の説明を探しに行かずに済む。
-    extra：骨組みに出てくる部品（s.cards・s.compare など図の代わりの部品も）。カードに無い部品があると、書き手が zemi.py を読みに行く"""
+    """カードに入れる、この枚で使う部品の書き方（zemi/ の引数と説明の1〜2行）。書き手が部品の説明を探しに行かずに済む。
+    extra：骨組みに出てくる部品（s.cards・s.compare など図の代わりの部品も）。カードに無い部品があると、書き手が zemi/ を読みに行く"""
     import inspect
     try:
         import zemi
@@ -61,7 +61,7 @@ def api_lines(forms: str, figure: bool, table: bool, extra=()):
     return out
 
 
-COMMON_HOW = ("このカードと、下の「資料」の所だけを見て、この1枚を書く。ほかの枚・SKILL.md 全体・scripts の中身（zemi.py・検査のスクリプトなど）は読まない。部品の書き方は下の「使う部品の書き方」にある。書いたこの1枚が構成案どおりか（本文の形・図・結論・字数）を確かめたいときは、`python <skill>/scripts/scaffold.py <work> --try NN` だけを使う（自分で組んだり、検査の中身を調べたりしない。仕上げ役が全体を組む）。")
+COMMON_HOW = ("このカードと、下の「資料」の所だけを見て、この1枚を書く。ほかの枚・SKILL.md 全体・scripts の中身（zemi/・検査のスクリプトなど）は読まない。部品の書き方は下の「使う部品の書き方」にある。書いたこの1枚が構成案どおりか（本文の形・図・結論・字数）を確かめたいときは、`python <skill>/scripts/scaffold.py <work> --try NN` だけを使う（自分で組んだり、検査の中身を調べたりしない。仕上げ役が全体を組む）。")
 
 
 def targets(kind, per) -> list:

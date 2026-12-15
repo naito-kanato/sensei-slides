@@ -135,7 +135,7 @@ def font_index():
     return _INDEX
 
 
-# 名前で見つからないときの代わり（zemi.py の文字幅の見積もりと同じ考え方：Windows のテーマのフォントに近いものを Mac・Linux でも探す）
+# 名前で見つからないときの代わり（zemi/ の文字幅の見積もりと同じ考え方：Windows のテーマのフォントに近いものを Mac・Linux でも探す）
 FALLBACK_FAMILIES = {
     "ea": ["ms pgothic", "yu gothic", "meiryo", "hiragino sans", "hiragino kaku gothic pron", "ヒラギノ角ゴシック",
            "noto sans cjk jp", "noto sans jp", "ipaexgothic", "ipaexゴシック", "takaoexgothic"],
@@ -236,7 +236,7 @@ def fallback_face(kind: str, bold: bool, italic: bool):
         f = find_face(fam, bold, italic)
         if f:
             return f
-    try:   # zemi.py の代わりのフォントの候補（フォントの索引が作れない環境でも）
+    try:   # zemi/ の代わりのフォントの候補（フォントの索引が作れない環境でも）
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import zemi
         key = "ea" if kind == "ea" else ("latin_i" if kind == "serif" else ("latin_b" if bold else "latin"))

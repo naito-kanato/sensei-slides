@@ -10,7 +10,7 @@ REF = re.compile(r"guide\.py\s+([A-Za-z][\w.-]*)((?:\s+(?![<`'\"（(|→、。])
 
 def refs():
     files = [ROOT / "SKILL.md", *sorted((ROOT / "references").glob("*.md")), *sorted((ROOT / "assets" / "briefs").glob("*.md")),
-             *sorted(f for f in (ROOT / "scripts").glob("*.py") if f.name != "guide.py")]   # guide.py の説明文は例
+             *sorted(f for f in (ROOT / "scripts").rglob("*.py") if f.name != "guide.py")]   # guide.py の説明文は例
     out = []
     for f in files:
         for m in REF.finditer(f.read_text(encoding="utf-8")):

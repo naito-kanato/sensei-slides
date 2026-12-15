@@ -1,4 +1,4 @@
-"""型の辞書（structures.py）・本文の形と図解の部品（zemi.py）・帯の無い構造・組み方の分析（analyze_structure.py）。
+"""型の辞書（structures.py）・本文の形と図解の部品（zemi/）・帯の無い構造・組み方の分析（analyze_structure.py）。
 
 本文の形を構成案で決め、部品で組み、渡す前の確認で突き合わせる。どの AI で作っても同じ組み方になるように。
 """
