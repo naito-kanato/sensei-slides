@@ -6,7 +6,7 @@
 
 ![From one request: the AI sets the storyline, then the slide order and links; where listeners would stop is filled; a check stops the build and has it fixed; slides and a read-aloud script are built; on the script page, opened live, you select text and write a comment, the AI finds it and answers on that same page (the list shows "New answers: 1"); and the next lecture follows (the course example, animated)](docs/flow-en.gif)
 
-Version 0.12.2 (2026-12-15). **[Download the latest release](https://github.com/naito-kanato/sensei-slides/releases/latest/download/sensei-slides.zip)** (a ready-to-use work folder with the skill inside). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
+Version 0.13.0 (2026-12-16). **[Download the latest release](https://github.com/naito-kanato/sensei-slides/releases/latest/download/sensei-slides.zip)** (a ready-to-use work folder with the skill inside). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
 
 > **The instructions and check messages are in Japanese; the slides can be in another language.** Ask in English (or another language) and the slides, speaker notes, quiz and script page are made in the language of your request (you can also name a language), while the plans and the agents' instructions stay in Japanese. The checks count text by display width, so the same targets work for English. The samples on this page were made by asking in English ([examples/course_en](skills/sensei-slides/examples/course_en), [examples/zemi_en](skills/sensei-slides/examples/zemi_en)).
 
