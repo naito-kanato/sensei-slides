@@ -78,7 +78,8 @@ def parse(review_text: str):
 
 def qid(q: dict) -> str:
     """問いの id（行の順が変わっても同じ。答えと結び付くので、穴か根の中身から決める）"""
-    key = f"R|{q['rid']}" if q["root"] else f"H|{q['slide']}|{re.sub(r'\s', '', q['hole'])}"
+    hole = re.sub(r"\s", "", q.get("hole", ""))   # f 文字列の中に \ を書かない（Python 3.10 では書けない）
+    key = f"R|{q['rid']}" if q["root"] else f"H|{q['slide']}|{hole}"
     return "ai-" + hashlib.md5(key.encode("utf-8")).hexdigest()[:10]
 
 

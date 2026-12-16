@@ -95,7 +95,8 @@ BRIEF_RUN = re.compile(r"brief\.py[/\"']*\s+[^\s/\"']+\s+[/\"']*(?:[a-z]:|/[a-z]
 
 def ran_brief(texts, needles) -> bool:
     """道具に渡した入力（rr._norm した文）のどれかで、この作業フォルダに brief.py を走らせた・走らせるよう頼んだか。"""
-    return any(s[m.end():].startswith(n) for s in texts for m in BRIEF_RUN.finditer(s) for n in needles)
+    # 頭の / はそろえて比べる（JSON の \" が /" になるので、BRIEF_RUN は引用符の前の / まで食べる。Linux・Mac の絶対パスは / で始まる）
+    return any(s[m.end():].lstrip("/").startswith(n.lstrip("/")) for s in texts for m in BRIEF_RUN.finditer(s) for n in needles)
 
 
 def counted_of(rows) -> list:
