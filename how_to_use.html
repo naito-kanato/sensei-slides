@@ -1117,11 +1117,13 @@ main{position:relative}
 
   <div class="card">
     <h2>コメントを付ける</h2>
+    <p>コメントを書くのは、AI が渡す番地（<code>http://localhost:…</code>）で開いたページです（ライブ。「質問に答えてもらう」の章）。ファイルをダブルクリックして開いたページは読むだけで、コメントと答えは全部見えますが、書こうとすると「コメントを書くには、AI に『ライブで開いて』と頼んでください」と出ます。そのページのライブが動いていれば、自動でライブの番地へ移ります。</p>
     <p>上の「コメント」ボタンか <kbd>C</kbd> キーで、コメントモードにします（もう一度 <kbd>C</kbd> か <kbd>Esc</kbd> で終わります）。
       <span class="only-course">付け方は3つあります。</span><span class="only-zemi">付け方は2つあります。</span></p>
 
     <h3>原稿の文章に付ける</h3>
-    <p>わからない文章をドラッグで選ぶと、入力欄が出ます。書いて「保存」（<kbd>Ctrl</kbd>+<kbd>Enter</kbd>）を押します。</p>
+    <p>わからない文章をドラッグで選ぶと、入力欄が出ます。書いて「保存」（<kbd>Ctrl</kbd>+<kbd>Enter</kbd>）を押します。
+      入力欄の外を押すと閉じます。書きかけはブラウザに残り、同じ所をもう一度選ぶと戻ります。</p>
     <figure><img src="docs/guide/comment-text.jpg" alt="原稿の文章を選んでコメントを書いているところ"><figcaption>選んだ文章が、入力欄の上に出ます。</figcaption></figure>
 
     <h3>スライドの範囲に付ける</h3>
@@ -1142,21 +1144,19 @@ main{position:relative}
 
   <div class="card">
     <h2>コメントの一覧</h2>
-    <p>右上の「一覧」か <kbd>L</kbd> キーで開きます。一覧のコメントを押すと、その場所へ移動して光ります。</p>
+    <p>右上の「一覧」か <kbd>L</kbd> キーで開きます。開いているあいだは同じボタンが「閉じる」になり、同じ所を押すと閉じます。一覧のコメントを押すと、その場所へ移動して光ります。</p>
     <figure><img src="docs/guide/comment-list.jpg" alt="右側に開いたコメントの一覧"><figcaption>番号・スライド・選んだ文章・コメントが並びます。</figcaption></figure>
     <table class="kv">
       <thead><tr><th>ボタン</th><th>何が起きるか</th></tr></thead>
       <tbody>
-        <tr><td>書き出し</td><td>コメント<span class="only-course">と答え</span>を1つのファイル（<code>〇〇_コメント.json</code>）にして、ダウンロードフォルダに保存します。ファイルをじかに開いたページでは、AI に渡すのはこのファイルです（ライブで開いたページでは要りません）。</td></tr>
-        <tr><td>文章でコピー</td><td>コメントを文章にしてコピーします。チャットに貼り付けて渡すこともできます。</td></tr>
-        <tr><td>保存先フォルダを登録</td><td>しなくてもよい設定です。一度フォルダを選ぶと、以後の書き出しはダウンロードを通さず、そのフォルダへ直接保存されます（使えないブラウザもあります）。
-          AI があとでファイルを移す「書き出しの保存先」（「質問に答えてもらう」の章）とは別の設定です。</td></tr>
-        <tr><td>読み込み</td><td>書き出したファイルを読み込んで、コメントを戻します。別のパソコンで続きを書くときに使います。</td></tr>
+        <tr><td>「⋯」→ 文章でコピー</td><td>コメントを文章にしてコピーします。チャットに貼り付けて渡すこともできます。</td></tr>
+        <tr><td>「⋯」→ 読み込み</td><td>書き出したファイルを読み込んで、コメントを足します。</td></tr>
+        <tr><td>書き出し</td><td>ふだんは出ません。コメントを保存できないとき（ライブが止まったときなど）に出て、コメント<span class="only-course">と答え</span>を1つのファイルにしてダウンロードフォルダに保存します。そのあとチャットに「コメントの回答を再開して」と送ると、AI が拾います。</td></tr>
       </tbody>
     </table>
-    <div class="caution"><b class="h">コメントはブラウザの中に保存されます。</b>
-      書いた途中で閉じても消えませんが、別のブラウザや別のパソコンでは見えません。ライブで開いたページでは、作業フォルダにも自動で保存されます。ファイルをじかに開いたページでは、書き終えたら「書き出し」でファイルにしてください。</div>
-    <div class="ban"><b class="h">コメントは1件ずつ消します。</b> 一覧の「直す」→「削除」で。全部をまとめて消すボタンはありません（押しまちがえると全部なくなるため）。消したコメントは戻せません。ライブで開いたページでは、作業フォルダからも消えます。</div>
+    <div class="caution"><b class="h">コメントは自動で保存されます。</b>
+      ライブのページで書いたコメントは、<span class="only-course">講座フォルダ</span><span class="only-zemi">資料のフォルダ</span>の中の「コメント」フォルダに保存されます（「質問に答えてもらう」の章の「コメントの置き場」）。原稿のページのファイルにも写しが入るので、ファイルで開いても全部読めます。</div>
+    <div class="ban"><b class="h">コメントは1件ずつ消します。</b> 一覧の「直す」→「削除」で。全部をまとめて消すボタンはありません（押しまちがえると全部なくなるため）。消したコメントは戻せません。「コメント」フォルダからも消えます。</div>
   </div>
 </div>
 <div class="en">
@@ -1182,11 +1182,13 @@ main{position:relative}
 
   <div class="card">
     <h2>Adding comments</h2>
+    <p>You write comments on the page opened at the address the AI gives you (<code>http://localhost:…</code>, "live"; see the "Getting answers" chapter). A page opened by double-clicking the file is read only: all comments and answers are shown, but when you try to write, it says "To write comments, ask the AI to 'open it live'". If the live session of that page is running, it moves to the live address by itself.</p>
     <p>Turn on comment mode with the "Comment" button at the top or the <kbd>C</kbd> key (press <kbd>C</kbd> or <kbd>Esc</kbd> again to leave it).
       <span class="only-course">There are three ways to comment.</span><span class="only-zemi">There are two ways to comment.</span></p>
 
     <h3>On the script text</h3>
-    <p>Drag to select the text you do not understand, and an input box appears. Write your comment and press "Save" (<kbd>Ctrl</kbd>+<kbd>Enter</kbd>).</p>
+    <p>Drag to select the text you do not understand, and an input box appears. Write your comment and press "Save" (<kbd>Ctrl</kbd>+<kbd>Enter</kbd>).
+      Click outside the input box to close it. An unfinished comment is kept in the browser and comes back when you select the same place again.</p>
     <figure><img src="docs/guide/en-comment-text.jpg" alt="Selecting script text and writing a comment"><figcaption>The selected text is shown above the input box.</figcaption></figure>
 
     <h3>On an area of a slide</h3>
@@ -1207,21 +1209,19 @@ main{position:relative}
 
   <div class="card">
     <h2>The comment list</h2>
-    <p>Open it with "List" at the top right or the <kbd>L</kbd> key. Click a comment in the list to move to its place, where it lights up.</p>
+    <p>Open it with "List" at the top right or the <kbd>L</kbd> key. While it is open, the same button reads "Close"; press the same place to close it. Click a comment in the list to move to its place, where it lights up.</p>
     <figure><img src="docs/guide/en-comment-list.jpg" alt="The comment list open on the right"><figcaption>Each entry shows the number, the slide, the selected text and the comment.</figcaption></figure>
     <table class="kv">
       <thead><tr><th>Button</th><th>What it does</th></tr></thead>
       <tbody>
-        <tr><td>Export</td><td>Saves the comments<span class="only-course"> and answers</span> as one file (<code>…_comments.json</code>) in your Downloads folder. On a page opened as a file, this is the file you give the AI (on a live page you do not need it).</td></tr>
-        <tr><td>Copy as text</td><td>Copies the comments as text. You can also paste them into the chat.</td></tr>
-        <tr><td>Register save folder</td><td>Optional. Once you choose a folder, later exports are saved straight into it instead of going through Downloads (some browsers do not support this).
-          This is separate from the "export save folder" that the AI uses to move the files later (see the "Getting answers" chapter).</td></tr>
-        <tr><td>Import</td><td>Loads an exported file and brings the comments back. Use it to keep writing on another computer.</td></tr>
+        <tr><td>"⋯" → Copy as text</td><td>Copies the comments as text. You can also paste them into the chat.</td></tr>
+        <tr><td>"⋯" → Import</td><td>Loads an exported file and adds its comments.</td></tr>
+        <tr><td>Export</td><td>Not shown normally. It appears when comments cannot be saved (for example, when live has stopped), and saves the comments<span class="only-course"> and answers</span> as one file in your Downloads folder. Then send "Resume answering comments" in the chat, and the AI picks it up.</td></tr>
       </tbody>
     </table>
-    <div class="caution"><b class="h">Comments are saved inside the browser.</b>
-      They are not lost if you close the page midway, but you cannot see them in another browser or on another computer. On a live page they are also saved to the work folder automatically. On a page opened as a file, use "Export" to save them as a file when you are done.</div>
-    <div class="ban"><b class="h">Comments are deleted one at a time.</b> Use "Edit" → "Delete" in the list. There is no button that deletes them all at once (one wrong click would lose them all). Deleted comments cannot be brought back. On a live page they are also removed from the work folder.</div>
+    <div class="caution"><b class="h">Comments are saved automatically.</b>
+      Comments written on a live page are saved in the <code>comments</code> folder (<code>コメント</code> for a Japanese deck) inside the <span class="only-course">course folder</span><span class="only-zemi">folder of your materials</span> (see "Where comments are kept" in the "Getting answers" chapter). A copy goes into the script page file too, so you can read them all when you open the file.</div>
+    <div class="ban"><b class="h">Comments are deleted one at a time.</b> Use "Edit" → "Delete" in the list. There is no button that deletes them all at once (one wrong click would lose them all). Deleted comments cannot be brought back. They are also removed from the comments folder.</div>
   </div>
 </div>
 </section>
@@ -1242,12 +1242,34 @@ main{position:relative}
     </div>
     <ol class="steps">
       <li><b>開く</b>スライドと原稿が届くときに、原稿のページの番地（<code>http://localhost:…</code>）が渡されます。この PC の中だけの小さなサーバーが出しているページです。ブラウザで開いたままにします（上に「● ライブ」と出ます）。</li>
-      <li><b>書く</b>コメントを保存すると、そのまま作業フォルダに保存されます。「書き出し」も、チャットにコメントを貼ることも要りません。AI が見つけると、コメントに「回答中」と出ます。</li>
+      <li><b>書く</b>コメントを保存すると、そのまま「コメント」フォルダに保存されます。「書き出し」も、チャットにコメントを貼ることも要りません。AI が見つけると、コメントに「回答中」と出ます。</li>
       <li><b>読む</b>開いたままのページの右のサイドバーに、コメントと答えが1組で並びます（開き直さなくてよい）。答えは短い文（2〜5文ほど）で、要るときだけ図が1枚付きます（押すと大きくなります）。
         本文の番号の印は、緑＝答えあり・青＝まだ読んでいない答え・橙＝まだ答えなし。印を押すとサイドバーのその答えへ、答えを押すと本文の場所へ移ります。狭い画面では、印を押すと下から出てきます。</li>
       <li><b>止まっているとき</b>ページに「AI はいまコメントを待っていません」（その一言をコピーするボタンつき）か「ライブが止まっています」と出たら、チャットに「コメントの回答を再開して」と送ります。新しい会話でも、同じ会話でもかまいません。</li>
-      <li><b>ファイルで開いたとき</b>原稿のページのファイルをじかに開いた（ダブルクリックした）ときや、ライブにできないときは、今までどおり「書き出し」を押してから、チャットに「コメントの回答を再開して」と送ります。ファイルの場所を言わなくても、ダウンロードフォルダから新しいものを探してくれます。答えは、ページを開き直すと出ます。</li>
+      <li><b>ファイルで開いたとき</b>原稿のページのファイルを開いた（ダブルクリックした）ページは読むだけです。コメントと答えは全部見えます。書くときは、チャットで「ライブで開いて」と頼みます。</li>
     </ol>
+  </div>
+
+  <div class="card">
+    <h2>ライブにできないとき</h2>
+    <p>ライブのサーバーが立たないときは、AI が原稿のページを「ファイルで開いても書ける形」にします。ファイルを開いてコメントを書き、チャットに「コメントの回答を再開して」と送ります。</p>
+    <ul>
+      <li><b>Chrome・Edge</b>：最初にコメントを保存したとき、「次に開く窓で『sensei-slides-comments』を選んで『フォルダーの選択』を押してください」と出ます。OK を押すと、ダウンロードのフォルダで窓が開きます（このフォルダは AI が作っておきます。見当たらないとき（別の PC など）は、窓の「新しいフォルダー」で同じ名前に作って選びます）。ほかのフォルダは選べません。以後は自動で保存され、答えも開いたままのページに出ます。許可が切れたら、そうページに出るので「許可する」を押します。</li>
+      <li><b>Firefox・Safari</b>：書き終えたら「書き出し」を押します（ダウンロードフォルダに保存されます）。答えは、ページを開き直すと出ます。</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>コメントの置き場</h2>
+    <table class="kv">
+      <thead><tr><th>置き場</th><th>役目</th></tr></thead>
+      <tbody>
+        <tr><td>正本</td><td><span class="only-course">講座フォルダ</span><span class="only-zemi">資料のフォルダ</span>の中の <code>コメント/〇〇/</code>。ライブのページは、ここへ保存します。</td></tr>
+        <tr><td>写し</td><td>原稿のページ（HTML）の中。読むためのもので、正本が変わるたび、少し間を置いて書き直されます。フォルダを OneDrive などで同期していれば、別の PC・別の場所で開いても全部読めます。</td></tr>
+        <tr><td>窓口</td><td>ダウンロードの中の <code>sensei-slides-comments</code>。ライブにできないときだけ使います。この PC の中だけで、同期されません。</td></tr>
+      </tbody>
+    </table>
+    <p>正本が壊れたときは、正本の前の版（OneDrive の版の履歴など）から戻します。写しや窓口からは作り直しません（写しは書き直しの遅れや、別の PC の古いファイルのことがあり、新しい分を失うことがあるため）。</p>
   </div>
 
   <div class="card">
@@ -1262,15 +1284,14 @@ main{position:relative}
   </div>
 
   <div class="card">
-    <h2>コメントのファイルの片づけ</h2>
-    <p class="only-course">講座のメモ（<code>00_README.md</code>）には、次の2行が最初から書いてあります。このおかげで、コメントのファイルは講座ごとに分けて片づけられます。あなたが何かをする必要はありません。</p>
+    <h2>書き出したファイルの片づけ</h2>
+    <p class="only-course">講座のメモ（<code>00_README.md</code>）には、次の2行が最初から書いてあります。このおかげで、書き出したファイルは講座ごとに分けて片づけられます。あなたが何かをする必要はありません。</p>
     <p class="only-zemi">しなくてもよい設定です。スライドと原稿のページがあるフォルダにメモ（<code>00_README.md</code> など）を置き、次の2行を書いておくと、
-      コメントのファイルがそのフォルダへ片づけられます。講座ID は、メモを書いたあとに原稿のページを作り直すと、ファイル名に付きます。</p>
+      書き出したファイルがそのフォルダへ片づけられます。講座ID は、メモを書いたあとに原稿のページを作り直すと、ファイル名に付きます。</p>
     <table class="kv">
       <thead><tr><th>書く行</th><th>意味</th></tr></thead>
       <tbody>
-        <tr><td><code>- 書き出しの保存先: このフォルダ</code></td><td>AI がコメントを読むときに、ダウンロードフォルダからこのフォルダへ移します
-          （原稿のページの「保存先フォルダを登録」とは別の設定）。</td></tr>
+        <tr><td><code>- 書き出しの保存先: このフォルダ</code></td><td>AI がコメントを読むときに、書き出したファイルをダウンロードフォルダからこのフォルダへ移します。</td></tr>
         <tr><td><code>- 講座ID: AI</code></td><td>書き出すファイル名の頭に付く英字（<span class="only-course"><code>AI01_〇〇_コメント.json</code></span><span class="only-zemi"><code>AI_〇〇_コメント.json</code></span>）。<span class="only-course">講座ごとに別の英字にします。</span><span class="only-zemi">名前は「講座ID」ですが、ゼミの資料のフォルダでもこのまま使えます。</span>同じ英字のコメントだけがまとめて移されます。</td></tr>
       </tbody>
     </table>
@@ -1290,12 +1311,34 @@ main{position:relative}
     </div>
     <ol class="steps">
       <li><b>Open</b>When a lecture or talk is handed over, you get the address of the script page (<code>http://localhost:…</code>). It is served by a small server that only this PC can reach. Keep it open in your browser ("● Live" shows at the top).</li>
-      <li><b>Write</b>When you save a comment, it is saved straight to the work folder. You do not need to Export or paste your comments into the chat. When the AI picks a comment up, it is marked "Answering".</li>
+      <li><b>Write</b>When you save a comment, it is saved straight to the comments folder. You do not need to Export or paste your comments into the chat. When the AI picks a comment up, it is marked "Answering".</li>
       <li><b>Read</b>The sidebar on the right of the open page lists each comment with its answer (no need to reopen the page). Answers are short (about 2–5 sentences), with one figure only when it helps (click it to enlarge).
         The numbered marks in the text are green when answered, blue when the answer is new to you, and orange when not answered yet. Click a mark to jump to its answer, or an answer to jump to the text. On a narrow screen, clicking a mark slides the sidebar up from the bottom.</li>
       <li><b>If it has stopped</b>If the page says "The AI is not watching for comments right now" (with a button that copies the line) or "Live is stopped", send "Resume answering comments" in the chat. A new chat or the same chat both work.</li>
-      <li><b>If you opened the file</b>If you opened the script page file directly (double-clicked it), or live answering is not possible, press "Export" as before, then send "Resume answering comments" in the chat. You do not need to say where the file is; it finds the newest one in your Downloads folder. Reopen the page to see the answers.</li>
+      <li><b>If you opened the file</b>A page opened from the script page file (double-clicked) is read only. All comments and answers are shown. To write, ask "Open it live" in the chat.</li>
     </ol>
+  </div>
+
+  <div class="card">
+    <h2>When live is not possible</h2>
+    <p>When the live server cannot start, the AI makes the script page "writable when opened as a file". Open the file, write your comments, and send "Resume answering comments" in the chat.</p>
+    <ul>
+      <li><b>Chrome, Edge</b>: the first time you save a comment, it says "In the window that opens next, choose 'sensei-slides-comments' and press 'Select Folder'". Press OK, and the window opens in your Downloads folder (the AI makes this folder in advance; if it is not there, for example on another PC, make it with "New folder" in the window under the same name and choose it). Other folders cannot be chosen. After that, comments are saved automatically, and answers appear on the open page. If the permission ends, the page says so; press "Allow".</li>
+      <li><b>Firefox, Safari</b>: when you finish, press "Export" (it is saved in your Downloads folder). Reopen the page to see the answers.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Where comments are kept</h2>
+    <table class="kv">
+      <thead><tr><th>Place</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td>Main copy</td><td><code>comments/…/</code> (<code>コメント/…/</code> for a Japanese deck) inside the <span class="only-course">course folder</span><span class="only-zemi">folder of your materials</span>. The live page saves here.</td></tr>
+        <tr><td>Copy</td><td>Inside the script page (HTML). It is for reading, and is rewritten a short while after the main copy changes. If the folder is synced with OneDrive or similar, you can read everything when you open it on another PC or in another place.</td></tr>
+        <tr><td>Exchange folder</td><td><code>sensei-slides-comments</code> inside Downloads. Used only when live is not possible. It stays on this PC and is not synced.</td></tr>
+      </tbody>
+    </table>
+    <p>If the main copy is broken, restore it from an earlier version of the main copy (such as the OneDrive version history). It is not rebuilt from the copy or the exchange folder (the copy may lag behind, or be an old file on another PC, so newer comments could be lost).</p>
   </div>
 
   <div class="card">
@@ -1310,15 +1353,14 @@ main{position:relative}
   </div>
 
   <div class="card">
-    <h2>Filing the comment files</h2>
-    <p class="only-course">The course memo (<code>00_README.md</code>) has the two lines below from the start. Thanks to them, comment files are filed separately for each course. You do not need to do anything.</p>
+    <h2>Filing exported files</h2>
+    <p class="only-course">The course memo (<code>00_README.md</code>) has the two lines below from the start. Thanks to them, exported files are filed separately for each course. You do not need to do anything.</p>
     <p class="only-zemi">Optional. Put a memo (such as <code>00_README.md</code>) in the folder that holds the slides and the script page, and write the two lines below in it;
-      the comment files are then filed into that folder. The course ID is added to the file name once you rebuild the script page after writing the memo.</p>
+      exported files are then filed into that folder. The course ID is added to the file name once you rebuild the script page after writing the memo.</p>
     <table class="kv">
       <thead><tr><th>Line to write</th><th>Meaning</th></tr></thead>
       <tbody>
-        <tr><td><code>- 書き出しの保存先: このフォルダ</code></td><td>"Export save folder: this folder". When the AI reads the comments, it moves them from your Downloads folder into this folder
-          (separate from "Register save folder" on the script page).</td></tr>
+        <tr><td><code>- 書き出しの保存先: このフォルダ</code></td><td>"Export save folder: this folder". When the AI reads the comments, it moves exported files from your Downloads folder into this folder.</td></tr>
         <tr><td><code>- 講座ID: AI</code></td><td>"Course ID". Letters added to the start of exported file names (<span class="only-course"><code>AI01_…_comments.json</code></span><span class="only-zemi"><code>AI_…_comments.json</code></span>). <span class="only-course">Use different letters for each course.</span><span class="only-zemi">It is called a course ID, but it works as it is in a seminar folder too.</span> Only comments with the same letters are moved together.</td></tr>
       </tbody>
     </table>
@@ -1360,10 +1402,10 @@ main{position:relative}
       <div class="in"><p>PowerPoint が古い版を開いていることがあります（クラウド同期のフォルダで起きやすい）。描き直しても続くときは、
         画面に出ていない PowerPoint が残っていないかタスクマネージャーで確かめてください。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>書いたコメントが見えなくなった</summary>
-      <div class="in"><p>コメントはブラウザごとに保存されます。書いたときと同じブラウザで開いてください。
-        書き出したファイルがあれば、一覧の「読み込み」で戻せます。</p></div></details>
+      <div class="in"><p>ライブのページで書いたコメントは「コメント」フォルダに保存され、原稿のページのファイルにも写しが入ります（少し間を置いて）。ライブの番地か、原稿のページのファイルを開き直してください。
+        前の版のページで書いて、ブラウザにだけ残っているコメントは、そのブラウザでファイルを開くと、上に件数と「書き出し」が出ます。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>原稿を直したら、コメントの印が消えた</summary>
-      <div class="in"><p>選んだ文章が原稿から無くなると、一覧に「原稿が変わって、選んだ文章が見つかりません」と出ます。コメントそのものは残っているので、そのまま書き出せます。</p></div></details>
+      <div class="in"><p>選んだ文章が原稿から無くなると、一覧に「原稿が変わって、選んだ文章が見つかりません」と出ます。コメントそのものは残っています。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>スライドの文字が多い・図が小さいと感じる</summary>
       <div class="in"><p>そのまま伝えてください（「3枚目の文字を減らして」）。目安は1枚80〜120字、1行は図の横なら20字（図がなければ25字）、図の中の文字は14ptです。
         スキルはこの目安に寄せて作りますが、気になる所は言えば直してくれます。</p></div></details>
@@ -1399,10 +1441,10 @@ main{position:relative}
       <div class="in"><p>PowerPoint may be opening an old version of the file (this happens easily in cloud-synced folders). If it continues after redrawing,
         check in Task Manager whether a PowerPoint that is not on screen is still running.</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>The comments I wrote are gone</summary>
-      <div class="in"><p>Comments are saved per browser. Open the page in the same browser you wrote them in.
-        If you have an exported file, you can bring them back with "Import" in the list.</p></div></details>
+      <div class="in"><p>Comments written on a live page are saved in the "comments" folder, and a copy goes into the script page file too (after a short wait). Reopen the live address or the script page file.
+        Comments written on an older version of the page that are only in your browser: open the file in that browser, and the count and "Export" appear at the top.</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>After the script was edited, the comment marks disappeared</summary>
-      <div class="in"><p>When the selected text is no longer in the script, the list says that the script has changed and the selected text cannot be found. The comment itself is still there, so you can export it as it is.</p></div></details>
+      <div class="in"><p>When the selected text is no longer in the script, the list says that the script has changed and the selected text cannot be found. The comment itself is still there.</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>The slides have too much text, or the figures look small</summary>
       <div class="in"><p>Just say so ("Cut the text on slide 3"). The targets are 80–120 characters per slide, 20 characters per line beside a figure (25 with no figure), and 14 pt for text in figures (characters are counted by width, so an English letter counts as half).
         The skill aims for these targets, but if anything bothers you, tell it and it will fix it.</p></div></details>

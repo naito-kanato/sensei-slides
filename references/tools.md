@@ -26,8 +26,8 @@
 | `scripts/budget.py` | 回数の予算：担当の起動と make_deck の回数、上限（オプション「回数の上限」「使用量の上限」） |
 | `scripts/check_done.py` | 渡す前の確認（手順7）。最後に作った記録も残す（`build_log.py`：make_deck の回数と作り直した枚、`run_record.py`：会話ごとのモデル・思考の強さ・トークン → `<work>/run_record.md`） |
 | `scripts/comments_read.py` | 原稿HTMLのコメントを読む（手順8） |
-| `scripts/live_server.py`・`live_wait.py`・`livelib.py` | ライブ（コメントへの答えの既定）：原稿のページを開いたまま、コメントを作業フォルダに保存し、答えをそのまま出す。サーバーは `--detach` で切り離して起動・`--stop` で止める。待ち受けは知らせの来ない道具では `--timeout` でくり返す（`answer-deck.md`「ライブ」・`agents.md`「ライブの2通り」） |
-| `scripts/jsfig_check.py`・`assets/jsfig.js` | 答えの動かせる図（`質問回答/ans/名前.js`）を画面なしの Edge・Chrome で描いて確かめ、止まった図と確認用の一覧を作る／ページの描画部品（`references/jsfig.md`） |
+| `scripts/live_server.py`・`live_wait.py`・`livelib.py` | ライブ（コメントへの答えの既定）：原稿のページを開いたまま、コメントを置き場（`コメント/<ページの名前>/`）に保存し、答えをそのまま出す。サーバーは `--detach` で切り離して起動・`--stop` で止める・`--no-live` でファイルで書ける形にする（ライブが立たないとき）。待ち受けは知らせの来ない道具では `--timeout` でくり返す（`answer-deck.md`「ライブ」・`agents.md`「ライブの2通り」） |
+| `scripts/jsfig_check.py`・`assets/jsfig.js` | 答えの動かせる図（`コメント/<ページの名前>/ans/名前.js`）を画面なしの Edge・Chrome で描いて確かめ、止まった図と確認用の一覧を作る／ページの描画部品（`references/jsfig.md`） |
 | `scripts/make_template.py`・`analyze_template.py`・`analyze_structure.py` | テンプレートを作る（`references/templates.md`） |
 | `references/steps.md` | 手順0〜8の中身 |
 | `references/story.md`・`structures.md`・`figures.md`・`style-guide.md` | 話の筋／本文の形と図解の型／図の作り方／書式と文章 |
