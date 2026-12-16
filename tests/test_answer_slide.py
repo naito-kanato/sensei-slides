@@ -132,7 +132,7 @@ def test_design_brief_does_not_grow_much(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "_work").mkdir()
     t = brief.build("設計の担当", str(tmp_path / "_work" / "X講座_01"), kind="講座")
-    assert len(t) < 26000   # 着地点の行（任意）を足して 25000 から、原稿の読みやすさの決まり（橋渡し・問い・札）を足して 25500 から上げた。道具が出力をファイルに逃がすのは約30000字から
+    assert len(t) < 28500   # 着地点の行（任意）を足して 25000 から、原稿の読みやすさの決まり（橋渡し・問い・札）を足して 25500 から、資料との照らし合わせ（story 4節）を足して 26000 から上げた。道具が出力をファイルに逃がすのは約30000字から
 
 
 def test_figure_step_is_only_for_answer_and_but_slides(root):

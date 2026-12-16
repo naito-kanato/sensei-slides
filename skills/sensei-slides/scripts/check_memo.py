@@ -18,6 +18,8 @@
   5. 話の筋・前の枚から：1節の筋の表（状況・複雑化・問い・答え）と、2節の表の「前の枚から」（そして・しかし・だから）。story.py
   6. 題の問い：筋の問いが題の問い（設計メモの見出し・地図のこの回の題）と語を1つも共有しなければ △。筋の表の「たとえ」が無ければ △。
      確認問題6問に、題の問いに答える問（〔題の問い〕か、答えの枚を根拠にした〔型：仕組み〕・なぜ の問）が無ければ △
+  7. 資料との照らし合わせ（資料が土台の回。source_based）：2b節が無い・行き先も理由も無い行・理由の無い「使わない」・無い枚を指す行は ✘。
+     根の段のあと、行き先を AI の問いにした持ち物に資料の問いが無ければ ✘（references/story.md 4節）
 """
 import re
 import sys
@@ -226,6 +228,10 @@ def script_checks(work, srows, text: str, kind: str = "memo", aim=None) -> list:
         res.append(("✘" if work_hits else "△", "原稿の作業メモ", "原稿は聞き手に向けた言葉だけにする。作り手の作業の言い方が残っている枚：" + "・".join(hits[:6])
                     + (f"（うち {'・'.join(work_hits[:4])} は制作の段の原稿の検査でも ✘）" if work_hits else "")
                     + f"（確かさの断り・作業の経緯は{W['where']}へ。原稿は「〜とされます」「{W['mine']}」のように聞き手に言う形だけ{card}）"))
+    mid = _cn.mid_tags(secs)   # 資料外の補足の札が文の途中（原稿のページで札にならない。比べの講座で2か所）
+    if mid:
+        res.append(("✘", "補足の札の位置", "資料外の補足の札が文の途中にある：" + "・".join(f"{n}「…{s}」" for n, s in mid[:5])
+                    + "（札は行の頭に：読まない補足なら別の行にして「※（資料外の補足）…」、講座の講師のまとめは改行して段落の頭に「（資料外の補足）」）"))
     late = deferred(secs)
     if len(late) > DEFER_MAX:   # 先送りが2つ以上：筋の問いのほかにも、あとの枚へ回した問い・中身がある
         res.append(("△", "原稿の先送り", f"答え・中身をあとの枚へ回す文が {len(late)} か所：" + "・".join(f"{n}「{s[:24]}」" for n, s in late[:4])
@@ -1135,6 +1141,7 @@ def check(memo: Path, require_review: bool = False):
     else:
         res.append(("✔", "出典", "○ の行はすべて資料を特定できる"))
     guarded(res, "冒頭とくり返し", lambda: design_content(text))
+    guarded(res, "資料との照らし合わせ", lambda: source_map_check(memo, text, "memo"))   # 筋に乗らない資料の持ち物を落とさない（story.md 4節）
     # PowerPoint の部品で組む図の案を、スクリプトが読める書き方か（読めないと、制作の担当が中身を考えて手で組む。
     # コミュニケーション講座の試しで、表の中身・判定の書き方が読めず、制作の担当が本文12枚を丸ごと書き直した）
     srows = None
@@ -1245,6 +1252,124 @@ def design_content(text: str):
                     + "。同じ表・数字を2回見せない（あとの枚は、前の枚を指して言葉で振り返るか、別の数字・例にする。まとめの枚での振り返りは数えない）"))
     if not out:
         out.append(("✔", "冒頭とくり返し", f"本文の最初の {len(first)} 枚に問いか驚きの数字があり、同じデータを2回見せていない"))
+    return out
+
+
+# 資料との照らし合わせ（references/story.md 4節）：筋を先に立てる設計で、筋に乗らない資料の持ち物（図のアイデア・例・後の回への伏線）が
+# 設計メモに入らずに落ちた。筋を立てたあと、持ち物を1つずつ挙げて行き先を決める表。講座は設計メモの「## 2b.」、発表は outline.md の節
+SOURCE_MAP = re.compile(r"^##\s*(?:\d+[a-z]?\.\s*)?資料との照らし合わせ[^\n]*\n(.*?)(?=^##\s|\Z)", re.S | re.M)
+SOURCE_NONE = ("", "—", "-", "－", "未定", "?", "？")   # 行き先が無いとみなす書き方
+SOURCE_FILES = {".pdf", ".md", ".txt", ".docx", ".doc", ".pptx", ".ppt", ".tex", ".png", ".jpg", ".jpeg", ".svg", ".xlsx", ".csv"}
+
+
+def _files_in(folder: Path) -> bool:
+    """資料置き場に資料のファイルがあるか（方針.md・書き出した文字・作業用の物は数えない）"""
+    if not folder.is_dir():
+        return False
+    return any(p.is_file() and p.suffix.lower() in SOURCE_FILES and p.name != "方針.md" and "_text" not in p.parent.name
+               for p in folder.rglob("*"))
+
+
+def source_based(plan: Path, kind: str) -> str:
+    """資料との照らし合わせが要る回か（定義はここ1つ）。要るなら理由の一言、要らなければ ""。
+    発表：設定の「資料」が なし 以外か、発表フォルダ（_work と並ぶ <作業フォルダの名前>/）の 資料/ にファイルがある。
+    講座：資料が土台（README の学習者とゴールの「- 資料：土台…」、前の版の README はその節の「土台」の行）か、講座フォルダの 資料/ にファイルがある。
+    手元の資料を橋渡しに引くだけの講座（「- 資料：橋渡し…」）は要らない（中身の出どころは一般の文献。course.md「資料の扱い」）。"""
+    from slide_profile import read_options
+    work = Path(plan).resolve().parent
+    root = work.parent.parent
+    if kind == "outline":
+        v = (read_options(Path(plan).read_text(encoding="utf-8")).get("資料") or "").strip()
+        if v and not v.startswith(("なし", "（未設定）", "—", "-")):
+            return f"設定の「資料」：{v[:30]}"
+        return "発表フォルダの 資料/ にファイルがある" if _files_in(root / work.name / "資料") else ""
+    course = re.sub(r"_\d{2}$", "", work.name)
+    readme = root / course / "00_README.md"
+    if readme.exists():
+        sec = re.search(r"^##\s*(?:学習者|受講者)とゴール\s*$(.*?)(?=^##\s|\Z)", readme.read_text(encoding="utf-8"), re.S | re.M)
+        for line in (sec.group(1) if sec else "").splitlines():
+            m = re.match(r"^\s*-\s*資料\s*[:：]\s*(.*)$", line)
+            if m:
+                if m.group(1).strip().startswith("土台"):
+                    return "README の「- 資料：土台…」"
+            elif "土台" in line and "<" not in line:
+                return "README の学習者とゴールに「土台」の行"
+    return "講座フォルダの 資料/ にファイルがある" if _files_in(root / course / "資料") else ""
+
+
+def source_rows(text: str):
+    """照らし合わせの節 → (節の文, [{持ち物, 行き先, 理由}])。節が無ければ (None, [])。"""
+    m = SOURCE_MAP.search(text)
+    if not m:
+        return None, []
+    lines = [l for l in m.group(1).splitlines() if l.strip().startswith("|")]
+    cells = [[c.strip() for c in l.strip().strip("|").split("|")] for l in lines]
+    if len(cells) < 2:
+        return m.group(1), []
+    head = cells[0]
+    ix = lambda name, d: next((k for k, h in enumerate(head) if name in h), d)   # noqa: E731
+    i_item, i_to, i_why = ix("持ち物", 0), ix("行き先", 2), ix("理由", 3)
+    get = lambda r, i: r[i].strip() if i < len(r) else ""   # noqa: E731
+    rows = [{"item": get(r, i_item), "to": get(r, i_to), "why": get(r, i_why)}
+            for r in cells[2:] if any(c for c in r)]
+    return m.group(1), rows
+
+
+def _plain_item(s: str) -> str:
+    return re.sub(r"[\s「」『』（）()]", "", s or "")
+
+
+def source_map_check(plan: Path, text: str, kind: str) -> list:
+    """[(印, 項目, 説明)]：資料との照らし合わせ（story.md 4節）。目的そのもの（資料の持ち物が黙って落ちない）を測るので ✘。
+    ✘：書く回なのに節・行が無い／行き先も理由も無い行／理由の無い「使わない」／無い枚を指す行。
+    根の段のあと（「## 根」があり、測るだけの回でない）は、行き先を AI の問いにした持ち物に資料の問いが無いと ✘（項目「AI の問い」：根の担当へ）"""
+    what = "資料との照らし合わせ"
+    skip = skip_as_example(plan, what)   # 同梱の見本はこの決まりより前に作った
+    if skip:
+        return skip
+    need = source_based(plan, kind)
+    sec, rows = source_rows(text)
+    where = "設計メモの「## 2b. 資料との照らし合わせ」" if kind == "memo" else "outline.md の「## 資料との照らし合わせ」"
+    if sec is None:
+        if not need:
+            return []
+        return [("✘", what, f"資料がある回（{need}）なのに、{where}が無い。筋と構成の表を書いたあと、資料の持ち物（図と図のアイデア・例と数・"
+                 "後の回への伏線・資料の構成案の項目）を1つ1行で挙げ、行き先（N枚目・原稿の一言・AI の問い・次の回の予告・使わない（理由））を決める。references/story.md 4節")]
+    if not rows:
+        if need and not re.search(r"^\s*-\s*なし", sec, re.M):
+            return [("✘", what, f"{where}の表に行が無い（資料の持ち物を1つ1行。持ち物が本当に無ければ `- なし（理由）` の1行）")]
+        return []
+    import structures
+    slides = set((structures.plan_roles(text, kind) or {}).keys())
+    out = []
+    empty = [r["item"] or "（持ち物が空）" for r in rows if r["to"] in SOURCE_NONE and not r["why"]]
+    unused = [r["item"] for r in rows if "使わない" in r["to"] and not r["why"].strip(" —-")]
+    stray = [f"{r['item'][:16]}→{n}枚目" for r in rows for n in re.findall(r"(\d+)\s*枚目", r["to"]) if slides and int(n) not in slides]
+    if empty:
+        out.append(("✘", what, "行き先も理由も無い持ち物：" + "・".join(f"「{x[:16]}」" for x in empty[:5])
+                    + "。N枚目・原稿の一言（N枚目）・AI の問い（N枚目）・次の回の予告・使わない（理由）のどれかに決める（本線から外れる伏線・例も、捨てずに置き場所を決める）"))
+    if unused:
+        out.append(("✘", what, "理由の無い「使わない」：" + "・".join(f"「{x[:16]}」" for x in unused[:5])
+                    + "。理由の列に、なぜ要らないかを中身で書く（「筋に乗らない」は理由にならない：原稿の一言・AI の問い・予告に置ける）"))
+    if stray:
+        out.append(("✘", what, "構成の表に無い枚を指す行き先：" + "・".join(stray[:5])))
+    asked = [r for r in rows if "AI の問い" in r["to"] or "AIの問い" in r["to"]]
+    review = plan.parent / ("memo_review.md" if kind == "memo" else "outline_review.md")
+    if asked and review.exists():
+        from slide_profile import measure_only
+        rv = review.read_text(encoding="utf-8")
+        if re.search(r"^##\s*根\s*$", rv, re.M) and not measure_only(text):
+            import precomments
+            have = {_plain_item(q["source"]) for q in precomments.parse(rv)[0] if q.get("source")}
+            miss = [r["item"] for r in asked if _plain_item(r["item"]) not in have]
+            if miss:
+                out.append(("✘", "AI の問い", f"{what}で行き先を AI の問いにした持ち物に、資料の問いが無い："
+                            + "・".join(f"「{x[:16]}」" for x in miss[:5]) + f"（{review.name} の「## AI の問い」に "
+                            "`- [番号] 資料「持ち物」｜引用：「原稿の語句」｜問い：…`。持ち物は照らし合わせの表と同じ言葉で。inference-distance.md 4節）"))
+    if not out:
+        n_to = lambda key: sum(key in r["to"] for r in rows)   # noqa: E731
+        out.append(("✔", what, f"資料の持ち物 {len(rows)} 件の行き先が決まっている（枚 {sum(bool(re.search(r'\d+\s*枚目', r['to'])) and '原稿' not in r['to'] and 'AI' not in r['to'] for r in rows)}・"
+                    f"原稿の一言 {n_to('原稿')}・AI の問い {len(asked)}・予告 {n_to('予告')}・使わない {n_to('使わない')}）"))
     return out
 
 

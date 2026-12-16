@@ -424,7 +424,7 @@ def reasoning(outline: Path, text: str, require_review: bool = False, small: boo
         return res
     import precomments
     res += precomments.lines_check(rv_text, precomments.script_texts(outline.parent))
-    asked = {q["slide"] for q in precomments.parse(rv_text)[0]}
+    asked = {q["slide"] for q in precomments.parse(rv_text)[0] if not q["source"]}   # 資料の問いは穴の行き先にならない
     back = returned_slides(rv_text)
     missing = [i for i in need if i not in cared(text) | asked | back]
     if missing:
@@ -462,6 +462,7 @@ def check(outline: Path, require_review: bool = False):
     import check_memo   # 例外で止まった検査は check_memo と同じく「・ 検査が途中で止まった」の行にする（前は黙って [] にした）
     copied = []   # 同梱の見本の写し（check_memo と同じ物差し）
     check_memo.guarded(copied, "見本の写し", lambda: check_memo.example_copy(text, "outline", outline))
+    check_memo.guarded(copied, "資料との照らし合わせ", lambda: check_memo.source_map_check(outline, text, "outline"))   # story.md 4節
     fit = []
     if not (outline.parent / "memo.md").exists():   # 骨組みと同じ部品・幅で組んだときに、本文の場所に入らない枚（check_memo と同じ関数）
         check_memo.guarded(fit, "入りの見込み", lambda: __import__("scaffold").fit_marks(outline.parent))

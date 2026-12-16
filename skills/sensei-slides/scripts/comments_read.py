@@ -295,6 +295,8 @@ def main():
             if c.get("root"):
                 print(f"  根のメモ：{c.get('rid', '')} {c.get('name', '')}｜芯：「{c.get('core', '')}」"
                       "（この根の言葉で、根を置いた枚より深く答える。最後の行に ※出典）")
+            elif c.get("source"):   # 資料の問い：筋に乗らなかった資料の持ち物（story.md 4節）
+                print(f"  資料のメモ：「{c['source']}」（資料のその所を読み、資料の言葉で答える。最後の行に ※出典：資料の場所）")
             else:
                 print(f"  穴のメモ：「{c.get('hole', '')}」｜補う前提：{c.get('gap', '')}"
                       + (f"｜根：{c['rid']}（根の芯の言葉で答え、根の問い {rootn.get(c['rid'], '')} の答えを番号で指す）" if c.get("rid") else "｜根：なし"))

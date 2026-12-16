@@ -154,8 +154,10 @@ def format_notes(text):
                 body, tagged = tagify(html.escape(l[1:].strip()))
                 cls = "aside check" if "要確認" in l[:8] else "aside"
                 out.append(f'<p class="{cls}">{body if tagged else "<span class=tag>補足</span>" + body}</p>')
-            else:
-                out.append(f"<p>{html.escape(l)}</p>")
+            else:   # 段落の頭の札（「（資料外の補足）本文」）も、1文ずつの形と同じく札と色にする
+                body, tagged = tagify(html.escape(l))
+                cls = ("extra" if re.match(r"^（(資料外|教科書外)", l) else "check" if l.startswith("（要確認") else "fig") if tagged else ""
+                out.append(f'<p class="{cls}">{body}</p>' if cls else f"<p>{body}</p>")
         if srcs:
             en = any(l.startswith("※ Source") for l in lines)
             label = f"Sources ({len(srcs)})" if en else f"出典（{len(srcs)}件）"
@@ -370,7 +372,10 @@ WORDS_JA = {"answer": "答え", "unread": "未読", "none": "未回答", "all": 
                         "|「{d}」を選んで、「フォルダーの選択」を押します。"
                         "|ブラウザに聞かれたら、「変更を保存」（または「編集を許可」）を押します。",
             "fg_note": "見つからないときは、ウィンドウの「新しいフォルダー」で同じ名前のフォルダを作って選んでください。このページが書くのは、そのフォルダの中の1つのファイルだけです。",
-            "fg_pick": "OK", "fg_allow": "許可する", "fg_cancel": "やめる"}
+            "fg_pick": "OK", "fg_allow": "許可する", "fg_cancel": "やめる",
+            # 一覧を閉じたまま印を押したときのカード（paper-live-diagram と同じ文）
+            "pk_label": "コメントと答え", "pk_list": "一覧で開く", "pk_list_t": "一覧でこのコメントを開きます（直す・コメントを足すは一覧で）",
+            "pk_close": "閉じる（Esc）", "pk_none": "まだ答えていません"}
 WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "All", "fig": "Figure", "edit": "Edit", "badge": "Feedback",
             "stale": "You edited this comment after it was answered (it is answered again next time)",
             "page": "Answer saved in the page (this browser has no copy of the comment)", "empty": "No matching comments",
@@ -425,7 +430,9 @@ WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "A
                         "|Select \"{d}\" and press \"Select Folder\"."
                         "|If the browser asks, press \"Save changes\" (or \"Allow edit\").",
             "fg_note": "If you can't find it, create a folder with that name using \"New folder\" in the window and select it. This page writes only one file in that folder.",
-            "fg_pick": "OK", "fg_allow": "Allow", "fg_cancel": "Cancel"}
+            "fg_pick": "OK", "fg_allow": "Allow", "fg_cancel": "Cancel",
+            "pk_label": "Comment and answer", "pk_list": "Open in list", "pk_list_t": "Open this comment in the list (edit or add comments there)",
+            "pk_close": "Close (Esc)", "pk_none": "Not answered yet"}
 
 
 def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None, answers=None, page_id="", store="", mode="", dl=""):

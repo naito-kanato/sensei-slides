@@ -1020,3 +1020,57 @@ def test_list_opens_and_closes_with_one_button_in_the_same_place(tmp_path, size)
     html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id="00ff00ff12345678", mode="file"), encoding="utf-8")
     log = run_tap_page(html, LIST_JS % {"steps": LIST_STEPS}, size)
     assert log == {"closed0": True, "opened": True, "same_place": True, "label": "一覧を閉じる", "on_top": True, "closed": True}
+
+
+# 一覧を閉じたまま印を押したときのカード（page.js の PEEK）。#1 は答えと、答えのない追加のコメント #1-1 つき
+CARD_BLOCK = json.dumps({"answers": [{"id": "c1", "n": 1, "slide": 2, "kind": "text", "quote": "二文目です", "comment": "なぜ？", "at": "t1",
+                                      "text": "答えの文です。\n[式] a = \\frac{b}{c}"}],
+                         "comments": [{"id": "c1", "n": 1, "slide": 2, "kind": "text", "quote": "二文目です", "start": 0, "end": 0, "prefix": "", "suffix": "",
+                                       "comment": "なぜ？", "created": "2026-12-07T10:00:00.000Z",
+                                       "replies": [{"id": "r1", "n": 1, "comment": "もう少し", "created": "2026-12-07T10:00:00.000Z"}]}]}, ensure_ascii=False)
+
+CARD_STEPS = """const card=()=>!document.getElementById('cm-peek').hidden,lsOpen=()=>document.body.classList.contains('panel-open'),pk=document.getElementById('cm-peek');
+  const mk=()=>document.querySelector('mark.cm-hl[data-id="c1"]');
+  const tap=(x,y)=>{const t=document.elementFromPoint(x,y)||document.body,o={bubbles:true,clientX:x,clientY:y,pointerId:1,isPrimary:true};
+    t.dispatchEvent(new PointerEvent('pointerdown',o));t.dispatchEvent(new PointerEvent('pointerup',o))};
+  await sleep(300);if(lsOpen()){document.getElementById('cm-open').click();await sleep(300)}
+  log.unread0=!document.getElementById('cm-new').hidden;mk().scrollIntoView({block:'center'});await sleep(100);
+  mk().click();await sleep(300);
+  log.card=card();log.list_closed=!lsOpen();log.sheet=pk.classList.contains('sheet');
+  const r=pk.getBoundingClientRect();log.fits=r.left>=0&&r.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth;
+  log.parts=[!!pk.querySelector('.q'),pk.innerText.includes('答えの文です'),!!pk.querySelector('.ans-b math'),pk.querySelectorAll('.rp').length,pk.innerText.includes('まだ答えていません')];
+  log.seen=document.getElementById('cm-new').hidden;log.marked=mk().classList.contains('peek');
+  tap(r.left+20,r.top+40);await sleep(100);log.inside_kept=card();
+  tap(2,60);await sleep(100);log.outside_closed=!card();
+  mk().click();await sleep(200);mk().click();await sleep(200);log.again_closed=!card();
+  mk().click();await sleep(200);document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await sleep(100);log.esc_closed=!card();
+  document.getElementById('cm-mode').click();const t=mk().firstChild,g=document.createRange();g.setStart(t,0);g.setEnd(t,2);getSelection().removeAllRanges();getSelection().addRange(g);
+  mk().dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));mk().click();await sleep(300);
+  log.select_writes=document.getElementById('cm-pop').classList.contains('open')&&!card();
+  document.querySelector('#cm-pop .cancel').click();document.getElementById('cm-mode').click();await sleep(100);
+  mk().click();await sleep(200);pk.querySelector('.pk-list').click();await sleep(300);
+  log.to_list=lsOpen()&&!card()&&!!document.querySelector('#cm-list .cm-item.sel[data-id="c1"]');
+  mk().click();await sleep(200);log.list_open_no_card=!card();"""
+
+
+@pytest.mark.parametrize("size", ["375,800", "1280,800"])
+def test_mark_shows_a_card_when_the_list_is_closed(tmp_path, size):
+    """一覧を閉じたまま本文の印を押すと、一覧は開かずに、その場でコメントと AI の答えのカードが出る（スマホの幅は下から出て、はみ出さない）。
+    中身は一覧と同じ（選んだ文・コメント・組んだ式・追加のコメント・答えが無ければ「まだ答えていません」）。開くと答えを「見た」にする（印の色が変わる）。
+    カードの中を押しても閉じず、外を押す・同じ印をもう一度・Esc で閉じる。コメントモードで印の上の文を選んだときは、新しいコメントを書く。
+    「一覧で開く」で一覧のそのコメントへ。一覧が開いているあいだは、今までどおり一覧へ（カードは出ない）"""
+    html = tmp_path / "01_題_原稿.html"
+    html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id="00ff00ff12345678", mode="file", answers=CARD_BLOCK), encoding="utf-8")
+    log = run_tap_page(html, LIST_JS % {"steps": CARD_STEPS}, size)
+    assert log == {"unread0": True, "card": True, "list_closed": True, "sheet": size.startswith("375"), "fits": True,
+                   "parts": [True, True, True, 1, True], "seen": True, "marked": True, "inside_kept": True, "outside_closed": True,
+                   "again_closed": True, "esc_closed": True, "select_writes": True, "to_list": True, "list_open_no_card": True}, log
+
+
+def test_card_words_and_print():
+    """カードの言葉は日英そろい（paper-live-diagram と同じ文）。印刷には出さない。カードの中の #12 は、一覧を開かずにそのコメントのカードへ"""
+    js = nh.page_part("page.js")
+    assert "if(panelOpen()){selectItem(t.dataset.id);return}" in js and "if(rf.closest('#cm-peek')){peekGo((f.r||f.c).id);return}" in js
+    assert re.search(r"@media print\{[^\n]*\.cm-peek[,{]", nh.page_part("style.css"))
+    assert (nh.WORDS_JA["pk_list"], nh.WORDS_JA["pk_none"]) == ("一覧で開く", "まだ答えていません")
+    assert all(k in nh.WORDS_EN for k in nh.WORDS_JA if k.startswith("pk_"))

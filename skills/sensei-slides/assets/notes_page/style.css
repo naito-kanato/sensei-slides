@@ -243,5 +243,30 @@ body.cm-drag .cm-panel{transition:none}
 .ans-shot .cm-layer{pointer-events:none}
 .ans-shot .cm-rect{pointer-events:auto}
 body.cm-on .ans-shot,body.cm-on .ans-shot .ans-fig{cursor:crosshair;-webkit-user-select:none;user-select:none}
+/* 一覧を閉じたまま印を押したときのカード（コメントと AI の答え。page.js の PEEK）。印のそばに出て、ページと一緒に流れる。
+   文字の大きさは一覧の A− A＋ に付いていかない（--ls:1）。スマホの幅（600px まで）は下から出るシート。印には青い枠（.peek） */
+.cm-peek{position:absolute;z-index:28;width:min(420px,calc(100vw - 16px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:#fff;border:1px solid #d0d7e2;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.18);font-size:13px;line-height:1.65;overflow-wrap:anywhere;--ls:1}
+.cm-peek[hidden]{display:none}
+.cm-peek.mid{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}
+.cm-peek.sheet{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:62vh;border-radius:12px 12px 0 0;border-bottom:none;box-shadow:0 -6px 24px rgba(0,0,0,.18)}
+.cm-peek .pk-h{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.cm-peek .pk-k{flex:1;min-width:0}
+.cm-peek .pk-k .tag.ai{display:inline-block;margin-right:6px;padding:0 7px;border-radius:999px;font-weight:600;line-height:1.6;box-shadow:inset 0 0 0 1px var(--line)}
+.cm-peek button{font:inherit;font-size:12px;line-height:1.6;padding:2px 10px;border:1px solid #cfd6e0;border-radius:4px;background:#fff;color:var(--text);cursor:pointer;flex-shrink:0}
+.cm-peek button:hover{border-color:var(--band)}
+.cm-peek .pk-x{border-color:transparent;font-size:18px;line-height:1;padding:3px 8px;color:var(--muted)}
+.cm-peek.sheet button{padding:5px 12px}.cm-peek.sheet .pk-x{padding:5px 10px}
+.cm-peek .pk-b{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 12px 12px}
+.cm-peek b.st-none{color:var(--cm)}.cm-peek b.st-ans,.cm-peek b.st-unread{color:var(--ok)}
+.cm-peek .q{font-size:12px;color:#7c5a1a;max-height:4.8em;overflow:auto;margin:0 0 2px}
+.cm-peek .t{white-space:pre-wrap;color:var(--ink)}
+.cm-peek .k{font-size:12px;color:var(--muted)}
+.cm-peek .lost{color:#b91c1c;font-size:12px}
+.cm-peek .rp{margin:12px 0 0 14px;padding:2px 0 2px 10px;border-left:2px solid #cfd6e0}
+.cm-peek .rp.flash{outline:3px solid #f59e0b;outline-offset:1px}
+.cm-peek .pk-ah{font-size:12px;font-weight:bold;color:var(--ok)}
+.cm-peek .pk-none{margin:6px 0 0;font-size:12px;color:var(--cm)}
+.cm-peek a.rf{color:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+mark.cm-hl.peek,.cm-rect.peek,.qa-badge.peek{outline:2px solid var(--band);outline-offset:1px}
 @media (max-width:900px){section{grid-template-columns:1fr}.img{position:static}.notes p{font-size:15px}main{padding:12px 12px 40vh}header{padding:8px 12px}}
-@media print{header{position:static}nav,.help,.tools,.live-st,.cm-banner,.cm-pop,.cm-panel,.cm-layer,.qa-btn,.qa-badge,.cm-zoom,.jsctl{display:none}body.panel-open header,body.panel-open main{margin-right:0}mark.cm-hl{background:none;border:none}mark.cm-hl.last::after{content:none}main{padding:0}section{break-inside:avoid;break-after:page;border:none;box-shadow:none;grid-template-columns:1fr;gap:10px}.img{position:static}.img img{max-height:45vh;width:auto;margin:0 auto}body{background:#fff}}
+@media print{header{position:static}nav,.help,.tools,.live-st,.cm-banner,.cm-pop,.cm-peek,.cm-panel,.cm-layer,.qa-btn,.qa-badge,.cm-zoom,.jsctl{display:none}body.panel-open header,body.panel-open main{margin-right:0}mark.cm-hl{background:none;border:none}mark.cm-hl.last::after{content:none}main{padding:0}section{break-inside:avoid;break-after:page;border:none;box-shadow:none;grid-template-columns:1fr;gap:10px}.img{position:static}.img img{max-height:45vh;width:auto;margin:0 auto}body{background:#fff}}

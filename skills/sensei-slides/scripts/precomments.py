@@ -14,6 +14,7 @@
 行の形（inference-distance.md 4節。1行に問い1つ）:
     - [番号] 根R1｜引用：「原稿の語句」｜問い：…                  根の問い（根1つに1つ。根を置いた枚に）
     - [番号] 穴「A ⇒ B」｜根：R1｜引用：「原稿の語句」｜問い：…   穴の問い（根が通らない穴は 根：なし）
+    - [番号] 資料「持ち物」｜引用：「原稿の語句」｜問い：…        資料の問い（資料との照らし合わせで行き先を AI の問いにした持ち物。story.md 4節）
     「A ⇒ B」は「## 推論距離」のその枚の穴の行と同じ。引用は、その枚の原稿にある語句をそのまま（問いはそこに付く）
 """
 from __future__ import annotations
@@ -33,10 +34,12 @@ SECTION = re.compile(r"^##\s*AI\s*の問い\s*$(.*?)(?=^##\s|\Z)", re.S | re.M)
 LINE = re.compile(r"^\s*[-*]\s*\[\s*(\d+)\s*\]\s*(.+)$")
 ROOT_Q = re.compile(r"^根\s*(R\d+)\s*｜(.*)$")
 HOLE_Q = re.compile(r"^穴\s*「(.+?)」\s*｜(.*)$")
+SRC_Q = re.compile(r"^資料\s*「(.+?)」\s*｜(.*)$")   # 資料の問い（筋に乗らない資料の持ち物を、穴と別に問いにする。story.md 4節）
 FIELD = re.compile(r"(根|引用|問い)\s*[：:]\s*([^｜]*)")
 REVIEWS = ("memo_review.md", "outline_review.md")
 FORM = ("`- [番号] 根R1｜引用：「原稿の語句」｜問い：…`（根の問い）か "
-        "`- [番号] 穴「A ⇒ B」｜根：R1 か なし｜引用：「原稿の語句」｜問い：…`（穴の問い）")
+        "`- [番号] 穴「A ⇒ B」｜根：R1 か なし｜引用：「原稿の語句」｜問い：…`（穴の問い）か "
+        "`- [番号] 資料「持ち物」｜引用：「原稿の語句」｜問い：…`（資料の問い）")
 
 
 def has_section(review_text: str) -> bool:
@@ -51,7 +54,7 @@ def _unq(s: str) -> str:
 
 def parse(review_text: str):
     """「## AI の問い」の行 → (問いの list, 形の崩れた行の list)。
-    問い：{"slide", "root"(bool), "rid"(根の問いの R・穴の問いの根 R か ""), "hole"(「A ⇒ B」の中), "quote", "comment"}"""
+    問い：{"slide", "root"(bool), "rid"(根の問いの R・穴の問いの根 R か ""), "hole"(「A ⇒ B」の中), "source"(資料の問いの持ち物), "quote", "comment"}"""
     m = SECTION.search(review_text)
     out, bad = [], []
     for line in (m.group(1) if m else "").splitlines():
@@ -61,25 +64,26 @@ def parse(review_text: str):
                 bad.append(line.strip())
             continue
         slide, rest = int(lm.group(1)), lm.group(2).strip()
-        rq, hq = ROOT_Q.match(rest), HOLE_Q.match(rest)
-        if not (rq or hq):
+        rq, hq, sq = ROOT_Q.match(rest), HOLE_Q.match(rest), SRC_Q.match(rest)
+        if not (rq or hq or sq):
             bad.append(line.strip())
             continue
-        f = {k: v.strip() for k, v in FIELD.findall((rq or hq).group(2))}
+        f = {k: v.strip() for k, v in FIELD.findall((rq or hq or sq).group(2))}
         q, c = _unq(f.get("引用", "")), _unq(f.get("問い", ""))
         rid = rq.group(1) if rq else (re.match(r"R\d+", f.get("根", "")) or [""])[0]
         if not q or not c or (hq and "根" not in f):
             bad.append(line.strip())
             continue
         out.append({"slide": slide, "root": bool(rq), "rid": rid, "hole": hq.group(1).strip() if hq else "",
-                    "quote": q, "comment": c})
+                    "source": sq.group(1).strip() if sq else "", "quote": q, "comment": c})
     return out, bad
 
 
 def qid(q: dict) -> str:
     """問いの id（行の順が変わっても同じ。答えと結び付くので、穴か根の中身から決める）"""
     hole = re.sub(r"\s", "", q.get("hole", ""))   # f 文字列の中に \ を書かない（Python 3.10 では書けない）
-    key = f"R|{q['rid']}" if q["root"] else f"H|{q['slide']}|{hole}"
+    src = re.sub(r"\s", "", q.get("source", ""))
+    key = f"R|{q['rid']}" if q["root"] else f"S|{q['slide']}|{src}" if src else f"H|{q['slide']}|{hole}"
     return "ai-" + hashlib.md5(key.encode("utf-8")).hexdigest()[:10]
 
 
@@ -120,7 +124,7 @@ def lines_check(review_text: str, texts: dict | None = None, measure: bool = Fal
     if unknown:
         res.append(("✘", "AI の問い", "「## 根」に無い根を指す行：" + "・".join(unknown)))
     hs = co.holes(review_text)
-    stray = [f"[{q['slide']}]「{q['hole'][:20]}」" for q in qs if not q["root"]
+    stray = [f"[{q['slide']}]「{q['hole'][:20]}」" for q in qs if not q["root"] and not q["source"]
              and _plain(q["hole"]) not in {_plain(j) for j, _, _ in hs.get(q["slide"], [])}]
     if stray:
         res.append(("✘", "AI の問い", "「## 推論距離」のその枚の穴の行に無い穴：" + "・".join(stray[:4])
@@ -135,8 +139,8 @@ def lines_check(review_text: str, texts: dict | None = None, measure: bool = Fal
     if dup:
         res.append(("✘", "AI の問い", f"同じ穴・同じ根の問いが {dup} 件重なっている（1つの穴・根に問い1つ）"))
     if not any(m == "✘" for m, _, _ in res):
-        nr = sum(q["root"] for q in qs)
-        res.append(("✔", "AI の問い", f"根の問い {nr}・穴の問い {len(qs) - nr}（渡したあとで回答の担当が答える）"))
+        nr, ns = sum(q["root"] for q in qs), sum(bool(q["source"]) for q in qs)
+        res.append(("✔", "AI の問い", f"根の問い {nr}・穴の問い {len(qs) - nr - ns}・資料の問い {ns}（渡したあとで回答の担当が答える）"))
     return res
 
 
@@ -182,6 +186,8 @@ def build(review_text: str, notes: list):
              "prefix": T[max(0, a - 40):a], "suffix": T[b:b + 40], "comment": q["comment"], "by": "ai"}
         if q["root"]:
             c.update(root=True, rid=q["rid"], name=names.get(q["rid"], ""), core=(cores.get(q["rid"]) or ("",))[0])
+        elif q["source"]:
+            c.update(source=q["source"])
         else:
             rest = hole_rows.get((q["slide"], _plain(q["hole"])), "")
             gap = re.search(r"補う前提\s*[：:]\s*([^｜]*)", rest)

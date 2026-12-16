@@ -8,6 +8,8 @@
        - 「原稿で「…」」「原稿で〇〇を「…」と言う」の「…」：その言い回し（7割以上が続けて一致）が原稿にある
        - 「用語「…」」（「用語の穴「…」」も可）の語：その語が原稿にある（本文で手当てした語は、スライドに書いてあればよい）
      かぎかっこの無い行は数えない（何を言うかを書いていないので確かめられない。手当ては「…」で書く）
+  ✘ 補足の札の位置：「（資料外の補足）」「（教科書外の補足）」の札が行（段落）の途中にある。札は「※（資料外の補足）…」の行か、段落の頭に置く
+     （文の途中の札は原稿のページで札にならず、そのままの文字で読む人の目に残る）
   ✘ 本文の手当ての抜け（組んだあと、スライドの文字を渡されたときだけ。make_deck・渡す前の確認）：手当ての行の「→」より後ろの
      「本文に「…」」「要点に「…」」「括弧で「…」」の中身（語が3つ以上）が、スライドの文字にも原稿にも無い（本文を縮めて消えた）
   △ 書き方の目安（読み上げやすさ。決めるのは人）
@@ -46,6 +48,8 @@ QUOTE_BEFORE = re.compile(r"「([^「」]{2,})」\s*[（(]\s*原稿\s*[）)]")  
 # 読み上げる原稿に残った作業のメモ（書き手が迷った所は返答に書く。※の行も聞き手に見える）
 EMPTY_LINK_EN = re.compile(r"^(so,?\s*|now,?\s*|okay,?\s*)?(next slide|on to the next slide|let'?s (move on|go to the next slide|move to the next slide)"
                            r"|moving on|here is the next slide|this is the next slide)[.!]?$", re.I)
+# 資料外の補足の札（「※（資料外の補足）…」の行、講座の講師のまとめは段落の頭。steps.md「原稿のモード」）。英語などの原稿は ※ (Not from the source)
+SIDE_TAG = re.compile(r"[（(]\s*(?:資料外の補足|教科書外の補足|Not from the source)\s*[）)：:]", re.I)
 WORK_MEMO = re.compile(r"TODO|note to self|check the source|not sure (if|whether) the (paper|source)|ノートへ[:：]|抜き出し|出典を確かめ|確かめてから話して|確認できていません|仕上げ(役|段階)|書き手|カードの|手元の資料に(は)?(ありません|ない|無い)")
 
 
@@ -253,6 +257,28 @@ def check_work_memo(c: NotesCtx) -> list:
              + "（迷った所・確かめたい所は原稿から消し、返答に書く。資料にあるかは資料を開いて確かめる）")]
 
 
+def mid_tags(notes: dict) -> list:
+    """[(枚, 札の前の数文字＋札)]：資料外の補足の札が、行の頭（※ のあと）でなく行の途中にある所。
+    比べの講座で、原稿の文の途中に「（資料外の補足）」が残り、原稿のページで札にならずに文字のまま出た。"""
+    out = []
+    for n, t in notes.items():
+        for line in (t or "").splitlines():
+            s = re.sub(r"^\s*※?\s*", "", line)
+            for m in SIDE_TAG.finditer(s):
+                if m.start() > 0:
+                    out.append((n, s[max(0, m.start() - 8):m.end()]))
+    return out
+
+
+def check_tag_place(c: NotesCtx) -> list:
+    """✘ 資料外の補足の札が、行（段落）の途中にある。"""
+    mid = mid_tags(c.notes)
+    if not mid:
+        return []
+    return [("✘", "補足の札の位置", "資料外の補足の札が文の途中にある：" + "、".join(f"[{n}] 「…{s}」" for n, s in mid[:5])
+             + "（札は行の頭に：読まない補足なら別の行にして「※（資料外の補足）…」、講座の講師のまとめは改行して段落の頭に「（資料外の補足）」）")]
+
+
 def check_sentence_length(c: NotesCtx) -> list:
     """△ 1文が長い（字数か語数で sent_max を超える）。"""
     size = LG.words if c.words else len
@@ -309,7 +335,7 @@ def check_per_slide(c: NotesCtx) -> list:
              + "（図のどこを見て何が読めるか・具体例・よくある間違い・次の枚へのつなぎを足す）")]
 
 
-CHECKS = (check_care, check_body_care, check_language, check_work_memo, check_sentence_length, check_empty_links,
+CHECKS = (check_care, check_body_care, check_language, check_work_memo, check_tag_place, check_sentence_length, check_empty_links,
           check_total_length, check_per_slide)   # 出す順
 
 

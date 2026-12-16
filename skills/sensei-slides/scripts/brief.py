@@ -50,13 +50,17 @@ def halves(nums: list[int]) -> list[list[int]]:
 
 HEAD = """あなたは sensei-slides スキルの「{role}」です（{kind}）。ユーザーには質問しません（聞きたい所は、返答の「迷った所」に書く）。
 作業ディレクトリ：{cwd}（コマンドはここから `python "{skill}/scripts/<名前>.py" ...`（空白のあるパスは引用符で囲む）。作業ディレクトリに .venv があれば、その python で）
-作業フォルダ：{work}（作業ディレクトリ直下の `_work/` の中。講座フォルダ・発表フォルダの中に作らない）
+{work_line}
 SKILL.md と references/*.md は丸ごと読まない（この依頼（終わりに写した手順書の節を含む）と、指定された `guide.py` の節で足りる。足りないときだけ `guide.py <名前>` で見出しを見て、その節だけ）。scripts の中身（.py）は読まない。使い方は guide.py と各スクリプト・検査の出力にある。日本語を含む使い捨てのスクリプトは、作業フォルダの外の一時フォルダに書く。
 呼び出しの回数が使用量を決める（呼ぶたびに、それまでの会話をまるごと読み直すため）。前の結果を見なくても決められることは、1回の呼び出しにまとめる（例：作業の始めに要るファイルは、まとめて開く）。結果を見てから決めることだけを、次の呼び出しに回す。
 回数・トークンの上限で止まったら、`--over` を付けて越えない（越えるかはユーザーが決める）。そこで止めて、残った所を返答に書く。
 ただし、書いたあとの検査は、書いた次の呼び出しで行う（同じ呼び出しに入れない）。make_deck は、ほかのコマンドとつなげずに単独で。書いたものを目で読み直すのは要らない（確かめるのは検査のスクリプトで）。
 """
 TAIL = "\n終えたら、「返すもの」だけを10行までで返す。"
+WORK_LINE = "作業フォルダ：{work}（作業ディレクトリ直下の `_work/` の中。講座フォルダ・発表フォルダの中に作らない）"
+# 回答の担当の {work} はコメントの置き場 W（講座フォルダ・発表フォルダの中）。上の行のままだと「_work/ の中」と食い違い、担当が迷った
+STORE_LINE = ("作業フォルダ：{work}（コメントの置き場 W：原稿のページの隣の `コメント/<ページの名前>/`。コメント・答え・答えの図はここに読み書きする。"
+              "設計メモ・原稿のある回の作業フォルダは {parent}（読むだけ））")
 
 
 def roles():
@@ -225,6 +229,8 @@ def build(role: str, target: str, kind: str | None = None, n: str = "1", note: s
             "review_name": review_name, "n": n, "role": role, "kind": f"{k}の質問回答" if qa else k, "cwd": Path.cwd().as_posix(),
             "cards": cards, "part_note": part_note, "parent": rel(base) if role not in NO_WORK else "", "figfile": figfile, "figpart": figpart,
             "check_kind": "memo" if k == "講座" else "outline", "script_aim": check_memo.SCRIPT_AIM}
+    import livelib
+    vals["work_line"] = (STORE_LINE if role == "回答の担当" and livelib.is_store(Path(work)) else WORK_LINE).format(**vals)
     text = HEAD.format(**vals) + "\n" + "\n".join(lines).format(**vals)
     root = Path(target).resolve().parents[2 if qa else 1] if role not in NO_WORK else None   # 作業ディレクトリ（_work/ の上）
     readme = (root / course / "00_README.md") if root is not None and k == "講座" else None
