@@ -96,11 +96,17 @@ def ja_font():
 WORKER = "sensei-slides-worker.md"
 
 
-def worker_agent():
+def worker_agent(skill=None):
     """Claude Code の置き場所（.claude/skills/<名前>/）にスキルがあるとき、担当の型があるか。(Claude Code か, 型の場所 or None)。
-    担当は呼び出しのたびに道具の説明を読み直すので、道具を絞った型だと1回あたりが軽い（同梱の assets/claude/）。"""
-    skill = Path(__file__).resolve().parents[1]
-    if skill.parent.name != "skills" or skill.parent.parent.name != ".claude":
+    担当は呼び出しのたびに道具の説明を読み直すので、道具を絞った型だと1回あたりが軽い（同梱の assets/claude/）。
+    `npx skills add` で入れると、本体は .agents/skills/<名前>/ で、.claude/skills/<名前> はそこへのリンク（Windows はジャンクション）になる。
+    __file__ を resolve するとリンクの先（.agents）になり、前は Claude Code で使っていても型を案内しなかったので、リンクも見る。"""
+    skill = (skill or Path(__file__).resolve().parents[1]).resolve()
+    if len(skill.parents) < 3:
+        return False, None
+    linked = skill.parents[2] / ".claude" / "skills" / skill.name
+    in_claude = skill.parent.name == "skills" and skill.parent.parent.name == ".claude"
+    if not in_claude and not (linked.exists() and linked.resolve() == skill):
         return False, None
     for d in (skill.parents[2] / ".claude" / "agents", Path.home() / ".claude" / "agents"):
         if (d / WORKER).exists():
