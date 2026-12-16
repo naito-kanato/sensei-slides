@@ -255,8 +255,6 @@ UI_EN = [
     ("コメントを文章でコピーしました（チャットに貼り付けられます）。", "Copied the comments as text (you can paste them into the chat)."),
     ("件を読み込みました。", " comments loaded."),
     ("読み込めませんでした: ", "Could not load: "),
-    ("'このページのコメント '+C.length+' 件を全部消します。先に「書き出し」で保存しましたか？'",
-     "'Delete all '+C.length+' comments on this page? Did you Export them first?'"),
     ("このコメントを消しますか？", "Delete this comment?"),
     ("label:r.dataset.q+' への答え（スライド '+(i+1)+'）'", "label:'Answer '+r.dataset.q+' (slide '+(i+1)+')'"),
     ("'スライド '+(i+1)+'・原稿へのコメント'", "'Slide '+(i+1)+' · comment on the script'"),
@@ -296,7 +294,6 @@ UI_EN = [
     ('font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif', 'font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,"Yu Gothic UI","Meiryo",sans-serif'),
     ('font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif', 'font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,"Yu Gothic UI","Meiryo",sans-serif'),
     (">読み込み</button>", ">Import</button>"),
-    (">全部消す</button>", ">Delete all</button>"),
     ("コメントはこのブラウザに自動で保存されます。全部書いたら「書き出し」で AI に渡します。",
      "Comments are saved in this browser automatically. When you are done, Export them for the AI."),
     ("あなたの答え（書き出すと、まとめて添削します）", "Your answers (export them, and they are marked together)"),
@@ -331,6 +328,8 @@ WORDS_JA = {"answer": "答え", "unread": "未読", "none": "未回答", "all": 
             "live_unread": "⚠ 作業フォルダの {f} が読めません（壊れた・同期の途中）。前に読めた答えを出し、コメントはこのブラウザに残しています。チャットで AI に伝えてください。",
             "live_newer": "ページが作り直されました。", "reload": "新しい版を読みこむ", "reload_t": "作り直したページに替える（コメントと答えはそのまま）",
             "live_stop": "ライブが止まりました。コメントはこのブラウザに残ります。", "live_back": "ライブにつながりました。",
+            "live_other": "⚠ この番地では、別の作業フォルダのライブ（題が同じ別のページ）が動いています。このページのコメントは、そちらに送らず、このブラウザに残します。チャットで AI に、このページのライブを始め直すよう伝えてください。",
+            "live_other_t": "この番地では、別の作業フォルダのライブが動いています。コメントはこのブラウザに残ります。",
             "live_hold": "AI の答えが届いています。入力を終えると出ます。", "live_got": "AI の答えが届きました：", "more": " ほか",
             "working": "回答中", "working_t": "AI がこのコメントを読んで、答えを書いています", "writing": "AI が答えを書いています",
             "queued": "順番待ち", "queued_t": "届いています。AI は、いま別のコメントに答えています",
@@ -357,6 +356,8 @@ WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "A
             "live_unread": "⚠ {f} in the work folder cannot be read (broken or still syncing). The last readable answers are shown, and your comments stay in this browser. Tell the AI in the chat.",
             "live_newer": "The page was rebuilt.", "reload": "Load the new version", "reload_t": "Switch to the rebuilt page (comments and answers stay)",
             "live_stop": "Live stopped. Your comments stay in this browser.", "live_back": "Live is connected again.",
+            "live_other": "⚠ A live session of another work folder (another page with the same title) is running at this address. Your comments on this page are not sent there and stay in this browser. Ask the AI in the chat to restart the live session for this page.",
+            "live_other_t": "A live session of another work folder is running at this address. Your comments stay in this browser.",
             "live_hold": "An answer from the AI has arrived. It appears when you finish typing.", "live_got": "New answer from the AI: ", "more": " and more",
             "working": "Answering", "working_t": "The AI has read this comment and is writing an answer", "writing": "The AI is writing an answer",
             "queued": "Queued", "queued_t": "Received. The AI is answering another comment first",
@@ -373,8 +374,9 @@ WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "A
             "js_play": "Play / pause", "js_fail": "Cannot draw the interactive figure", "js_sep": ", ", "knobs": "Sliders at the time: "}
 
 
-def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None, answers=None):
-    """answers：答えの欄に入れる JSON（answers_add.page_block）。None なら空（answers_add.py があとで書き換える）。"""
+def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None, answers=None, page_id=""):
+    """answers：答えの欄に入れる JSON（answers_add.page_block）。None なら空（answers_add.py があとで書き換える）。
+    page_id：ページの印（livelib.page_id。ライブのサーバーが、自分のページかを照らす）"""
     n = len(items)
     ja = language.is_japanese(lang)
     save_name = (save or ("", ""))[0]   # 名前だけ（絶対パスはページに入れない）
@@ -389,7 +391,7 @@ def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None, a
 <div><div class="meta">スライド {i+1} / {n}</div><div class="notes">{format_notes(notes)}</div>{qa_block(qs[i] if i < len(qs) else [])}</div>
 </section>""")
     fill = {"HTML_LANG": language.lang_code(lang).split('-')[0], "TITLE": html.escape(deck_title), "TITLE_WORD": "原稿" if ja else "Script",
-            "CSS": page_part("style.css"), "SAVE_NAME": html.escape(save_name), "COURSE_ID": html.escape(cid),
+            "CSS": page_part("style.css"), "SAVE_NAME": html.escape(save_name), "COURSE_ID": html.escape(cid), "PAGE_ID": html.escape(page_id),
             "SUB": f"原稿（発表者ノート）・全{n}枚" if ja else f"Script (speaker notes), {n} slides", "NAV": nav, "SAVE_TITLE": save_title,
             "SECTIONS": "".join(secs), "ANSWERS": answers or EMPTY_ANSWERS,
             "WORDS": json.dumps(WORDS_JA if ja else WORDS_EN, ensure_ascii=False), "JS": page_part("page.js")}
@@ -493,8 +495,9 @@ def main():
     save, cid = save_setting(pptx), course_id(pptx)
     lang = language.name_of_code(prs.core_properties.language)   # zemi.Deck が書いた言語の印（無ければ日本語）
     answers = carried_answers(pptx, out)
+    import livelib
     out.write_text(build_html(deck_title, items, imgs, slide_questions(prs), save, cid, lang=lang,
-                              answers=answers[1] if answers[0] else None), encoding="utf-8")
+                              answers=answers[1] if answers[0] else None, page_id=livelib.page_id(out)), encoding="utf-8")
     if answers[0]:
         print(f"コメントへの答え {answers[0]} 件を入れた（前のページと 質問回答/answers.json から）")
     if save:

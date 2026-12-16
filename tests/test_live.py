@@ -10,6 +10,7 @@
   書きこむ処理は書かずに ✘、サーバーは前に読めた答えを出して 503、検査は ✘、待ち受けは終わりの番号 3
 """
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -436,12 +437,102 @@ def test_server_keeps_the_last_good_data_when_files_are_unreadable(live):
     assert s["unreadable"] == [] and [a["text"] for a in s["answers"]] == ["前の答え。"]
 
 
-def test_page_resyncs_before_saving_after_an_unreadable_live_file():
-    """ページ：保存が 503（live.json が読めない）なら、次に送る前に作業フォルダのコメントを読みこんで重ねる。読めないことは「ライブ」の行に出す"""
-    js = re.findall(r"<script>(.*?)</script>", nh.build_html(DECK, ITEMS, ["", "", ""]), re.S)[-1]
-    assert re.search(r"if\(!LIVE\.resync\|\|await liveComments\(\)\)\{const r=await fetch\('/live/comments',\{method:'POST'", js)
-    assert "else if(r.status===503)LIVE.resync=true" in js and "if(r.status===503)LIVE.resync=true;return false" in js
-    assert "LIVE.unread=u" in js and "L.live_unread" in js
+# ページの保存の部分（page.js の重ね方 mergeC と livePush〜liveComments）を node で動かし、本物のサーバーに当てる。
+# タブは vm の別々の場所で動かす（タブごとに C・LIVE・消した印を持つ。ブラウザの2つのタブと同じ）
+PAGE_TABS_JS = r"""
+const fs=require('fs'),vm=require('vm');const [,,js,base,pid,lp]=process.argv;const t=fs.readFileSync(js,'utf8');
+const cut=(a,b)=>t.slice(t.indexOf(a),t.indexOf(b));
+const CODE=cut('const wrote=','function nextN(){')+cut('function livePush(){','/* サーバーの状態を、ページのデータ');
+function tab(){const ctx={log:[],renders:0,console,setTimeout,clearTimeout,JSON,Set,Map,Object,Array,Math,Promise,String,encodeURIComponent,
+    fetch:(u,o={})=>{ctx.log.push((o.method||'GET')+' '+u.split('?')[0]);return fetch(base+u,Object.assign({},o,{headers:Object.assign({},o.headers,{Origin:base})}))}};
+  vm.createContext(ctx);
+  vm.runInContext("const LIVE={on:true,v:'',cv:null},DQ='doc="+encodeURIComponent(process.env.DECK)+"&page="+pid+"',L={},toast=()=>{},saveLocal=()=>{},liveNote=()=>{};"
+    +"let DEL=new Set(),C=[];const liveRender=()=>{renders++};"
+    +"const exportData=()=>Object.assign({format:'zemi-comments',version:1,deck:"+JSON.stringify(process.env.DECK)+",exported:new Date().toISOString(),comments:C},DEL.size?{deleted:[...DEL]}:{});"
+    +CODE+";globalThis.T={get C(){return C},set C(v){C=v},LIVE,DEL,liveSend,liveComments};",ctx);
+  return ctx}
+const settle=async(...x)=>{for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,150));if(x.every(y=>!y.T.LIVE.pushing&&!y.T.LIVE.dirty))return}};
+const ids=x=>x.T.C.map(c=>c.id+':'+c.n).sort();
+const mk=(id,n)=>({id,n,slide:2,kind:'block',comment:id,created:new Date().toISOString()});
+(async()=>{const out={},good=fs.readFileSync(lp);
+  // 1. live.json が読めないあいだに、2つのタブがそれぞれ書く → 直したあと、両方残る
+  const A=tab(),B=tab();await A.T.liveComments();await B.T.liveComments();fs.writeFileSync(lp,good.slice(0,good.length>>1));
+  A.T.C.push(mk('ca',2));B.T.C.push(mk('cb',2));
+  for(const x of [A,B]){x.T.LIVE.dirty=true;await x.T.liveSend()}
+  out.during=[A.log.at(-1),B.log.at(-1),A.T.LIVE.resync,B.T.LIVE.resync];
+  fs.writeFileSync(lp,good);
+  for(const x of [A,B]){x.T.LIVE.dirty=true;await x.T.liveSend()}
+  await settle(A,B);await A.T.liveComments();out.A=ids(A);out.B=ids(B);
+  // 2. 壊れていないとき：同じ版から続けて保存 → 後のほうは 409 で、重ねて送り直す。消した印は、別のタブが送っても戻らない
+  A.T.DEL.add('ca');A.T.C=A.T.C.filter(c=>c.id!=='ca');A.T.LIVE.dirty=true;await A.T.liveSend();
+  B.log.length=0;B.T.C.push(mk('cb2',9));B.T.LIVE.dirty=true;await B.T.liveSend();await settle(A,B);await A.T.liveComments();
+  out.Blog=B.log;out.A2=ids(A);out.B2=ids(B);
+  console.log(JSON.stringify(out));process.exit(0)})();
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node が無い")
+def test_two_tabs_never_overwrite_each_other(tmp_path):
+    """ページの保存は、全部の上書きでなく重ね（mergeC）と版の確かめ（409）。
+    live.json が読めないあいだに2つのタブが書いても、直したあとに両方残る（前は「書き出しの時刻より新しい物だけ残す」で、
+    先に保存したタブの時刻より前に書いた、もう片方の分が消えた）。壊れていないときも、同じ版から続けて保存した後のほうは 409 で
+    断られ、読みこんで重ねてから送り直す。消したコメントは消した印で、まだ持っている別のタブが送っても戻らない"""
+    w, html = setup(tmp_path, [comment(1)])
+    html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id="abc0123456"), encoding="utf-8")
+    lv = ls.Live(w, html)
+    ls.seed_comments(w, lv.deck, lv.page)
+    servers = ls.make_servers(lv, 0)
+    for s in servers:
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    try:
+        js = tmp_path / "tabs.js"
+        js.write_text(PAGE_TABS_JS, encoding="utf-8")
+        page = tmp_path / "page.js"
+        page.write_text(re.findall(r"<script>(.*?)</script>", html.read_text(encoding="utf-8"), re.S)[-1], encoding="utf-8")
+        r = subprocess.run(["node", str(js), str(page), "http://127.0.0.1:%d" % servers[0].server_address[1], "abc0123456",
+                            str(livelib.live_path(w))], capture_output=True, timeout=120, env=dict(os.environ, DECK=DECK))
+    finally:
+        for s in servers:
+            s.shutdown()
+            s.server_close()
+    out = json.loads(r.stdout.decode("utf-8") or "null")
+    assert out, r.stderr.decode("utf-8", "replace")
+    assert out["during"] == ["POST /live/comments", "POST /live/comments", True, True]
+    assert out["A"] == out["B"] == ["c1:1", "ca:2", "cb:3"] or out["A"] == out["B"] == ["c1:1", "ca:3", "cb:2"]
+    assert out["Blog"][:3] == ["POST /live/comments", "GET /live/comments", "POST /live/comments"]
+    saved = json.loads(livelib.live_path(w).read_text(encoding="utf-8"))
+    assert out["A2"] == out["B2"] == sorted("%s:%s" % (c["id"], c["n"]) for c in saved["comments"])
+    assert "ca" not in [c["id"] for c in saved["comments"]] and "cb2" in [c["id"] for c in saved["comments"]]
+    assert saved["deleted"] == ["ca"]
+
+
+def test_page_of_another_work_folder_is_refused(tmp_path):
+    """題が同じ、別の作業フォルダのページ（写し・試し）：状態は live 0・other 1、コメントの読み書きは 421 で、書かない。
+    印の無い求め（前の版のページ）は、出しているページに印があれば断る。ページの印は場所から作り、notes_html.py が入れる"""
+    w, html = setup(tmp_path, [comment(1)])
+    html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id=livelib.page_id(html)), encoding="utf-8")
+    lv = ls.Live(w, html)
+    servers = ls.make_servers(lv, 0)
+    for s in servers:
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    try:
+        port = servers[0].server_address[1]
+        me, other = "page=" + livelib.page_id(html), "page=0123456789"
+        assert call(port, "/live/state?" + other)[1]["other"] == 1
+        assert call(port, "/live/state?" + me)[1]["live"] == 1
+        assert call(port, "/live/comments?" + other)[0] == 421
+        d = json.dumps(export(html, [comment(2)])).encode()
+        h = {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{port}"}
+        assert call(port, "/live/comments?" + other, d, h)[0] == 421
+        assert call(port, "/live/comments", d, h)[0] == 421          # 印の無い求め
+        assert not livelib.live_path(w).exists()
+        assert call(port, "/live/comments?" + me + "&base=", d, h)[0] == 200
+        assert call(port, "/live/comments?" + me + "&base=", d, h)[0] == 409   # 古い版からの保存は断る
+    finally:
+        for s in servers:
+            s.shutdown()
+            s.server_close()
+    assert f'data-page-id="{livelib.page_id(html)}"' in html.read_text(encoding="utf-8")
 
 
 def test_live_wait_stops_on_an_unreadable_file(tmp_path, capfd, monkeypatch):
@@ -455,3 +546,10 @@ def test_live_wait_stops_on_an_unreadable_file(tmp_path, capfd, monkeypatch):
     (w / aa.STORE).write_text(BROKEN, encoding="utf-8")
     assert lw.main([str(w), "--no-server", "--timeout", "30", "--no-export"]) == 3
     assert "answers.json" in capfd.readouterr().out
+
+def test_no_delete_all_button():
+    """「全部消す」のボタンは置かない（押しまちがえると、コメントが全部なくなる。ライブでは live.json からも）。消すのは1件ずつ。
+    日本語・英語のページとも。1件ずつ消すと、消した印（deleted）が書き出しに入り、ライブの重ねで戻らない"""
+    for page in (nh.build_html(DECK, ITEMS, ["", "", ""]), nh.build_html("Deck", ITEMS, ["", "", ""], lang="英語")):
+        assert "cm-clear" not in page and ">全部消す<" not in page and "Delete all" not in page
+        assert '<button class="del">' in page and "function delC(id){const f=findAny(id);DEL.add(id);" in page

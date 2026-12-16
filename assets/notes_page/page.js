@@ -15,7 +15,12 @@ const h=location.hash.match(/^#s(\d+)$/);if(h)go(+h[1]-1);else mark(0);
    文章：コメントモードで原稿の文章を選ぶ → その範囲にコメント（引用＋前後の文脈＋文字位置で記録）
    スライド：コメントモードでスライド画像をドラッグ → 囲んだ範囲にコメント（画像に対する 0〜1 の割合で記録）
    保存はこのブラウザの localStorage。「一覧」→「書き出し」で JSON にして AI に渡す */
-const KEY='zemi-comments:'+document.title;
+/* ライブ：live_server.py が出しているページ（http://localhost:…）のときだけ on になる（ファイルをじかに開いたときは偽） */
+const LIVE_OK=/^https?:$/.test(location.protocol)&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+/* 保存の鍵：ページの題。ライブのページは、ページの印（data-page-id）も足す（題と名前が同じ別の作業フォルダのページが、前に同じ番地を
+   使っていても、その保存を読まない）。DKEY：消した印（下の mergeC） */
+const PAGE_ID=document.body.dataset.pageId||'';
+const KEY='zemi-comments:'+document.title+(LIVE_OK&&PAGE_ID?'@'+PAGE_ID:''),DKEY=KEY+':deleted';
 const $=s=>document.querySelector(s);
 $('header h1').addEventListener('click',()=>$('header').classList.toggle('open'));   /* スマホ：タイトルを押すと、枚数・ページ番号・操作の説明が開く */
 let C=[],on=false,drag=null,pop=null,IT=[];
@@ -25,10 +30,34 @@ let seen={},filt='all',selId=null,touched=0;try{seen=JSON.parse(localStorage.get
 /* ライブ：live_server.py が出しているページ（http://localhost:…）のときだけ on になる。ファイルをじかに開いたときは、今までどおり */
 const LIVE={on:false,v:'',cv:null,path:'',html0:null,working:new Set(),wk:'',attend:false,got:new Set()};
 const FIRST_SEEN=(()=>{try{return localStorage.getItem(SEENKEY)===null}catch(e){return false}})();
-function load(){try{C=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){C=[]}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){if(!LIVE.on)alert('ブラウザに保存できませんでした。「書き出し」でファイルに残してください。')}
+/* 消したコメント・追加のコメントの id（消した印）。重ねるとき（mergeC）に、別のタブや作業フォルダの保存から戻さないために残す */
+let DEL=new Set();
+function load(){try{C=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){C=[]}
+  try{DEL=new Set((JSON.parse(localStorage.getItem(DKEY)||'[]')||[]).filter(x=>typeof x==='string'))}catch(e){}}
+function saveDel(){try{if(DEL.size)localStorage.setItem(DKEY,JSON.stringify([...DEL]))}catch(e){}}
+function save(){saveDel();try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){if(!LIVE.on)alert('ブラウザに保存できませんでした。「書き出し」でファイルに残してください。')}
   livePush()}   // ライブ中は、作業フォルダ（comments/live.json）にも保存する
-function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){}}
+function saveLocal(){saveDel();try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){}}
+/* 2つのコメントの集まりを重ねる（ライブで、作業フォルダの保存 a と、このページのコメント b）。全部を上書きしないで重ねるので、
+   別のタブで書いた分・読めないあいだに書いた分が消えない。決まり：消した印（del）の id は、どちらにあっても戻さない。
+   同じ id は、あとで書いた方（updated、なければ created の新しい方。同じなら a）。片方にしか無いものは足す。
+   番号がぶつかったら、足す側（b にだけある物）の番号を付け直す（a の番号は、答えのキー #N に使われうるので変えない）。
+   追加のコメント（replies）も同じ決まりで、コメントごとに重ねる */
+const wrote=x=>x.updated||x.created||'';
+function mergeRs(a,b,del){const out=(a||[]).filter(r=>!del.has(r.id)).map(r=>Object.assign({},r));
+  (b||[]).forEach(r=>{if(del.has(r.id))return;const j=out.findIndex(x=>x.id===r.id);
+    if(j>=0){if(wrote(r)>wrote(out[j]))out[j]=Object.assign({},r,{n:out[j].n});return}
+    const k=Object.assign({},r);if(out.some(x=>x.n===k.n))k.n=out.reduce((m,x)=>Math.max(m,x.n||0),0)+1;out.push(k)});
+  return out}
+function mergeC(a,b,del){const out=[],by=new Map();
+  (a||[]).forEach(c=>{if(del.has(c.id))return;const{lost,...k}=c;if(k.replies)k.replies=mergeRs(k.replies,[],del);out.push(k);by.set(k.id,k)});
+  let top=out.reduce((m,c)=>Math.max(m,c.n||0),0);
+  (b||[]).forEach(c=>{if(del.has(c.id))return;const{lost,...k}=c,o=by.get(c.id);
+    if(!o){if(out.some(x=>x.n===k.n))k.n=++top;else top=Math.max(top,k.n);if(k.replies)k.replies=mergeRs(k.replies,[],del);out.push(k);by.set(k.id,k);return}
+    const rs=(o.replies||k.replies)?mergeRs(o.replies,k.replies,del):null;
+    if(wrote(k)>wrote(o)){const n=o.n;Object.keys(o).forEach(x=>{delete o[x]});Object.assign(o,k,{n})}
+    if(rs)o.replies=rs;else delete o.replies});
+  return out}
 function nextN(){return C.reduce((m,c)=>Math.max(m,c.n),0)+1}
 function uid(){return 'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function esc(s){return String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}
@@ -225,7 +254,7 @@ function commitPop(){
     if(el){el.scrollIntoView({block:'nearest'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600);}
     toast(L.added.replace('{k}',keyOf(nc,nr)));}
 }
-function delC(id){const f=findAny(id);
+function delC(id){const f=findAny(id);DEL.add(id);if(f&&!f.r)(f.c.replies||[]).forEach(r=>DEL.add(r.id));
   if(f&&f.r){const c=C.find(x=>x.id===f.c.id);if(c)c.replies=(c.replies||[]).filter(x=>x.id!==id);if(selId===id)selId=f.c.id;}
   else C=C.filter(c=>c.id!==id);
   save();render();}
@@ -473,7 +502,8 @@ function setFS(i){fsI=Math.max(0,Math.min(FS.length-1,i));document.documentEleme
 function exportData(){return{format:'zemi-comments',version:1,deck:document.title.replace(/ 原稿$/,''),
   html:LIVE.path||decodeURIComponent(location.pathname),course_id:document.body.dataset.courseId||'',
   slides:secs.length,exported:new Date().toISOString(),
-  comments:[...C].sort((p,q)=>p.slide-q.slide||p.n-q.n).map(({lost,...c})=>c)}}
+  comments:[...C].sort((p,q)=>p.slide-q.slide||p.n-q.n).map(({lost,...c})=>c),
+  ...(DEL.size?{deleted:[...DEL]}:{})}}   // deleted：消した印（ライブで、別のタブ・作業フォルダの保存と重ねるときに、消したものを戻さない。AI の道具は読まない）
 function asText(){const d=exportData();let s=`# コメント：${d.deck}（${d.comments.length}件）\n`,last=0;
   d.comments.forEach(c=>{if(c.slide!==last){s+=`\n## スライド ${c.slide}\n`;last=c.slide;}
     s+=c.kind==='answer'?`- #${c.n} ${c.q} への答え（問題：${c.quote}）\n  → ${c.comment.replace(/\n/g,'\n    ')}\n`
@@ -528,11 +558,12 @@ $('#cm-copy').onclick=async()=>{const s=asText();
 $('#cm-import').onclick=()=>$('#cm-file').click();
 $('#cm-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const d=JSON.parse(await f.text());let k=0;(d.comments||[]).forEach(c=>{const o=C.find(x=>x.id===c.id);
+    DEL.delete(c.id);(c.replies||[]).forEach(r=>DEL.delete(r.id));   // 読み込んだコメントは、前に消した印があっても戻す（自分で選んだファイル）
     if(o){(c.replies||[]).forEach(r=>{o.replies=o.replies||[];if(o.replies.some(x=>x.id===r.id))return;   // 持っていない追加のコメントだけ足す
         if(o.replies.some(x=>x.n===r.n))r.n=nextRn(o);o.replies.push(r);k++;});return;}
     if(C.some(x=>x.n===c.n))c.n=nextN();C.push(c);k++;});save();render();$('#cm-msg').textContent=k+'件を読み込みました。';}
   catch(err){alert('読み込めませんでした: '+err.message)}e.target.value='';};
-$('#cm-clear').onclick=()=>{if(C.length&&confirm('このページのコメント '+C.length+' 件を全部消します。先に「書き出し」で保存しましたか？')){C=[];save();render();}};
+/* 「全部消す」のボタンは置かない（押しまちがえると、コメントが全部なくなる。ライブでは作業フォルダの live.json からも）。消すのは1件ずつ（「直す」→「削除」） */
 /* ---- 確認問題に答える（コメントモードでなくても使える） ---- */
 document.addEventListener('click',e=>{const b=tgt(e).closest('.qa-btn');if(!b)return;
   const r=b.closest('.qa-row'),i=secs.indexOf(b.closest('section')),c=C.find(c=>c.kind==='answer'&&c.q===r.dataset.q),bb=b.getBoundingClientRect();
@@ -557,43 +588,50 @@ document.addEventListener('keydown',e=>{
    ・コメント：save() のたびに、いまの全部（「書き出し」と同じ形）を POST /live/comments へ送る → 作業フォルダ/comments/live.json
    ・答え：GET /live/state をくり返し呼ぶ（変わるまでサーバーが最大 20 秒待って返す）。answers.json が変わったら A・AM に入れて描き直す
    描き直しは、書きかけ（小窓・範囲を囲んでいる途中）のあいだは待つ。一覧の位置は、いちばん上に見えているコメントで合わせ直す */
-const LIVE_OK=/^https?:$/.test(location.protocol)&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-const DQ='doc='+encodeURIComponent(document.title.replace(/ 原稿$/,'')),A0M=Object.assign({},AM);
+const DQ='doc='+encodeURIComponent(document.title.replace(/ 原稿$/,''))+(PAGE_ID?'&page='+encodeURIComponent(PAGE_ID):''),A0M=Object.assign({},AM);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function liveNote(){const el=$('#live-st'),dot=$('#live-dot');dot.hidden=!LIVE.on;if(!LIVE.on){el.hidden=true;return}
-  const bad=LIVE.down||LIVE.saved===false||!!LIVE.unread;el.className='live-st'+(bad?' bad':'');dot.className=bad?'bad':'';
+  const bad=LIVE.down||LIVE.other||LIVE.saved===false||!!LIVE.unread;el.className='live-st'+(bad?' bad':'');dot.className=bad?'bad':'';
   dot.textContent=bad?L.live_bad:L.live;dot.title=bad?'':L.live_t;
   const idle=!bad&&!LIVE.newer&&LIVE.ready&&!LIVE.attend&&C.some(c=>ents(c).some(todoOf));   // 答えていないコメントがあるのに、AI が待っていない
   el.hidden=!(bad||LIVE.newer||idle);
-  el.innerHTML=LIVE.down?esc(L.live_down):LIVE.unread?esc(L.live_unread.replace('{f}',LIVE.unread)):LIVE.saved===false?esc(L.live_unsaved)
+  el.innerHTML=LIVE.other?esc(L.live_other):LIVE.down?esc(L.live_down):LIVE.unread?esc(L.live_unread.replace('{f}',LIVE.unread)):LIVE.saved===false?esc(L.live_unsaved)
     :LIVE.newer?esc(L.live_newer)+`<button id="live-reload" type="button" title="${esc(L.reload_t)}">${esc(L.reload)}</button>`
     :idle?esc(L.live_idle)+`<button id="live-copy" type="button">${esc(L.copy)}</button>`:'';}
 $('#live-st').addEventListener('click',e=>{if(e.target.closest('#live-reload'))location.reload();
   if(e.target.closest('#live-copy')){const done=()=>toast(L.copied);try{navigator.clipboard.writeText(L.resume).then(done,()=>toast(L.resume))}catch(x){toast(L.resume)}}});
 function livePush(){if(!LIVE.on)return;liveNote();LIVE.dirty=true;clearTimeout(LIVE.pushT);LIVE.pushT=setTimeout(liveSend,250)}
-async function liveSend(){if(!LIVE.on||LIVE.pushing||!LIVE.dirty)return;LIVE.pushing=true;LIVE.dirty=false;let ok=false;
-  /* 作業フォルダの live.json が読めなかった（503）ときは、読めるようになってから、まず読みこんで重ねてから送る（ページに無いコメントを上書きで消さない） */
-  try{if(!LIVE.resync||await liveComments()){const r=await fetch('/live/comments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(exportData())});
-    if(r.ok){LIVE.cv=(await r.json()).cv;ok=true}else if(r.status===503)LIVE.resync=true}}catch(e){}
+/* 保存は、ページが最後に読んだ・書いた作業フォルダの版（LIVE.cv）を添えて送る。そのあいだに別のタブが保存していれば、サーバーは
+   書かずに 409 を返すので、読みこんで重ねて（mergeC）から送り直す。live.json が読めない（503。サーバーは上書きしない）ときは、
+   印（LIVE.resync）を付け、読めるようになってから、まず読みこんで重ねてから送る。どちらも、ページに無いコメント
+   （別のタブで書いた分）を上書きで消さないため。別の作業フォルダのサーバー（421）には送らない */
+async function liveSend(){if(!LIVE.on||LIVE.pushing||!LIVE.dirty||LIVE.other)return;LIVE.pushing=true;let ok=false;
+  try{for(let i=0;i<5;i++){
+      if(LIVE.resync){if(!(await liveComments()))break;liveRender()}
+      LIVE.dirty=false;
+      const r=await fetch('/live/comments?'+DQ+'&base='+encodeURIComponent(LIVE.cv||''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(exportData())});
+      if(r.ok){LIVE.cv=(await r.json()).cv;ok=true;break}
+      LIVE.dirty=true;
+      if(r.status===421){liveOther(true);break}
+      if(r.status===409){LIVE.resync=true;continue}      // 別のタブが先に保存した：読みこんで重ねて、すぐ送り直す
+      if(r.status===503)LIVE.resync=true;
+      break}}catch(e){LIVE.dirty=true}
   LIVE.pushing=false;
   if(ok){const was=LIVE.saved;LIVE.saved=true;if(was===false)liveNote();if(LIVE.dirty)liveSend();return}
-  LIVE.dirty=true;if(LIVE.saved!==false){LIVE.saved=false;liveNote()}clearTimeout(LIVE.pushT);LIVE.pushT=setTimeout(liveSend,2000)}
-/* 作業フォルダのコメントを読みこむ（ライブでは、こちらが元。別のタブで書いた分もここから入る）。
-   このブラウザにだけあるコメント・直した文は、作業フォルダの保存より新しいものだけ残して、送り直す（サーバーが止まっていたあいだに書いた分） */
-async function liveComments(){let d;try{const r=await fetch('/live/comments?'+DQ);if(!r.ok){if(r.status===503)LIVE.resync=true;return false}d=await r.json()}catch(e){return false}
-  LIVE.cv=d.cv;LIVE.resync=false;const sv=d.data;
-  if(!sv||!Array.isArray(sv.comments)){if(C.length)livePush();return true}
-  const ex=sv.exported||'',next=sv.comments.map(({lost,...c})=>c);let extra=0;
-  C.forEach(c=>{const {lost,...k}=c,i=next.findIndex(x=>x.id===c.id);
-    if(i>=0){if((c.updated||'')>ex&&next[i].comment!==c.comment){const sr=next[i].replies;next[i]=Object.assign({},k);delete next[i].replies;if(sr)next[i].replies=sr;extra++}
-      /* 追加のコメントも同じ：作業フォルダの保存より新しいものだけ残す */
-      (c.replies||[]).forEach(r=>{const sr=next[i].replies||[],j=sr.findIndex(x=>x.id===r.id);
-        if(j>=0){if((r.updated||'')>ex&&sr[j].comment!==r.comment){sr[j]=r;extra++}return}
-        if((r.updated||r.created||'')>ex){const r2=Object.assign({},r);if(sr.some(x=>x.n===r2.n))r2.n=sr.reduce((m,x)=>Math.max(m,x.n||0),0)+1;
-          next[i]=Object.assign({},next[i],{replies:[...sr,r2]});extra++}});
-      return}
-    if((c.updated||c.created||'')>ex){if(next.some(x=>x.n===k.n))k.n=next.reduce((m,x)=>Math.max(m,x.n),0)+1;next.push(k);extra++}});
-  C=next;saveLocal();if(extra)livePush();return true}
+  if(LIVE.other)return;
+  if(LIVE.saved!==false){LIVE.saved=false;liveNote()}clearTimeout(LIVE.pushT);LIVE.pushT=setTimeout(liveSend,2000)}
+/* 作業フォルダのコメントを読みこんで、このページのコメントと重ねる（ライブでは、こちらが元。別のタブで書いた分もここから入る）。
+   このページにだけある分（サーバーが止まっていた・live.json が読めなかった・別のタブと同時に書いた）が残れば、送り直す。
+   読みこめたら true（読めない 503 なら LIVE.resync を付けて false） */
+async function liveComments(){let d;try{const r=await fetch('/live/comments?'+DQ);if(!r.ok){if(r.status===503)LIVE.resync=true;if(r.status===421)liveOther(true);return false}d=await r.json()}catch(e){return false}
+  LIVE.cv=d.cv;LIVE.resync=false;const sv=d.data&&Array.isArray(d.data.comments)?d.data:null;
+  const svC=sv?sv.comments.filter(c=>c&&typeof c==='object'&&typeof c.id==='string'):[],svDel=sv&&Array.isArray(sv.deleted)?sv.deleted:[];
+  svDel.forEach(x=>{if(typeof x==='string')DEL.add(x)});
+  const next=mergeC(svC,C,DEL),sd=new Set(svDel);
+  const mine=JSON.stringify(next)!==JSON.stringify(mergeC(svC,[],DEL))||[...DEL].some(x=>!sd.has(x));
+  C=next;saveLocal();if(mine)livePush();return true}
+/* 別の作業フォルダのサーバー：送るのも読むのもやめ、そう出す（ほかのページのコメントを混ぜない）。戻れば（on=false）また始める */
+function liveOther(on){if(!!LIVE.other===on)return;LIVE.other=on;liveNote();if(on)toast(L.live_other_t)}
 /* サーバーの状態を、ページのデータ（A・AM）に入れる。ページに入っていた答えに、answers.json の答えを重ねる。
    作業フォルダの読めないファイル（answers.json・live.json）は、前に読めた答えを出したまま、そう出す */
 function liveApply(s){LIVE.v=s.v;if(!s.same){const u=(s.unreadable||[]).join(', ');if(u!==(LIVE.unread||'')){LIVE.unread=u;liveNote()}}
@@ -627,14 +665,17 @@ function liveFlush(){if(!LIVE.pend)return;const busy=liveBusy();
   if(ls.length)toast(L.live_got+ls.slice(0,4).join(' ')+(ls.length>4?L.more:''))}
 async function liveStart(){if(!LIVE_OK)return;let s=null;
   try{const r=await fetch('/live/state?'+DQ);if(r.ok)s=await r.json()}catch(e){}
-  if(!s||!s.live)return;
-  LIVE.on=true;document.body.classList.add('live');await liveComments();liveApply(s);
-  if(FIRST_SEEN){A.forEach(a=>{seen[a.id]=a.at});try{localStorage.setItem(SEENKEY,JSON.stringify(seen))}catch(e){}}   // この番地ではじめて開いたときは、いまある答えを全部「見た」として始める
+  if(s&&s.other){LIVE.on=true;document.body.classList.add('live');liveOther(true)}   // この番地では、別の作業フォルダのライブが動いている
+  else if(!s||!s.live)return;
+  else{LIVE.on=true;document.body.classList.add('live');await liveComments();liveApply(s);
+  if(FIRST_SEEN){A.forEach(a=>{seen[a.id]=a.at});try{localStorage.setItem(SEENKEY,JSON.stringify(seen))}catch(e){}}}   // この番地ではじめて開いたときは、いまある答えを全部「見た」として始める
   $('#cm-msg').textContent=L.live_note;
   clearTimeout(LIVE.rT);LIVE.pend=true;LIVE.pendAt=0;liveFlush();LIVE.ready=true;liveNote();
   try{if(matchMedia('(min-width:900px)').matches&&localStorage.getItem(PANELKEY)!=='closed')setPanel(true);}catch(e){}
   for(;;){s=null;const t0=performance.now();
     try{const r=await fetch('/live/state?'+DQ+'&v='+encodeURIComponent(LIVE.v)+'&wait=20');if(r.ok)s=await r.json()}catch(e){}
+    if(s&&s.other){LIVE.down=false;liveOther(true);await sleep(2500);continue}
+    if(LIVE.other&&s&&s.live){liveOther(false);toast(L.live_back);await liveComments();liveRender()}
     if(!s||!s.live){if(!LIVE.down){LIVE.down=true;liveNote();toast(L.live_stop)}await sleep(2500);continue}
     if(LIVE.down){LIVE.down=false;liveNote();toast(L.live_back);if(LIVE.dirty)liveSend()}
     if(s.same){if(performance.now()-t0<300)await sleep(1000);continue}

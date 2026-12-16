@@ -12,6 +12,7 @@ live_server.py・live_wait.py・answers_add.py が読む。置き場所の約束
 """
 from __future__ import annotations
 
+import hashlib
 import html as htmllib
 import json
 import os
@@ -72,6 +73,13 @@ def server_info(work) -> dict:
 def default_port(html) -> int:
     """原稿のページごとに決まったポート（8900〜9099）。毎回同じ番地になるので、ブラウザに残したコメントがそのまま使える"""
     return PORT0 + zlib.crc32(Path(html).name.encode("utf-8")) % PORTS
+
+
+def page_id(html) -> str:
+    """原稿のページの印（ページの場所から作る）。notes_html.py がページに入れ（body の data-page-id）、ページがライブのサーバーに送り、
+    サーバーが自分の出しているページの印と照らす。違うページ（同じ番地で前に動いていた、別の作業フォルダのライブのタブ）からの
+    保存・読み出しは断る。題と名前が同じデッキの写し（試しの作業フォルダ）とも分かれる。ライブのページのブラウザの保存の鍵にも入れる"""
+    return hashlib.md5(str(Path(html).resolve()).lower().encode("utf-8")).hexdigest()[:10]
 
 
 def page_path(html) -> str:

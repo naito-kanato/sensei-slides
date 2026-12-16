@@ -14,7 +14,11 @@
 
     /                 原稿のページ（notes_html.py で作ったもの。開くたびに、いまのファイルを出す）
     /live/state       答え（answers.json）と、いまの状態。変わるまで最大 20 秒待って返す（ページはこれをくり返し呼ぶ）
-    /live/comments    GET：保存してあるコメント ／ POST：ページのコメントを W/comments/live.json に保存（形は「書き出し」と同じ）
+    /live/comments    GET：保存してあるコメント ／ POST：ページのコメントを W/comments/live.json に保存（形は「書き出し」と同じ）。
+                      POST は ?base=ページが最後に読んだ・書いた版（cv）を添え、いまの版と違えば 409 で断る（ページは読みこんで
+                      重ねてから送り直す。別のタブが先に保存した分を、上書きで消さない）
+    どの求めも ?page=ページの印（body の data-page-id）を添え、このサーバーの出しているページの印と違えば断る（state は live 0・
+    other 1、comments は 421）。同じ番地で前に動いていた、別の作業フォルダのライブのタブが、コメントを混ぜないように
     /live/ans/名前    答えの図（W/ans/名前.png）
     /live/jsfig.js    動かせる図の描画部品（assets/jsfig.js。ファイルのページに入っていないとき、ページが読む）。
                       図のスクリプト（W/ans/名前.js）の中身は、/live/state の答えの jsrc で渡る（変わると、ページがその図だけ読み直す）
@@ -28,6 +32,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -62,6 +67,8 @@ class Live:
         self._snap = (None, None)
         self.wait_t = 0.0         # 待ち受け（live_wait.py）が最後に知らせてきた時刻
         self.bad = set()          # あるのに読めないファイルの名前（サーバーの出力と、ページの「ライブ」の行に出す）
+        self.pid = livelib.page_id(self.html)
+        self._hp = (None, None)   # 出しているページの時刻と大きさ → そのページに入っている印
 
     def attend(self) -> bool:
         """AI がライブに付いているか：待ち受けが動いている、または、答えを書いている最中（控えの時刻が新しい）。
@@ -121,6 +128,28 @@ class Live:
                 self._html = (k, "")
         return self._html[1]
 
+    def html_pid(self):
+        """出しているページに入っている印（body の data-page-id。前の版で作ったページには無いので None）"""
+        k = livelib.stat_key(self.html)
+        if self._hp[0] != k:
+            pid = None
+            try:
+                m = re.search(rb'<body [^>]*data-page-id="([0-9a-f]*)"', self.html.read_bytes())
+                pid = (m.group(1).decode() if m else "") or None
+            except OSError:
+                pass
+            self._hp = (k, pid)
+        return self._hp[1]
+
+    def mine(self, q) -> bool:
+        """求めが、このサーバーのページからか（?page= の印で照らす）。印は、いまの場所から作ったものか、出しているページに入っている
+        もの（作ったあとでフォルダを動かした）。印の無い求め（前の版で作ったページ）は、出しているページにも印が無いときだけ受ける"""
+        p = (q.get("page") or [None])[0]
+        hp = self.html_pid()
+        if p is None:
+            return hp is None
+        return p in (self.pid, hp)
+
     def sig(self) -> str:
         """状態の指紋：答え・コメント・ページ・答えの図・控えのどれかが変わると変わる"""
         with self.lock:
@@ -169,14 +198,22 @@ class Live:
             d = self._read_live()
         return d if livelib.valid_export(d, self.deck) else None
 
-    def save_comments(self, d) -> str:
+    def save_comments(self, d, base=None) -> str:
         """ページのコメントを保存する。今の live.json があるのに読めなければ Unreadable で、書かない
-        （ページはそれを読みこめていないので、上書きすると、ページに無いコメントが消える）"""
+        （ページはそれを読みこめていないので、上書きすると、ページに無いコメントが消える）。
+        base（ページが最後に読んだ・書いた版）が、いまの版と違えば Stale で、書かない（そのあいだに別のタブが保存した。
+        ページは 409 を受けて、読みこんで重ねてから送り直す）。base の無い保存（前の版のページ）は、今までどおり書く"""
         d["html"] = self.page      # 書き出したときのページの場所（comments_read.py がデッキと README の保存先を探す）
         with self.lock:
             self._read_live()
+            if base is not None and base != self.cv():
+                raise Stale(self.cv())
             livelib.write_atomic(self.live_path, json.dumps(d, ensure_ascii=False, indent=1))
-        return self.cv()
+            return self.cv()
+
+
+class Stale(Exception):
+    """ページが送ってきた版（base）が、いまの live.json の版と違う"""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -227,6 +264,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/live/state":
             if (q.get("doc") or [live.deck])[0] != live.deck:
                 return self.reply(200, {"live": 0, "doc": live.deck})
+            if not live.mine(q):        # 題が同じ、別の作業フォルダのページ（写し・試し）
+                return self.reply(200, {"live": 0, "doc": live.deck, "other": 1})
             have = (q.get("v") or [""])[0]
             try:
                 wait = min(WAIT_MAX, max(0.0, float((q.get("wait") or ["0"])[0])))
@@ -239,6 +278,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"live": 1, "doc": live.deck, "v": have, "same": 1})
             return self.reply(200, live.snapshot())
         if path == "/live/comments":
+            if not live.mine(q):
+                return self.reply(421, {"error": "another work folder's page", "other": 1})
             try:
                 return self.reply(200, {"cv": live.cv(), "data": live.comments()})
             except livelib.Unreadable:
@@ -270,8 +311,10 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(n)      # 断るときも先に読む（読まずに返すと、送っている側の接続が切れる）
         if not self.local() or self.headers.get("Origin") is None:
             return self.reply(403, {"error": "local only"})
-        if urlparse(self.path).path != "/live/comments":
+        u = urlparse(self.path)
+        if u.path != "/live/comments":
             return self.reply(404, {"error": "not found"})
+        q = parse_qs(u.query, keep_blank_values=True)
         if "application/json" not in (self.headers.get("Content-Type") or ""):
             return self.reply(415, {"error": "json only"})
         try:
@@ -280,8 +323,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "json"})
         if not livelib.valid_export(d, live.deck):
             return self.reply(400, {"error": f"not the comments of this page ({live.deck})"})
+        if not live.mine(q):
+            return self.reply(421, {"error": "another work folder's page (not overwritten)", "other": 1})
         try:
-            cv = live.save_comments(d)
+            cv = live.save_comments(d, (q.get("base") or [None])[0])
+        except Stale as e:
+            return self.reply(409, {"error": "another tab saved first (not overwritten)", "cv": e.args[0]})
         except livelib.Unreadable:
             return self.reply(503, {"error": f"{livelib.LIVE_NAME} is not readable (not overwritten)"})
         except OSError as e:
