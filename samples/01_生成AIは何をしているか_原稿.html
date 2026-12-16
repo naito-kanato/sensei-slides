@@ -10,7 +10,7 @@ header h1{margin:0;font-size:18px;color:var(--band);cursor:pointer}
 /* タイトルを押すと、枚の番号・説明をたたむ・開く（どの幅でも。狭い画面はたたんで始める）。コメントの目次とボタンは残す */
 .hrow{display:flex;align-items:baseline}
 header h1::after{content:" ▴";font-size:12px;color:var(--muted)}header.fold h1::after{content:" ▾"}
-header.fold .sub,header.fold .help,header.fold #snav,header.fold .toc-sw,header.fold .ctoc{display:none!important}
+header.fold .sub,header.fold .help,header.fold #snav{display:none!important}
 /* 広い画面でたたんだとき：題とボタンを1行に（たたむ意味が出るように） */
 @media (min-width:900px){header.fold{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px}header.fold .hrow{flex:1;min-width:0}header.fold .navrow{margin-top:0}header.fold .navbox{display:none}header.fold .cm-banner,header.fold .live-st{flex-basis:100%}}
 /* 長い URL・切れ目の無い語は折り返す（折り返さないと、一覧や本文が画面の横へはみ出す） */
@@ -229,24 +229,6 @@ body.cm-drag .cm-panel{transition:none}
 /* コメントの目次：一覧を開いていてコメントがあるあいだ、上の枚の番号の列の代わりに出す（枚ごとに、枚の番号とコメントの番号を並べる）。
    番号の色は本文の印と同じ：緑＝答えあり・青＝未読の答え・橙＝まだ答えなし。押すと一覧と本文がそのコメントへ移る。左の小さなボタンで枚の目次に戻せる */
 .navbox{flex:1;min-width:0;display:flex;align-items:flex-start;gap:6px}
-#snav[hidden],.ctoc[hidden],.toc-sw[hidden]{display:none}
-.toc-sw{flex:none;font:inherit;font-size:11px;line-height:1.6;margin-top:2px;padding:1px 6px;border:1px dashed #cfd6e0;border-radius:4px;background:#fff;color:var(--band);cursor:pointer;white-space:nowrap}
-.toc-sw:hover{border-color:var(--band)}
-.ctoc{position:relative;flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 3px;max-height:58px;overflow-y:auto;scrollbar-width:thin;line-height:1.5;padding:1px 2px}
-.ctoc a{text-decoration:none;cursor:pointer}
-.ctoc .g{font-size:12px;min-width:28px;text-align:center;padding:1px 6px;margin-left:8px;border:1px solid var(--line);border-radius:4px;color:var(--muted)}
-.ctoc .g:first-child{margin-left:0}
-.ctoc .g.cur{border-color:var(--band);color:var(--band);font-weight:bold}
-.ctoc .c{font-size:12px;font-weight:bold;padding:0 6px;border-radius:9px;border:1px solid transparent}
-.ctoc .c.st-ans{color:var(--ok);background:var(--okbg)}
-.ctoc .c.st-unread{color:#fff;background:var(--accent)}
-.ctoc .c.st-none{color:var(--cm);background:var(--cmbg)}
-.ctoc .c.top{border-color:currentColor}
-.ctoc .c.st-unread.top{border-color:#1f2a36}
-.ctoc .c.sel{box-shadow:0 0 0 2px rgba(33,95,153,.45)}
-.ctoc .none{font-size:12px;color:var(--muted)}
-.ctoc .c.r{font-weight:normal;font-size:11px;padding:0 4px}
-.ctoc .c.ai{border-style:dashed;border-color:currentColor}
 /* コメントへのコメント（追加のコメント #3-1）：もとのコメントと答えの下に、右へ下げて左に線を引く（答えの箱と見分けがつくよう 18px） */
 .cm-item .rp{margin:8px 0 0 18px;padding:4px 6px 4px 10px;border-left:2px solid #cfd6e0;cursor:pointer}
 .cm-item .rp.sel{background:#eef4fb;border-left-color:var(--band);border-radius:0 4px 4px 0}
@@ -265,11 +247,11 @@ body.cm-drag .cm-panel{transition:none}
 .ans-shot .cm-rect{pointer-events:auto}
 body.cm-on .ans-shot,body.cm-on .ans-shot .ans-fig{cursor:crosshair;-webkit-user-select:none;user-select:none}
 @media (max-width:900px){section{grid-template-columns:1fr}.img{position:static}.notes p{font-size:15px}main{padding:12px 12px 40vh}header{padding:8px 12px}}
-@media print{header{position:static}nav,.ctoc,.toc-sw,.help,.tools,.live-st,.cm-banner,.cm-pop,.cm-panel,.cm-layer,.qa-btn,.qa-badge,.cm-zoom,.jsctl{display:none}body.panel-open header,body.panel-open main{margin-right:0}mark.cm-hl{background:none;border:none}mark.cm-hl.last::after{content:none}main{padding:0}section{break-inside:avoid;break-after:page;border:none;box-shadow:none;grid-template-columns:1fr;gap:10px}.img{position:static}.img img{max-height:45vh;width:auto;margin:0 auto}body{background:#fff}}
+@media print{header{position:static}nav,.help,.tools,.live-st,.cm-banner,.cm-pop,.cm-panel,.cm-layer,.qa-btn,.qa-badge,.cm-zoom,.jsctl{display:none}body.panel-open header,body.panel-open main{margin-right:0}mark.cm-hl{background:none;border:none}mark.cm-hl.last::after{content:none}main{padding:0}section{break-inside:avoid;break-after:page;border:none;box-shadow:none;grid-template-columns:1fr;gap:10px}.img{position:static}.img img{max-height:45vh;width:auto;margin:0 auto}body{background:#fff}}
 </style></head>
-<body data-save-name="AI活用講座" data-course-id="AI" data-page-id="5189836480f6d00d" data-store="コメント/01_生成AIは何をしているか" data-mode="" data-dl="sensei-slides-comments_01_生成AIは何をしているか_51898364"><header><div class="hrow"><h1 title="押すと、枚の番号と説明をたたむ・開く">第1回 生成AIは何をしているか<span class="sub">原稿（発表者ノート）・全17枚</span></h1>
+<body data-save-name="AI活用講座" data-course-id="AI" data-page-id="ab2c82160ae0100c" data-store="コメント/01_生成AIは何をしているか" data-mode="" data-dl="sensei-slides-comments_01_生成AIは何をしているか_ab2c8216"><header><div class="hrow"><h1 title="押すと、枚の番号と説明をたたむ・開く">第1回 生成AIは何をしているか<span class="sub">原稿（発表者ノート）・全17枚</span></h1>
 <span class="help">← → / j k で移動<span class="hc">、C でコメント</span>、印刷でPDF</span></div>
-<div class="navrow"><div class="navbox"><button id="toc-sw" class="toc-sw" type="button" hidden></button><nav id="snav"><a href="#s1">1</a><a href="#s2">2</a><a href="#s3">3</a><a href="#s4">4</a><a href="#s5">5</a><a href="#s6">6</a><a href="#s7">7</a><a href="#s8">8</a><a href="#s9">9</a><a href="#s10">10</a><a href="#s11">11</a><a href="#s12">12</a><a href="#s13">13</a><a href="#s14">14</a><a href="#s15">15</a><a href="#s16">16</a><a href="#s17">17</a></nav><div id="ctoc" class="ctoc" hidden></div></div><div class="tools">
+<div class="navrow"><div class="navbox"><nav id="snav"><a href="#s1">1</a><a href="#s2">2</a><a href="#s3">3</a><a href="#s4">4</a><a href="#s5">5</a><a href="#s6">6</a><a href="#s7">7</a><a href="#s8">8</a><a href="#s9">9</a><a href="#s10">10</a><a href="#s11">11</a><a href="#s12">12</a><a href="#s13">13</a><a href="#s14">14</a><a href="#s15">15</a><a href="#s16">16</a><a href="#s17">17</a></nav></div><div class="tools">
 <button id="cm-mode" title="コメントモードの切り替え（C キー）">コメント<kbd>C</kbd></button>
 <button id="cm-export2" title="コメントと答えをファイルに書き出す（保存先：AI活用講座）">書き出し</button>
 <button id="cm-open" title="コメント一覧を開く・閉じる（L キー）" aria-controls="cm-panel" aria-expanded="false"><span class="o">一覧 <span id="cm-count">0</span></span><span class="c">一覧を閉じる</span></button><span id="live-dot" hidden></span></div></div>
@@ -389,11 +371,11 @@ body.cm-on .ans-shot,body.cm-on .ans-shot .ans-fig{cursor:crosshair;-webkit-user
 <div class="list" id="cm-list"></div></aside>
 <div id="cm-toast" class="cm-toast"></div><div id="cm-zoom" class="cm-zoom"><img alt=""><div class="jsbig"></div></div>
 <script id="cm-answers" type="application/json">{"answers":[]}</script>
-<script>const L={"answer": "答え", "unread": "未読", "none": "未回答", "all": "すべて", "fig": "図", "edit": "直す", "badge": "添削あり", "stale": "答えたあとでコメントを直した（次の「コメントに答えて」で答え直す）", "page": "ページに入っている答え（このブラウザにはコメントが無い）", "empty": "当てはまるコメントはありません", "qa_live": "あなたの答え（自動で保存され、AI がこのページで添削します）", "qa_fs": "あなたの答え（自動で保存されます。AI に「コメントに答えて」と伝えると、このページで添削します）", "qa_exp": "あなたの答え（書き終えたら「書き出し」を押して、AI に「コメントに答えて」と伝えると、添削します）", "qa_ro": "あなたの答え（このページは読むだけです。答えを書くには、AI に「ライブで開いて」と頼んでください）", "ai_q": "AI の問い", "ai_root": "AI の問い（土台）", "ai_t": "AI が、聞き手がつまずきそうな所に先に入れた問い", "ai_root_t": "土台の問い：多くのつまずきが通る、大もとの問い（AI が先に入れて、先に答える）", "live": "● ライブ", "live_bad": "⚠ ライブ", "live_t": "ライブ中：コメントは自動で保存され、答えはこのまま出ます", "live_note": "ライブ中：コメントは自動で保存され（このページのフォルダの「コメント」の中）、AI の答えはこのページにそのまま出ます。", "live_down": "⚠ ライブが止まっています。コメントはこのブラウザに残ります。チャットに「コメントに答えて」と送ってください。", "live_idle": "AI はいまコメントを待っていません。チャットに「コメントに答えて」と送ると、AI が書いたコメントを見つけて、ここに答えます（コメントは貼らなくてよい）。", "copy": "その一言をコピー", "copied": "コピーしました。チャットに貼って送ってください", "resume": "コメントに答えて", "live_unsaved": "⚠ コメントをまだ保存できていません。もう一度試しています。", "live_unread": "⚠ コメントの置き場の {f} が読めません（壊れた・同期の途中）。前に読めた答えを出し、コメントはこのブラウザに残しています。チャットで AI に伝えてください。", "live_newer": "ページが作り直されました。", "reload": "新しい版を読みこむ", "reload_t": "作り直したページに替える（コメントと答えはそのまま）", "live_stop": "ライブが止まりました。コメントはこのブラウザに残ります。", "live_back": "ライブにつながりました。", "live_other": "⚠ このアドレス（URL）では、別の作業フォルダのライブ（題が同じ別のページ）が動いています。このページのコメントは、そちらに送らず、このブラウザに残します。チャットで AI に、このページのライブを始め直すよう伝えてください。", "live_other_t": "このアドレス（URL）では、別の作業フォルダのライブが動いています。コメントはこのブラウザに残ります。", "live_hold": "AI の答えが届いています。入力を終えると出ます。", "live_got": "AI の答えが届きました：", "more": " ほか", "working": "回答中", "working_t": "AI がこのコメントを読んで、答えを書いています", "writing": "AI が答えを書いています", "queued": "順番待ち", "queued_t": "届いています。AI は、いま別のコメントに答えています", "ref_t": "このコメントへ移る", "ref_none": "{n} は、いまの一覧にありません", "answered": "答えあり", "toc_g": "スライド {n} へ", "toc_s": "枚の目次", "toc_c": "コメントの目次", "toc_s_t": "上の列を、スライドの番号に戻す", "toc_c_t": "上の列を、スライドごとのコメントの番号にする（緑＝答えあり・青＝未読・橙＝未回答）", "fs_dn": "一覧の文字を小さく", "fs_up": "一覧の文字を大きく", "grip_t": "ドラッグで一覧の幅を変える（ダブルクリックで元の幅）", "reply": "追加のコメント", "add": "＋ コメントを足す", "add_t": "このコメントや答えに、追加で質問・コメントする（コメントモードで答えの文を選ぶ・答えの図を囲むと、その部分へ）", "of_ans": "{k} の答えの一部へ", "of_fig": "{k} の答えの図の一部へ", "of_cm": "{k} のコメントの一部へ", "added": "{k} として足しました（この組のいちばん下）", "del_r": "この追加のコメントを消しますか？", "del_with": "このコメントを、追加のコメントごと消しますか？", "oq": "「", "cq": "」", "jsfig": "動かせる図", "js_wait": "確かめる前の図です（あとで直ることがあります）", "js_none": "（図は、まだ描けていません）", "js_play": "動かす・止める", "js_fail": "動かせる図が描けません", "js_sep": "、", "knobs": "そのときのつまみ：", "ro": "読むだけ", "ro_t": "このページは読むだけです（コメントと答えは見えます）。コメントを書くには、AI に「ライブで開いて」と頼んでください", "ro_write": "このページは読むだけです。コメントを書くには、AI に「ライブで開いて」と頼んでください。", "none_yet": "まだコメントはありません。", "ro_left": "このブラウザにだけ残っている前のコメントが {n} 件あります（前の版のページで書いたもの）。失わないよう、書き出して AI に渡すか、文章でコピーしてチャットに貼ってください。", "ro_export": "書き出し", "ro_copy": "文章でコピー", "ro_live": "ライブで開く", "ro_exported": "「{f}」を書き出しました（ダウンロードフォルダ）。AI に「コメントに答えて」と伝えると、拾って答えます。", "ro_copy_fail": "コピーできませんでした", "fs_dot": "● ダウンロードに保存", "fs_dot_wait": "ダウンロードに保存（未）", "fs_dot_exp": "書き出しで渡す", "fs_dot_t": "書いたコメントは、ダウンロードの中の {d} の {f} に自動で保存されます。AI が読んで、このページの隣の「コメント」フォルダに重ね、答えを同じフォルダに返します", "fs_exp_t": "このブラウザはフォルダへ保存できません。書き終えたら「書き出し」を押して（ダウンロードのフォルダに {f}）、AI に「コメントに答えて」と伝えてください", "fs_ask": "コメントはまだこのブラウザにだけあります。次に保存するとき、保存先（ダウンロードの中の {d}）を聞きます。", "fs_fail": "{d} に保存できませんでした（{e}）。コメントはこのブラウザに残っています。次に保存するとき、もう一度試します。", "fs_msg": "コメントはこのブラウザと、ダウンロードの中の {d} に自動で保存されます。書き終えたら AI に「コメントに答えて」と伝えてください。", "fs_msg_exp": "コメントはこのブラウザに保存されます。書き終えたら「書き出し」を押して、AI に「コメントに答えて」と伝えてください。", "draft_kept": "書きかけを残しました（同じ所をもう一度選ぶと戻ります）", "draft_back": "書きかけを戻しました", "fs_lapsed": "保存先（{d}）の許可が切れています。コメントはこのブラウザにだけ保存され、AI の答えは開き直すまで出ません。", "fg_head": "コメントの保存先を選びます", "fg_wrong": "選んだフォルダは「{d}」ではありませんでした。ダウンロードのフォルダそのものも選べません。もう一度選んでください。", "fg_again": "「{d}」への保存を、もう一度許可してください（ページを開き直すと、許可が切れることがあります）。", "fg_steps": "「OK」を押すと、ダウンロードのフォルダがウィンドウで開きます。|「{d}」を選んで、「フォルダーの選択」を押します。|ブラウザに聞かれたら、「変更を保存」（または「編集を許可」）を押します。", "fg_note": "見つからないときは、ウィンドウの「新しいフォルダー」で同じ名前のフォルダを作って選んでください。このページが書くのは、そのフォルダの中の1つのファイルだけです。", "fg_pick": "OK", "fg_allow": "許可する", "fg_cancel": "やめる"};
+<script>const L={"answer": "答え", "unread": "未読", "none": "未回答", "all": "すべて", "fig": "図", "edit": "直す", "badge": "添削あり", "stale": "答えたあとでコメントを直した（次の「コメントに答えて」で答え直す）", "page": "ページに入っている答え（このブラウザにはコメントが無い）", "empty": "当てはまるコメントはありません", "qa_live": "あなたの答え（自動で保存され、AI がこのページで添削します）", "qa_fs": "あなたの答え（自動で保存されます。AI に「コメントに答えて」と伝えると、このページで添削します）", "qa_exp": "あなたの答え（書き終えたら「書き出し」を押して、AI に「コメントに答えて」と伝えると、添削します）", "qa_ro": "あなたの答え（このページは読むだけです。答えを書くには、AI に「ライブで開いて」と頼んでください）", "ai_q": "AI の問い", "ai_root": "AI の問い（土台）", "ai_t": "AI が、聞き手がつまずきそうな所に先に入れた問い", "ai_root_t": "土台の問い：多くのつまずきが通る、大もとの問い（AI が先に入れて、先に答える）", "live": "● ライブ", "live_bad": "⚠ ライブ", "live_t": "ライブ中：コメントは自動で保存され、答えはこのまま出ます", "live_note": "ライブ中：コメントは自動で保存され（このページのフォルダの「コメント」の中）、AI の答えはこのページにそのまま出ます。", "live_down": "⚠ ライブが止まっています。コメントはこのブラウザに残ります。チャットに「コメントに答えて」と送ってください。", "live_idle": "AI はいまコメントを待っていません。チャットに「コメントに答えて」と送ると、AI が書いたコメントを見つけて、ここに答えます（コメントは貼らなくてよい）。", "copy": "その一言をコピー", "copied": "コピーしました。チャットに貼って送ってください", "resume": "コメントに答えて", "live_unsaved": "⚠ コメントをまだ保存できていません。もう一度試しています。", "live_unread": "⚠ コメントの置き場の {f} が読めません（壊れた・同期の途中）。前に読めた答えを出し、コメントはこのブラウザに残しています。チャットで AI に伝えてください。", "live_newer": "ページが作り直されました。", "reload": "新しい版を読みこむ", "reload_t": "作り直したページに替える（コメントと答えはそのまま）", "live_stop": "ライブが止まりました。コメントはこのブラウザに残ります。", "live_back": "ライブにつながりました。", "live_other": "⚠ このアドレス（URL）では、別の作業フォルダのライブ（題が同じ別のページ）が動いています。このページのコメントは、そちらに送らず、このブラウザに残します。チャットで AI に、このページのライブを始め直すよう伝えてください。", "live_other_t": "このアドレス（URL）では、別の作業フォルダのライブが動いています。コメントはこのブラウザに残ります。", "live_hold": "AI の答えが届いています。入力を終えると出ます。", "live_got": "AI の答えが届きました：", "more": " ほか", "working": "回答中", "working_t": "AI がこのコメントを読んで、答えを書いています", "writing": "AI が答えを書いています", "queued": "順番待ち", "queued_t": "届いています。AI は、いま別のコメントに答えています", "ref_t": "このコメントへ移る", "ref_none": "{n} は、いまの一覧にありません", "answered": "答えあり", "fs_dn": "一覧の文字を小さく", "fs_up": "一覧の文字を大きく", "grip_t": "ドラッグで一覧の幅を変える（ダブルクリックで元の幅）", "reply": "追加のコメント", "add": "＋ コメントを足す", "add_t": "このコメントや答えに、追加で質問・コメントする（コメントモードで答えの文を選ぶ・答えの図を囲むと、その部分へ）", "of_ans": "{k} の答えの一部へ", "of_fig": "{k} の答えの図の一部へ", "of_cm": "{k} のコメントの一部へ", "added": "{k} として足しました（この組のいちばん下）", "del_r": "この追加のコメントを消しますか？", "del_with": "このコメントを、追加のコメントごと消しますか？", "oq": "「", "cq": "」", "jsfig": "動かせる図", "js_wait": "確かめる前の図です（あとで直ることがあります）", "js_none": "（図は、まだ描けていません）", "js_play": "動かす・止める", "js_fail": "動かせる図が描けません", "js_sep": "、", "knobs": "そのときのつまみ：", "ro": "読むだけ", "ro_t": "このページは読むだけです（コメントと答えは見えます）。コメントを書くには、AI に「ライブで開いて」と頼んでください", "ro_write": "このページは読むだけです。コメントを書くには、AI に「ライブで開いて」と頼んでください。", "none_yet": "まだコメントはありません。", "ro_left": "このブラウザにだけ残っている前のコメントが {n} 件あります（前の版のページで書いたもの）。失わないよう、書き出して AI に渡すか、文章でコピーしてチャットに貼ってください。", "ro_export": "書き出し", "ro_copy": "文章でコピー", "ro_live": "ライブで開く", "ro_exported": "「{f}」を書き出しました（ダウンロードフォルダ）。AI に「コメントに答えて」と伝えると、拾って答えます。", "ro_copy_fail": "コピーできませんでした", "fs_dot": "● ダウンロードに保存", "fs_dot_wait": "ダウンロードに保存（未）", "fs_dot_exp": "書き出しで渡す", "fs_dot_t": "書いたコメントは、ダウンロードの中の {d} の {f} に自動で保存されます。AI が読んで、このページの隣の「コメント」フォルダに重ね、答えを同じフォルダに返します", "fs_exp_t": "このブラウザはフォルダへ保存できません。書き終えたら「書き出し」を押して（ダウンロードのフォルダに {f}）、AI に「コメントに答えて」と伝えてください", "fs_ask": "コメントはまだこのブラウザにだけあります。次に保存するとき、保存先（ダウンロードの中の {d}）を聞きます。", "fs_fail": "{d} に保存できませんでした（{e}）。コメントはこのブラウザに残っています。次に保存するとき、もう一度試します。", "fs_msg": "コメントはこのブラウザと、ダウンロードの中の {d} に自動で保存されます。書き終えたら AI に「コメントに答えて」と伝えてください。", "fs_msg_exp": "コメントはこのブラウザに保存されます。書き終えたら「書き出し」を押して、AI に「コメントに答えて」と伝えてください。", "draft_kept": "書きかけを残しました（同じ所をもう一度選ぶと戻ります）", "draft_back": "書きかけを戻しました", "fs_lapsed": "保存先（{d}）の許可が切れています。コメントはこのブラウザにだけ保存され、AI の答えは開き直すまで出ません。", "fg_head": "コメントの保存先を選びます", "fg_wrong": "選んだフォルダは「{d}」ではありませんでした。ダウンロードのフォルダそのものも選べません。もう一度選んでください。", "fg_again": "「{d}」への保存を、もう一度許可してください（ページを開き直すと、許可が切れることがあります）。", "fg_steps": "「OK」を押すと、ダウンロードのフォルダがウィンドウで開きます。|「{d}」を選んで、「フォルダーの選択」を押します。|ブラウザに聞かれたら、「変更を保存」（または「編集を許可」）を押します。", "fg_note": "見つからないときは、ウィンドウの「新しいフォルダー」で同じ名前のフォルダを作って選んでください。このページが書くのは、そのフォルダの中の1つのファイルだけです。", "fg_pick": "OK", "fg_allow": "許可する", "fg_cancel": "やめる"};
 const secs=[...document.querySelectorAll('section')],links=[...document.querySelectorAll('nav a')];
 let cur=0;
 function mark(i){cur=i;secs.forEach((s,k)=>s.classList.toggle('cur',k===i));links.forEach((a,k)=>a.classList.toggle('on',k===i));
- try{follow(i);ctocCur(i)}catch(e){}}   // 右のサイドバーとコメントの目次も、読んでいる枚へ付いていく（初めの1回は、まだ定義の前）
+ try{follow(i)}catch(e){}}   // 右のサイドバーも、読んでいる枚へ付いていく（初めの1回は、まだ定義の前）
 function go(i){i=Math.max(0,Math.min(secs.length-1,i));secs[i].scrollIntoView({block:'start'});mark(i);history.replaceState(null,'','#s'+(i+1));}
 const tgt=e=>e.target instanceof Element?e.target:document.body;
 document.addEventListener('keydown',e=>{if(tgt(e).closest('input,textarea,.jsctl')||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -623,7 +605,7 @@ function render(){
       const [x,y,w,hh]=c.rect;Object.assign(d.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:hh*100+'%'});
       shotOf(i).querySelector('.cm-layer').appendChild(d);}
   });
-  $('#cm-count').textContent=IT.reduce((s,c)=>s+ents(c).length,0);renderList();renderAnswers();renderCtoc();
+  $('#cm-count').textContent=IT.reduce((s,c)=>s+ents(c).length,0);renderList();renderAnswers();
 }
 function kindLabel(c){return c.kind==='text'?'原稿':c.kind==='answer'?c.q+' への答え':'スライドの範囲'}
 function renderAnswers(){document.querySelectorAll('.qa-row').forEach(r=>{
@@ -867,8 +849,7 @@ function items(){const ids=new Set(C.map(c=>c.id)),rids=new Set();C.forEach(c=>(
 function setSeen(id){const a=AM[id];if(a&&seen[id]!==a.at){seen[id]=a.at;try{localStorage.setItem(SEENKEY,JSON.stringify(seen))}catch(e){}}}
 function panelOpen(){return $('#cm-panel').classList.contains('open')}
 function setPanel(v,remember){$('#cm-panel').classList.toggle('open',v);document.body.classList.toggle('panel-open',v);$('#cm-open').setAttribute('aria-expanded',String(v));
-  if(remember)try{localStorage.setItem(PANELKEY,v?'open':'closed')}catch(e){}
-  updateToc()}
+  if(remember)try{localStorage.setItem(PANELKEY,v?'open':'closed')}catch(e){}}
 function selectItem(id){const f=findAny(id);if(!f)return;const c=f.c;selId=id;touched=Date.now();setPanel(true);
   seenThread(c);if(ansOf(f.r||c)){opened.add(id);shut.delete(id)}render();
   const el=f.r?document.querySelector(`.rp[data-rid="${id}"]`):document.querySelector(`.cm-item[data-id="${id}"]`);if(el){el.scrollIntoView({block:'nearest'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1200);}}
@@ -884,32 +865,6 @@ function unzoom(){const z=$('#cm-zoom');z.classList.remove('open');z.querySelect
 $('#cm-zoom').onclick=e=>{if(tgt(e).closest('.jsbig'))return;unzoom()};
 $('#cm-list').addEventListener('scroll',()=>{touched=Date.now()},{passive:true});
 document.addEventListener('click',e=>{const g=tgt(e).closest('.qa-badge');if(g)selectItem(g.dataset.id);});
-/* ---- コメントの目次（上の枚の番号の列の代わり。一覧を開いていてコメントがあるあいだ） ----
-   枚ごとに、枚の番号（押すとその枚へ）と、コメントの番号（押すと一覧と本文がそのコメントへ）を並べる。一覧の絞り込みに合わせる。
-   左の小さなボタンで、枚の番号の列に戻す（どちらにしたかはブラウザが覚える。ほかのデッキのページでも同じ） */
-const TOCKEY='zemi-toc';
-function tocMode(){try{return localStorage.getItem(TOCKEY)||'c'}catch(e){return 'c'}}
-function stWord(c){const s=stOf(c);return s==='ans'?L.answered:s==='unread'?L.unread:L.none}
-function renderCtoc(){let last=0,h='';
-  IT.slice().sort((p,q)=>p.slide-q.slide||p.n-q.n).forEach(c=>{
-    if(c.slide!==last){last=c.slide;h+=`<a class="g${c.slide-1===cur?' cur':''}" data-s="${c.slide}" title="${esc(L.toc_g.replace('{n}',c.slide))}">${c.slide}</a>`}
-    h+=`<a class="c st-${stOf(c)}${c.by==='ai'?' ai':''}${c.id===selId?' sel':''}" data-id="${c.id}" title="${esc('#'+c.n+' · '+stWord(c)+' · '+(c.comment||''))}">#${c.n}</a>`
-      +RS(c).map(r=>`<a class="c r st-${stOf(r)}${r.id===selId?' sel':''}" data-id="${r.id}" title="${esc(keyOf(c,r)+' · '+stWord(r)+' · '+(r.comment||''))}">${keyOf(c,r)}</a>`).join('')});
-  $('#ctoc').innerHTML=h||`<span class="none">${esc(L.empty)}</span>`;updateToc()}
-function updateToc(){const can=panelOpen()&&IT.length>0,on=can&&tocMode()==='c',sw=$('#toc-sw');
-  $('#snav').hidden=on;$('#ctoc').hidden=!on;sw.hidden=!can;sw.textContent=on?L.toc_s:L.toc_c;sw.title=on?L.toc_s_t:L.toc_c_t;if(on)syncCtoc()}
-function ctocCur(i){document.querySelectorAll('#ctoc a.g').forEach(a=>a.classList.toggle('cur',+a.dataset.s===i+1))}
-/* 一覧のいちばん上に見えているコメントに、目次でも印を付け、目次の見える所へ送る（目次の上にマウスがあるあいだは送らない） */
-function syncCtoc(){const ct=$('#ctoc');if(ct.hidden)return;const box=$('#cm-list'),top=box.getBoundingClientRect().top+4;
-  const it=[...box.querySelectorAll('.cm-item')].find(x=>x.getBoundingClientRect().bottom>top);
-  ct.querySelectorAll('a.c.top').forEach(a=>a.classList.remove('top'));if(!it)return;
-  const a=ct.querySelector(`a.c[data-id="${it.dataset.id}"]`);if(!a)return;a.classList.add('top');
-  if(!ct.matches(':hover')&&(a.offsetTop<ct.scrollTop||a.offsetTop+a.offsetHeight>ct.scrollTop+ct.clientHeight))ct.scrollTop=Math.max(0,a.offsetTop-3)}
-$('#cm-list').addEventListener('scroll',syncCtoc,{passive:true});
-$('#toc-sw').onclick=()=>{try{localStorage.setItem(TOCKEY,tocMode()==='c'?'s':'c')}catch(e){}updateToc()};
-$('#ctoc').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();
-  if(a.classList.contains('g')){go(+a.dataset.s-1);return}
-  showItem(a.dataset.id)});
 /* ---- 一覧の幅（左の縁をドラッグ。ダブルクリックで元の幅）と、文字の大きさ（A− A＋ の7段階） ----
    どちらもブラウザが覚える（zemi-listw・zemi-listfs。デッキごとではなく共通）。値は :root の --listw・--ls なので、描き直し（ライブも）では変わらない */
 const LWKEY='zemi-listw',LSKEY='zemi-listfs',FS=[.9,1,1.15,1.3,1.45,1.6,1.8];
