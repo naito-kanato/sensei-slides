@@ -2,8 +2,9 @@
 CITATION.cff がそれとそろっているかを見る。版を手で書く所が4つあり、CITATION.cff の直し忘れが2回あった。"""
 import re
 from pathlib import Path
+from paths import REPO, SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = REPO
 
 
 def latest():
@@ -28,3 +29,9 @@ def test_versions_match_changelog():
     elif (v.group(1), d.group(1)) != (ver, date):
         bad.append(f"CITATION.cff：{v.group(1)}（{d.group(1)}）")
     assert not bad, f"CHANGELOG.md の版 {ver}（{date}）とそろっていない：" + "、".join(bad)
+
+
+def test_skill_license_is_the_repo_license():
+    """スキルのフォルダの LICENSE は、リポジトリの LICENSE の写し（`npx skills add` で入るのはスキルのフォルダだけなので、
+    MIT の著作権表示と許諾の文をいっしょに届ける）。片方だけ直したら止まる。"""
+    assert (SKILL / "LICENSE").read_text(encoding="utf-8") == (REPO / "LICENSE").read_text(encoding="utf-8")

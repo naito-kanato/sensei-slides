@@ -19,8 +19,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-ZEMI = next((ROOT / "examples" / "zemi").glob("*_原稿.html"))
-COURSE = next((ROOT / "examples" / "course" / "AI活用講座").glob("*_原稿.html"))
+EXAMPLES = ROOT / "skills" / "sensei-slides" / "examples"   # 見本はスキルの中、docs はリポジトリの一番上
+ZEMI = next((EXAMPLES / "zemi").glob("*_原稿.html"))
+COURSE = next((EXAMPLES / "course" / "AI活用講座").glob("*_原稿.html"))
 OUT = ROOT / "docs" / "guide"
 VIEW = {"width": 1360, "height": 600}
 SLIDE = 11          # 発表の見本で写す枚（図があり、原稿が長い枚。論文の Fig. 4 の枚）
@@ -83,8 +84,8 @@ def main():
     QA_SLIDE = EN_QA_SLIDE if en else QA_SLIDE
     import tempfile
     tmp = Path(tempfile.mkdtemp())
-    zemi = writable(next((ROOT / "examples" / "zemi_en").glob("*_script.html")) if en else ZEMI, tmp)
-    course = writable(next((ROOT / "examples" / "course_en" / "AI_Literacy").glob("*_script.html")) if en else COURSE, tmp)
+    zemi = writable(next((EXAMPLES / "zemi_en").glob("*_script.html")) if en else ZEMI, tmp)
+    course = writable(next((EXAMPLES / "course_en" / "AI_Literacy").glob("*_script.html")) if en else COURSE, tmp)
     t_slide, t_text, t_answer = TEXTS["en" if en else "ja"]
     OUT.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:

@@ -11,15 +11,18 @@ zip の中身（フォルダで包まずに一番上に置く。Windows の「�
     .codex/rules/sensei-slides.rules   Codex で PowerPoint を使う3つのスクリプトだけを外で動かす決まり
     .setup/準備.bat・.setup/準備.sh     assets/starter/ から（自分で準備するときのスクリプト。足りない部品は AI も聞いてから入れるので、
                                        一番上に出さず隠しフォルダに置く。スクリプトは一つ上のフォルダに移ってから動く）
-    how_to_use.html                 使い方のページ（画像の場所を .agents/skills/sensei-slides/docs/ に書き換えた写し。隠しフォルダの奥まで探さずに開ける）
+    how_to_use.html                 使い方のページ（リポジトリの一番上の写し。画像は docs/ から読んでページの中に埋めこむ。docs はスキルに
+                                    入れないので、このファイル1つで画像まで出る。隠しフォルダの奥まで探さずに開ける）
 
-スキルの中身は git archive HEAD（コミット済みのもの）。まだコミットしていない変更は入らないので、残っていれば知らせる。
-tools/（このスクリプトなど、配る側の道具）は入れない。
+スキルの中身は git archive HEAD の skills/sensei-slides/（コミット済みのもの）。まだコミットしていない変更は入らないので、残っていれば知らせる。
+リポジトリの一番上（README・CHANGELOG・docs・tests・tools）は、使い方のページのほかは入れない（`npx skills add` で入るのと同じ中身）。
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import io
+import re
 import subprocess
 import sys
 import tarfile
@@ -33,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NAME = "sensei-slides"
 GUIDE = "how_to_use.html"
 SKILL_DIRS = (".agents/skills", ".claude/skills")
-LEAVE_OUT = ("tools/",)
+SKILL_SRC = f"skills/{NAME}/"   # リポジトリの中のスキルの場所（skills CLI が見つける形）
 RULES = "assets/codex/sensei-slides.rules"
 STARTER = "assets/starter/"
 
@@ -42,18 +45,29 @@ def git(*args) -> bytes:
     return subprocess.run(["git", "-C", str(ROOT), *args], check=True, capture_output=True).stdout
 
 
-def skill_files():
-    """[(リポジトリの中の場所, 中身, 実行できるか)]：今のコミットのファイル（tools/ を除く）。"""
-    tar = tarfile.open(fileobj=io.BytesIO(git("archive", "--format=tar", "HEAD")))
-    out = []
-    for m in tar.getmembers():
-        if m.isfile() and not m.name.startswith(LEAVE_OUT):
-            out.append((m.name, tar.extractfile(m).read(), bool(m.mode & 0o111)))
-    return out
+def head_files(path: str):
+    """[(path の中の場所, 中身, 実行できるか)]：今のコミットの path（フォルダかファイル）の中身。"""
+    tar = tarfile.open(fileobj=io.BytesIO(git("archive", "--format=tar", "HEAD", path)))
+    base = path if path.endswith("/") else ""
+    return [(m.name[len(base):], tar.extractfile(m).read(), bool(m.mode & 0o111)) for m in tar.getmembers() if m.isfile()]
+
+
+def guide_page() -> bytes:
+    """使い方のページの写し：docs/ の画像を data: の形でページに埋めこむ（docs はスキルの外なので、zip には入らない）。"""
+    page = head_files(GUIDE)[0][1].decode("utf-8")
+    images = {n: b for n, b, _ in head_files("docs/")}
+    kinds = {".jpg": "jpeg", ".jpeg": "jpeg", ".png": "png", ".gif": "gif"}
+
+    def embed(m):
+        name = m.group(1)
+        if name not in images:
+            raise SystemExit(f"{GUIDE} の画像 docs/{name} がコミットに無い")
+        return f'src="data:image/{kinds[Path(name).suffix.lower()]};base64,{base64.b64encode(images[name]).decode()}"'
+    return re.sub(r'src="docs/([^"]+)"', embed, page).encode("utf-8")
 
 
 def build(out_dir: Path) -> Path:
-    files = skill_files()
+    files = head_files(SKILL_SRC)
     by_name = {n: b for n, b, _ in files}
     if RULES not in by_name or not any(n.startswith(STARTER) for n in by_name):
         raise SystemExit(f"{RULES} か {STARTER} がコミットに無い")
@@ -77,8 +91,7 @@ def build(out_dir: Path) -> Path:
         for n, b, _ in files:
             if n.startswith(STARTER):
                 add(z, ".setup/" + n[len(STARTER):], b, exe=n.endswith(".sh"))
-        guide = by_name[GUIDE].decode("utf-8").replace('src="docs/', f'src=".agents/skills/{NAME}/docs/')
-        add(z, GUIDE, guide.encode("utf-8"))
+        add(z, GUIDE, guide_page())
     head = git("rev-parse", "--short", "HEAD").decode().strip()
     size = zpath.stat().st_size / 1e6
     print(f"{zpath}（{size:.1f} MB、コミット {head}）")

@@ -17,15 +17,16 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = Path(__file__).resolve().parents[1]
-COURSE = ROOT / "examples" / "course" / "_work" / "AI活用講座_01" / "render"
-ZEMI = ROOT / "examples" / "zemi" / "render"
-STRUCT = ROOT / "examples" / "structures" / "render"
+EXAMPLES = ROOT / "skills" / "sensei-slides" / "examples"   # 見本はスキルの中、docs はリポジトリの一番上
+COURSE = EXAMPLES / "course" / "_work" / "AI活用講座_01" / "render"
+ZEMI = EXAMPLES / "zemi" / "render"
+STRUCT = EXAMPLES / "structures" / "render"
 # 型の見本帳から載せる枚（スライド番号, 名前）
 STRUCT_TILES = [(2, "前提 ⇒ 帰結"), (3, "ラベル＋説明"), (4, "横の矢印で展開"), (5, "条件の場合分け"), (6, "問い → 答え"), (7, "番号の手順"),
                 (8, "縦の矢印で結論へ"), (10, "並列カード"), (11, "段違いの順序"), (12, "循環"), (14, "前後"), (15, "2つ並べた図"),
                 (-2, "図が主役"), (-1, "想定質問の図")]   # 負の番号は後ろから（漸進表示の枚数によらず、最後の2枚）
 # 英語版の型の見本帳（examples/structures/build_en.py。同じ番号の枚）。使い方のページの英語版で使う
-EN_STRUCT = ROOT / "examples" / "structures" / "render_en"
+EN_STRUCT = EXAMPLES / "structures" / "render_en"
 EN_STRUCT_NAMES = ["Premise ⇒ consequence", "Label + explanation", "Side arrows", "Case split", "Question → answer", "Steps",
                    "Down arrow to the conclusion", "Parallel cards", "Staggered order", "Cycle", "Before and after",
                    "Two figures side by side", "Figure first", "Expected questions with a figure"]
@@ -37,8 +38,8 @@ JOBS = [  # (出力, 描画のフォルダ, スライド番号, 列の数, 全�
     ("zemi-slides-2.jpg", ZEMI, range(5, 16), 3, 1654),
 ]
 # README の一番上の動く画像（講座と発表の見本を交互に）：(描画のフォルダ, スライド番号, 上の帯の文字)
-EN_COURSE = ROOT / "examples" / "course_en" / "_work" / "AI_Literacy_01" / "render"
-EN_ZEMI = ROOT / "examples" / "zemi_en" / "render"
+EN_COURSE = EXAMPLES / "course_en" / "_work" / "AI_Literacy_01" / "render"
+EN_ZEMI = EXAMPLES / "zemi_en" / "render"
 EN_JOBS = [
     ("en-course-slides-1.jpg", EN_COURSE, range(1, 5), 2, 1648),
     ("en-course-slides-2.jpg", EN_COURSE, range(5, 19), 3, 1654),
@@ -83,11 +84,11 @@ def labeled(folder: Path, tiles, cols: int = 3, width: int = 1654, label_h: int 
 
 
 EDGE = [Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"), Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe")]
-NOTES = [("course-notes.jpg", ROOT / "examples" / "course" / "AI活用講座" / "01_生成AIは何をしているか_原稿.html"),
-         ("zemi-notes.jpg", ROOT / "examples" / "zemi" / "Abbott2016_PRL116_061102_原稿.html")]
+NOTES = [("course-notes.jpg", EXAMPLES / "course" / "AI活用講座" / "01_生成AIは何をしているか_原稿.html"),
+         ("zemi-notes.jpg", EXAMPLES / "zemi" / "Abbott2016_PRL116_061102_原稿.html")]
 # 英語版の見本の原稿のページ（notes_html.py で作る。画面の言葉も英語）。使い方のページの英語版で使う
-EN_NOTES = [("en-course-notes.jpg", ROOT / "examples" / "course_en" / "AI_Literacy" / "01_What Generative AI Actually Computes_script.html"),
-            ("en-zemi-notes.jpg", ROOT / "examples" / "zemi_en" / "Gravitational_Waves_script.html")]
+EN_NOTES = [("en-course-notes.jpg", EXAMPLES / "course_en" / "AI_Literacy" / "01_What Generative AI Actually Computes_script.html"),
+            ("en-zemi-notes.jpg", EXAMPLES / "zemi_en" / "Gravitational_Waves_script.html")]
 
 
 def card_spans(im, x: int = 16, head: int = 100):

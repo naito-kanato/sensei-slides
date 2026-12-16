@@ -4,8 +4,9 @@ from pathlib import Path
 
 import brief
 import guide
+from paths import SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 
 
 def test_every_embed_line_points_to_a_section():

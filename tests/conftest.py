@@ -8,8 +8,9 @@ import sys
 from pathlib import Path
 
 import pytest
+from paths import SKILL  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import matplotlib  # noqa: E402
@@ -49,7 +50,7 @@ def has_ref_font():
 @pytest.fixture(scope="session")
 def built(tmp_path_factory):
     """リポジトリの scripts・assets・examples を写し、見本（ゼミ・講座・テンプレート・型）の figs.py と build.py を走らせる。"""
-    src = Path(__file__).resolve().parents[1]
+    src = SKILL
     dst = tmp_path_factory.mktemp("repo")
     outputs = shutil.ignore_patterns("build", "render", "figs", "*.pptx", "*_原稿.html", "__pycache__")   # 見本の出力は写さない
     shutil.copytree(src / "scripts", dst / "scripts", ignore=shutil.ignore_patterns("__pycache__"))

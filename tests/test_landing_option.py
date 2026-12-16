@@ -1,8 +1,9 @@
 """聞き手の着地点を、最初に見せる設定の一覧に「おまかせ」で出す（詳しさの3段だけでは、理由をどこまで書くか・どの形の根拠で見せるかが、
 ユーザーに見えないまま担当が決めていた）。最初の【質問】では聞かず、設計の担当が決めた行を返答で返す。"""
 from pathlib import Path
+from paths import SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 
 
 def test_settings_list_shows_landing_point_as_auto():

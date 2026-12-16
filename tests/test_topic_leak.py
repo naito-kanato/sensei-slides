@@ -27,8 +27,9 @@ from pathlib import Path
 import pytest
 
 import check_memo
+from paths import SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 JA_N, EN_N = 8, 24           # 切れ端の字数（日本語・英語）
 JA_LONG, EN_LONG = 13, 40     # これ以上続けて同じなら、一般の語だけでも写しとみなす（担当の読む文だけ）
 COMMON = 2                    # 雛形・見本にこの回数以上出る語は、一般の語

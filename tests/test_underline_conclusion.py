@@ -6,8 +6,9 @@ from pptx import Presentation
 import check_layout
 import structures
 import zemi
+from paths import SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 TPL = ROOT / "assets" / "templates"
 
 

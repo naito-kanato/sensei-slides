@@ -2,8 +2,9 @@
 どれも、誤って出ていた入力が出ないことと、本当の当たりが出続けることの両方を見る。"""
 import sys
 from pathlib import Path
+from paths import SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 sys.path.insert(0, str(ROOT / "scripts"))
 import check_layout  # noqa: E402
 import check_memo  # noqa: E402

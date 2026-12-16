@@ -7,8 +7,9 @@ from pathlib import Path
 import scaffold
 import structures
 from pptx import Presentation
+from paths import SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 
 
 def _make(tmp_path, src, name):

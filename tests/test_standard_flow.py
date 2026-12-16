@@ -4,6 +4,7 @@ from pathlib import Path
 import brief
 import budget
 import next_step
+from paths import SKILL
 
 
 def _course(tmp_path):
@@ -54,7 +55,7 @@ def test_standard_make_deck_cap(tmp_path):
 def test_memo_stops_on_unchecked_facts(tmp_path):
     """裏取りの担当はいないので、確認がまだの事実を check_memo が ✘ にする。"""
     import check_memo
-    src = (Path(__file__).resolve().parents[1] / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md").read_text(encoding="utf-8")
+    src = (SKILL / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md").read_text(encoding="utf-8")
     m = src.replace("| 175 billion、2020年 | Brown, T. et al.（2020）arXiv:2005.14165 Abstract | ○（計算：175 billion＝175×10⁹＝1750億） |",
                     "| 175 billion、2020年 |  | 未確認 |")
     assert m != src
@@ -97,7 +98,7 @@ def test_presentation_shows_the_outline_first(tmp_path):
     """発表（担当2人）：構成案の検査が通ったら、組む前にユーザーに見せる（「構成案の確認：任せる」なら見せずに制作へ）。"""
     import shutil
     import check_outline
-    root = Path(__file__).resolve().parents[1]
+    root = SKILL
     w = tmp_path / "_work" / "ゼミ"
     w.mkdir(parents=True)
     for f in ("outline.md", "data_1.md", "outline_review.md"):
@@ -167,7 +168,7 @@ def test_scaffold_lists_todos_and_fills_notes(tmp_path):
 def test_memo_shows_the_audit_is_pending(tmp_path):
     """担当2人の回はレビューが無いので、「推論距離の手当て：まだレビュー前」を出さない。"""
     import check_memo
-    src = (Path(__file__).resolve().parents[1] / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md").read_text(encoding="utf-8")
+    src = (SKILL / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md").read_text(encoding="utf-8")
     w = _course(tmp_path)
     (w / "memo.md").write_text(src, encoding="utf-8")
     got = {item: (mk, msg) for mk, item, msg in check_memo.check(w / "memo.md")}
@@ -203,7 +204,7 @@ def test_red_mark_keeps_the_arrow_outside():
 def test_memo_counts_text_blocks_like_the_layout_check(tmp_path):
     """1枚の塊（見出しの違う要点＋見出しの無い要点＋比較）が3つを超える枚と、比較の列が3つ未満の枚を ✘。"""
     import check_memo
-    src = (Path(__file__).resolve().parents[1] / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md").read_text(encoding="utf-8")
+    src = (SKILL / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md").read_text(encoding="utf-8")
     w = _course(tmp_path)
     (w / "memo.md").write_text(src, encoding="utf-8")
     assert "文の塊の数" not in {item for _, item, _ in check_memo.check(w / "memo.md")}
@@ -261,7 +262,7 @@ def test_standard_flow_runs_the_inference_audit(tmp_path):
     """標準（担当2人）でも推論距離は見る：設計の検査が通ったら推論距離の担当（穴を書くだけ）→ 根の担当（根の手当てと、残りの穴の行き先）。
     スライドに足すのは根だけで、根で閉じない穴は AI の問いにする（inference-distance.md 5節）。"""
     import shutil
-    root = Path(__file__).resolve().parents[1]
+    root = SKILL
     w = tmp_path / "_work" / "ゼミ"
     w.mkdir(parents=True)
     for f in ("outline.md", "data_1.md"):
@@ -303,7 +304,7 @@ def test_copying_the_bundled_example_is_stopped(tmp_path, monkeypatch):
     import check_memo
     import check_outline
     monkeypatch.delenv("SENSEI_SKIP_EXAMPLE_COPY", raising=False)
-    root = Path(__file__).resolve().parents[1]
+    root = SKILL
     w = tmp_path / "_work" / "ゼミ"
     w.mkdir(parents=True)
     shutil.copy(root / "examples" / "zemi" / "outline.md", w / "outline.md")
@@ -319,7 +320,7 @@ def test_script_file_fills_the_notes(tmp_path, monkeypatch):
     monkeypatch.delenv("SENSEI_SKIP_EXAMPLE_COPY", raising=False)   # 見本を写して使うテストの切り替え（ここでは見る）
     import check_memo
     import scaffold
-    src = (Path(__file__).resolve().parents[1] / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md").read_text(encoding="utf-8")
+    src = (SKILL / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md").read_text(encoding="utf-8")
     w = _course(tmp_path)
     (w / "memo.md").write_text(src, encoding="utf-8")
     assert {i: m for m, i, _ in check_memo.check(w / "memo.md")}.get("原稿") == "△"   # script.md が無い
@@ -363,7 +364,7 @@ def test_script_length_and_position_words(tmp_path, monkeypatch):
     比べで、最大501字の枚があり、「右端の〜」が横棒の一番下を指していた。位置で指すこと自体（「上の棒」「上から見て」）は通す。"""
     monkeypatch.delenv("SENSEI_SKIP_EXAMPLE_COPY", raising=False)
     import check_memo
-    src = (Path(__file__).resolve().parents[1] / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md").read_text(encoding="utf-8")
+    src = (SKILL / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md").read_text(encoding="utf-8")
     w = _course(tmp_path)
     (w / "memo.md").write_text(src, encoding="utf-8")
     ok = "あ" * 350 + "\n※（出典）" + "い" * 200 + "\n"   # ※ の行は数えない
@@ -384,7 +385,7 @@ def test_script_length_and_position_words(tmp_path, monkeypatch):
 
 def _zemi(tmp_path):
     """ゼミの見本の構成案を写した発表の作業フォルダ。"""
-    src = (Path(__file__).resolve().parents[1] / "examples" / "zemi" / "outline.md").read_text(encoding="utf-8")
+    src = (SKILL / "examples" / "zemi" / "outline.md").read_text(encoding="utf-8")
     w = tmp_path / "_work" / "ゼミ"
     w.mkdir(parents=True)
     (w / "outline.md").write_text(src, encoding="utf-8")

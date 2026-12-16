@@ -1,8 +1,9 @@
 """推論距離の根（inference-distance.md 3節の最後・5節）：check_outline の roots / root_care。"""
 import sys
 from pathlib import Path
+from paths import SKILL
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(SKILL / "scripts"))
 import check_outline as co  # noqa: E402
 
 REVIEW = """## 推論距離
@@ -81,7 +82,7 @@ def test_root_worker_comes_after_the_audit(tmp_path):
     import shutil
     import brief
     import next_step
-    root = Path(__file__).resolve().parents[1]
+    root = SKILL
     w = tmp_path / "_work" / "ゼミ"
     w.mkdir(parents=True)
     for f in ("outline.md", "data_1.md", "outline_review.md"):
@@ -158,7 +159,7 @@ def test_core_overclaim_is_listed_unless_the_source_says_so():
 def test_root_check_right_after_writing_roots(tmp_path):
     """根を書いた直後の check_roots：節が無い・芯が無いは ✘、よければ ✔。"""
     import subprocess
-    script = Path(__file__).resolve().parents[1] / "scripts" / "check_roots.py"
+    script = SKILL / "scripts" / "check_roots.py"
     run = lambda: subprocess.run([sys.executable, str(script), str(tmp_path)], capture_output=True,
                                  text=True, encoding="utf-8", env={**__import__("os").environ, "PYTHONUTF8": "1"})
     (tmp_path / "memo_review.md").write_text("## 推論距離\n[3] 「A ⇒ B」｜論拠｜筋｜補う前提：…｜使う所：3｜架け方：…\n", encoding="utf-8")

@@ -10,6 +10,7 @@ import check_memo as cm
 import scaffold
 import story
 from zemi import Deck
+from paths import SKILL
 
 
 @pytest.fixture
@@ -32,12 +33,12 @@ def edit(path, a, b):
 def test_answer_slides_are_the_story_answer_the_beat_and_why():
     """答えの枚＝筋の答えの枚・型の答えの拍の枚・だから（問い）の枚。"""
     from pathlib import Path
-    text = (Path(__file__).resolve().parents[1] / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md").read_text(encoding="utf-8")
+    text = (SKILL / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md").read_text(encoding="utf-8")
     ans = story.answer_slides(text, "memo")
     assert ans == {10: "筋の答えの枚"}   # 10枚目は筋の答えで、だから（問い）も兼ねる
     t2 = text.replace("| 11 | 誤りが出やすい所 | だから（帰結） |", "| 11 | 誤りが出やすい所 | だから（問い） |")
     assert story.answer_slides(t2, "memo")[11] == "だから（問い）の枚"
-    zemi = (Path(__file__).resolve().parents[1] / "examples" / "zemi" / "outline.md").read_text(encoding="utf-8")
+    zemi = (SKILL / "examples" / "zemi" / "outline.md").read_text(encoding="utf-8")
     assert story.answer_slides(zemi, "outline") == {11: "筋の答えの枚"}   # ゼミの見本は型の答えの拍（確かめた結果）も11枚目
     z2 = zemi.replace("| 答え | — | 偶然でなく BH 合体の重力波 | 11 |", "| 答え | — | 偶然でなく BH 合体の重力波 | 12 |")
     assert story.answer_slides(z2, "outline") == {11: "答えの拍「確かめた結果」の枚", 12: "筋の答えの枚"}   # 型の答えの拍（筋の答えを12枚目にずらして見る）

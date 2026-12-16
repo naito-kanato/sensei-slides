@@ -6,8 +6,9 @@ from pathlib import Path
 import check_layout
 import check_notes
 import guide
+from paths import SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 
 
 def test_guide_prints_only_the_section(capsys):

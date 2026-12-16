@@ -6,8 +6,9 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from paths import REPO
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = REPO
 sys.path.insert(0, str(ROOT / "tools"))
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None or not (ROOT / ".git").exists(), reason="git のリポジトリでない")
@@ -18,7 +19,7 @@ def _in_head(path):
 
 
 def test_starter_zip_has_everything(tmp_path):
-    if not (_in_head("tools/make_starter.py") and _in_head("assets/starter/準備.bat") and _in_head("how_to_use.html")):
+    if not (_in_head("tools/make_starter.py") and _in_head("skills/sensei-slides/assets/starter/準備.bat") and _in_head("how_to_use.html")):
         pytest.skip("一式の部品がまだコミットされていない")
     import make_starter
     z = zipfile.ZipFile(make_starter.build(tmp_path))
@@ -28,7 +29,9 @@ def test_starter_zip_has_everything(tmp_path):
         assert f"{d}/sensei-slides/SKILL.md" in names
         assert f"{d}/sensei-slides/scripts/zemi/__init__.py" in names
         assert f"{d}/sensei-slides/scripts/MANIFEST.txt" in names
-        assert not any(n.startswith(f"{d}/sensei-slides/tools/") for n in names)   # 配る側の道具は入れない
+        assert f"{d}/sensei-slides/LICENSE" in names
+        for x in ("tools/", "tests/", "docs/", "README.md", "CHANGELOG.md", ".github/"):   # スキルの外（リポジトリの一番上）は入れない
+            assert not any(n.startswith(f"{d}/sensei-slides/{x}") for n in names), x
     assert f".codex/rules/sensei-slides.rules" in names
     for f in (".setup/準備.bat", ".setup/setup.ps1", ".setup/準備.sh", "how_to_use.html"):
         assert f in names
@@ -44,8 +47,7 @@ def test_starter_zip_has_everything(tmp_path):
     for p in (r".agents\skills\sensei-slides\requirements.txt", r".agents\skills\sensei-slides\scripts\check_env.py"):
         assert p in ps1 and p.replace("\\", "/") in names
     assert (z.getinfo(".setup/準備.sh").external_attr >> 16) & 0o111   # sh は実行できる
-    # 一番上の使い方のページは、画像を .agents の中の docs から読む
+    # 一番上の使い方のページは、画像をページの中に埋めこむ（docs はスキルに入れない）
     guide = z.read("how_to_use.html").decode("utf-8")
-    assert 'src="docs/' not in guide and 'src=".agents/skills/sensei-slides/docs/course-notes.jpg"' in guide
-    assert ".agents/skills/sensei-slides/docs/course-notes.jpg" in names
+    assert 'src="docs/' not in guide and 'src="data:image/jpeg;base64,' in guide
     assert "how_to_use.html" in ps1                                   # 準備のあとに開く

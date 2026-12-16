@@ -40,7 +40,7 @@ Codex や Claude Code などの AI エージェントで使うスキルです（
 
 ![発表の見本（5〜15枚目）](docs/zemi-slides-2.jpg)
 
-論文の図（Fig. 1・3・4）は、CC BY 3.0 の条件に従い、出典を付けて使っています（`examples/zemi/src/ATTRIBUTION.md`）。
+論文の図（Fig. 1・3・4）は、CC BY 3.0 の条件に従い、出典を付けて使っています（`skills/sensei-slides/examples/zemi/src/ATTRIBUTION.md`）。
 </details>
 
 どちらも、原稿のページで疑問点にコメントして「コメントの回答を再開して」と言うと、答えが同じページの右のサイドバーに、コメントと1組で入ります（短い文と、要るときだけ図1枚。「スライドで答えて」と頼めば答えのデッキにもできます）。渡されるときの番地（この PC の中だけの `http://localhost:…`）でページを開いておけば、開いたまま答えが出ます（ライブ）。コメントと答えは講座フォルダ（資料フォルダ）の中の `コメント/` に保存され、ページのファイルにも写しが入るので、ファイルで開いても全部読めます（ファイルで開いたページは読むだけ）。
@@ -228,8 +228,11 @@ AI は自分の知識で穴を埋めて「分かる」と言ってしまうた�
 
 ## フォルダ構成
 
+スキル（入れる人に届く物）は `skills/sensei-slides/` の中だけです。この README で `scripts/…`・`references/…` のように書いたスキルの中の場所は、そこからの場所です。
+
 | 場所 | 中身 |
 |---|---|
+| `skills/sensei-slides/` | スキル。下の `SKILL.md`〜`examples/` と `requirements.txt`・`LICENSE`（`npx skills add` や一式の zip で入るのは、この中だけ） |
 | `SKILL.md` | スキル本体（AI が読む手順書）。入口の「発表か講座か」と、スライドを作る手順 |
 | `references/course.md` | 講座の手順（ヒアリング・地図・設計メモ・レビュー・コメントから次の回へ） |
 | `references/` | ほかに、書式ガイド・図のガイド・レビューの手順と雛形・構成案と図の実例と、ときどき使う流れ（コメントへの答えとスライドの回答デッキ `answer-deck.md`・続きもの `series.md`・テンプレートを作る `templates.md`） |
@@ -238,6 +241,7 @@ AI は自分の知識で穴を埋めて「分かる」と言ってしまうた�
 | `examples/course/` | 講座の見本（AI活用講座：講座フォルダの README と、第1回の設計メモ・図・ビルド・原稿） |
 | `examples/zemi/` | 発表の見本（論文紹介。構成案 → 図 → ビルド → 原稿） |
 | `examples/zemi_en/`・`examples/course_en/` | 2つの見本と同じテーマを、英語で頼んで作ったもの（英語の README と使い方のページの英語版の画像） |
+| `docs/`・`how_to_use.html` | README と使い方のページの画像・説明（スキルには入らない。一式の zip には使い方のページだけが、画像を埋めこんで入る） |
 | `tests/` | テスト（文字の装飾の読み取り、設定の一覧と原稿の読み込み、レイアウト検査の判定、図の文字の検査、見本2つのビルドと原稿ページ、構成案と設計メモの確認、渡す前の確認） |
 | `tools/` | 配る側の道具：配布の一式の zip を作る `make_starter.py`（一式には入らない） |
 
@@ -284,7 +288,15 @@ Codex・Claude Code・Antigravity・GitHub Copilot CLI で、短いデッキ（�
 <details>
 <summary>自分のフォルダにスキルだけ入れるとき</summary>
 
-今あるフォルダで使うなら、このフォルダを、使うツールの場所に **`sensei-slides` という名前のまま**置きます。フォルダ名を変えると読み込まないツールがあります。
+今あるフォルダで使うなら、そのフォルダで次の1行を走らせます（Node.js が要ります）。使うツール（Codex・Claude Code など）を聞かれるので選びます。
+
+```bash
+npx skills add naito-kanato/sensei-slides
+```
+
+入るのはスキル（`skills/sensei-slides/` の中身）だけで、README・docs の画像・テストは入りません。新しい版にするときは `npx skills update sensei-slides` です。
+
+Node.js が無いときは、一式の zip を解凍し、中の `.agents/skills/sensei-slides/` を、使うツールの場所に **`sensei-slides` という名前のまま**写します。フォルダ名を変えると読み込まないツールがあります。
 
 | ツール | 置く場所（プロジェクトの中） |
 |---|---|
@@ -305,7 +317,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r .agents/skills/sensei-slides/requirements.txt
 ```
 
-`assets/starter/準備.bat` をそのフォルダの `.setup/` に写してダブルクリックしても同じです。Codex で使うなら、`assets/codex/sensei-slides.rules` をそのフォルダの `.codex/rules/` に写します（全部のフォルダで使うなら `~/.codex/rules/`）。
+スキルの中の `assets/starter/準備.bat` をそのフォルダの `.setup/` に写してダブルクリックしても同じです。Codex で使うなら、`assets/codex/sensei-slides.rules` をそのフォルダの `.codex/rules/` に写します（全部のフォルダで使うなら `~/.codex/rules/`）。
 仮想環境を使わずに、ふだんの Python に `pip install -r requirements.txt` で入れても動きます（`.venv` が無ければ、ふだんの Python を使います）。
 </details>
 
@@ -314,13 +326,13 @@ python3 -m venv .venv
 見本を動かすとき：
 
 ```bash
-cd examples/zemi
+cd skills/sensei-slides/examples/zemi
 python figs.py
 python build.py
 ```
 
 ```bash
-cd examples/course/_work/AI活用講座_01
+cd skills/sensei-slides/examples/course/_work/AI活用講座_01
 python figs.py
 python build.py
 ```
@@ -356,13 +368,13 @@ python -m pytest -q
 
 PowerPoint で実際に描いて検査する部分（`render_check.ps1`）と、原稿ページの画像づくりはテストに含みません。見本を組んで描画検査を通すことで確かめています。
 
-`scripts/` と `assets/` を直したら、`python tests/update_manifest.py` で部品の指紋（`scripts/MANIFEST.txt`）を作り直します。渡す前の確認が、エージェントが部品を書き換えていないかをこの指紋で見るためです（作り直し忘れはテストが見つけます）。
+スキルの `scripts/` と `assets/` を直したら、`python tests/update_manifest.py` で部品の指紋（`scripts/MANIFEST.txt`）を作り直します。渡す前の確認が、エージェントが部品を書き換えていないかをこの指紋で見るためです（作り直し忘れはテストが見つけます）。
 
 ## 注意
 
 - 手順書と検査のメッセージは日本語です。
 - **論文や教科書の図を含むスライドについて**：研究室のゼミ（授業での利用）や自分の勉強（私的使用）のためのものです。スキルは切り出した図に出典を付けます。スライドや原稿のページ（スライドの画像が入っています）をネットに上げる・研究室の外に配る・学会や会社で使うときは、論文のライセンス（CC BY など）か出版社の許可を確かめてください。
-- 発表の見本で紹介している論文（Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016)）は CC BY 3.0 で公開されていて、図は出典を付けて使っています（`examples/zemi/src/ATTRIBUTION.md`）。
+- 発表の見本で紹介している論文（Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016)）は CC BY 3.0 で公開されていて、図は出典を付けて使っています（`skills/sensei-slides/examples/zemi/src/ATTRIBUTION.md`）。
 
 ## ライセンス
 

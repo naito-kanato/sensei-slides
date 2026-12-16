@@ -6,8 +6,9 @@
 """
 import sys
 from pathlib import Path
+from paths import SKILL
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(SKILL / "scripts"))
 import skill_manifest as sm  # noqa: E402
 
 sm.MANIFEST.write_text(sm.build(), encoding="utf-8", newline="\n")

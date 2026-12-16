@@ -2,6 +2,7 @@
 import cards
 import check_outline as co
 import guide
+from paths import SKILL
 
 ROWS = """## 推論距離
 - [3] 「A ⇒ B」｜用語｜要2｜補う前提：Aの中身｜使う所：3｜架け方：括弧で一言
@@ -62,6 +63,6 @@ def test_landing_point_reaches_rules_and_briefs(capsys):
     s3 = capsys.readouterr().out
     assert "底より下" in s3 and "向き違い" in s3 and "通貨のずれ" in s3
     from pathlib import Path
-    briefs = Path(__file__).resolve().parents[1] / "assets" / "briefs"
+    briefs = SKILL / "assets" / "briefs"
     assert "聞き手の着地点" in (briefs / "設計の担当.md").read_text(encoding="utf-8")
     assert "着地点" in (briefs / "推論距離の担当.md").read_text(encoding="utf-8")

@@ -29,6 +29,7 @@ import live_server as ls
 import live_wait as lw
 import livelib
 import notes_html as nh
+from paths import SKILL
 
 ITEMS = [("第1回 題", "", "", "表紙の原稿。"), ("T", "液面", "細い管ほど高い", "一文目です。\n二文目です。"),
          ("T", "確認問題", "", "")]
@@ -803,7 +804,7 @@ def test_file_page_saves_into_the_window_folder():
 
 
 def _page_merge_js():
-    js = (Path(__file__).resolve().parents[1] / "assets" / "notes_page" / "page.js").read_text(encoding="utf-8")
+    js = (SKILL / "assets" / "notes_page" / "page.js").read_text(encoding="utf-8")
     return "\n".join(re.search(p, js, re.S | re.M).group(0) for p in
                      (r"^const wrote=.*?;$", r"^function mergeRs\(.*?\n  return out\}", r"^function mergeC\(.*?\n  return out\}"))
 

@@ -14,8 +14,9 @@ import budget
 import check_layout as cl
 import check_notes
 import make_deck
+from paths import SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 
 
 # ---- PowerPoint で描けなかった理由は、エラーの文（OS の言語で変わる）でなく終了コードで分ける

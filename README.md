@@ -8,7 +8,7 @@
 
 Version 0.12.2 (2026-12-15). **[Download the latest release](https://github.com/naito-kanato/sensei-slides/releases/latest/download/sensei-slides.zip)** (a ready-to-use work folder with the skill inside). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
 
-> **The instructions and check messages are in Japanese; the slides can be in another language.** Ask in English (or another language) and the slides, speaker notes, quiz and script page are made in the language of your request (you can also name a language), while the plans and the agents' instructions stay in Japanese. The checks count text by display width, so the same targets work for English. The samples on this page were made by asking in English ([examples/course_en](examples/course_en), [examples/zemi_en](examples/zemi_en)).
+> **The instructions and check messages are in Japanese; the slides can be in another language.** Ask in English (or another language) and the slides, speaker notes, quiz and script page are made in the language of your request (you can also name a language), while the plans and the agents' instructions stay in Japanese. The checks count text by display width, so the same targets work for English. The samples on this page were made by asking in English ([examples/course_en](skills/sensei-slides/examples/course_en), [examples/zemi_en](skills/sensei-slides/examples/zemi_en)).
 
 You ask an AI coding agent (Codex, Claude Code; Antigravity and GitHub Copilot can read it too), and it produces a **PowerPoint deck (.pptx), a read-aloud script, and an HTML page** that shows each slide next to its script, where you leave comments and answer quiz questions. The answers come back on the same page, in a sidebar next to each comment.
 
@@ -18,7 +18,7 @@ You ask an AI coding agent (Codex, Claude Code; Antigravity and GitHub Copilot c
 | ![Course example: script page](docs/en-course-notes.jpg) | ![Talk example: script page](docs/en-zemi-notes.jpg) |
 | Sample: AI literacy course, lecture 1, "What Generative AI Actually Computes" (18 slides) | Sample: paper review, "Observation of Gravitational Waves from a Binary Black Hole Merger" (Abbott et al., PRL 2016, CC BY 3.0; 18 slides) |
 
-The samples were not picked for quality: we chose a topic, asked once in English, and show what the current version made. We only changed where the scripts look for the skill and the paper pages and where they write the deck, so that they build inside this repository. The course samples (English and Japanese) were made with an earlier version: after later rule changes, we edited a few key points in their design memos, and one sentence of the Japanese script (how it points at the flow chart), by hand. Their slides were not rebuilt. The next version will replace them with samples made by the current version. All samples (talk and course, both languages) were also made before the inference-distance fixes moved to roots: their plans still fix each gap with a sentence in the script, and their reviews have no `## 根` (roots) or `## AI の問い` (AI questions) sections (a one-line note at the top of those sections says so). The same topics made in Japanese are in [examples/course](examples/course) and [examples/zemi](examples/zemi).
+The samples were not picked for quality: we chose a topic, asked once in English, and show what the current version made. We only changed where the scripts look for the skill and the paper pages and where they write the deck, so that they build inside this repository. The course samples (English and Japanese) were made with an earlier version: after later rule changes, we edited a few key points in their design memos, and one sentence of the Japanese script (how it points at the flow chart), by hand. Their slides were not rebuilt. The next version will replace them with samples made by the current version. All samples (talk and course, both languages) were also made before the inference-distance fixes moved to roots: their plans still fix each gap with a sentence in the script, and their reviews have no `## 根` (roots) or `## AI の問い` (AI questions) sections (a one-line note at the top of those sections says so). The same topics made in Japanese are in [examples/course](skills/sensei-slides/examples/course) and [examples/zemi](skills/sensei-slides/examples/zemi).
 
 **Course sample** (slides 1–4)
 
@@ -75,8 +75,16 @@ AI-made slides often look tidy but leave gaps that only the AI can fill. The ski
 3. Ask, for example "Make slides from paper.pdf" or "Make a course on …". The deck is made in the language you ask in (「〇〇.pdf のスライドを作って」 gives a Japanese deck). Before it starts, the agent posts the settings and says which language it will use.
 
 The agent first checks Python (3.10+), whether PowerPoint is installed (optional) and Japanese fonts. It asks before installing missing packages into a local `.venv`.
+To add only the skill to a project you already have, run this in that folder (needs Node.js; it asks which agents to install for):
+
+```bash
+npx skills add naito-kanato/sensei-slides
+```
+
+It installs only the skill (`skills/sensei-slides/` in this repository), without the README images or the tests. Update it later with `npx skills update sensei-slides`.
+
 Full instructions are in the Japanese README ([README.ja.md](README.ja.md)) and in `how_to_use.html` inside the zip (switch it to English with the button at the top right).
 
 ## License
 
-[MIT](LICENSE). The talk example uses figures from Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016), CC BY 3.0, with attribution (`examples/zemi/src/ATTRIBUTION.md`, `examples/zemi_en/paper_figs/ATTRIBUTION.md`).
+[MIT](LICENSE). The talk example uses figures from Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016), CC BY 3.0, with attribution (`skills/sensei-slides/examples/zemi/src/ATTRIBUTION.md`, `skills/sensei-slides/examples/zemi_en/paper_figs/ATTRIBUTION.md`).

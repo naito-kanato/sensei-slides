@@ -35,6 +35,7 @@
 - 英語の原稿のページの画面の言葉の置き換え表（`notes_html.py` の `UI_EN`）から、ページにもう無い文を指す7行（前の「保存先を登録する」流れと、前の書き出しの知らせ）を外した。表のどの行も今のページ（骨組み・JS と、Python が組む確認問題の欄・補足の札・原稿なし）に当たるかをテストで見る。ページの文を変えると行が当たらなくなり、変えた文は英語のページで日本語のまま出るため、その気づきの場所をテストにした
 - 説明の画像を撮る道具（`tools/make_guide_shots.py`）が、画像を書き終えたあと終わらずに止まっていたのを直した。コメントの一覧を開いたページのあとでブラウザを閉じると、playwright が自分で作った一時のプロファイルの片付けが30秒止まり、driver との接続が切れて（Browser.close: Connection closed while reading from the driver）、Python が終わらなかった。一時のプロファイルを道具の一時フォルダに置き（launch_persistent_context）、最後に自分で片付ける。日英とも約10秒で終わる
 - 見本（発表・講座、日英）の構成案・設計メモの「引っかかりへの手当て」の節の頭と、レビューの結果（outline_review.md・memo_review.md）の頭に、前の版の流れ（葉の手当て。`## 根`・`## AI の問い` が無い）で作ったことと今の流れの節（inference-distance.md 4・5節）を1行で書いた。README（日英）の見本の説明にも同じことを足した。設計の担当は見本の設計メモを形の手本として読むので、古い節の形を写さないように、読む所に書いた。中身の作り直しは、見本4本をスキルごと回し直すことになり重いので、次に見本を差し替えるときに
+- スキルを `skills/sensei-slides/` に移した（git mv で、ファイルの履歴は残る）。`npx skills add naito-kanato/sensei-slides` で入るのが、スキルとして使うときに要る物（SKILL.md・scripts・assets・references・examples・requirements.txt と LICENSE の写し）だけになる。前はリポジトリの一番上に SKILL.md があり、リポジトリ丸ごと（README の動画・docs の画像・テスト・CHANGELOG まで）が入った。examples は、設計の担当が形の手本に読み、講座の build.py の元にし、見本の写しの検査（check_memo）が照らすので中に入れた。README・CHANGELOG・CITATION・LICENSE・docs・how_to_use.html・tests・tools・.github・pytest.ini は一番上に残す。テスト・道具・CI は場所を合わせた（テストの場所の定義は tests/paths.py の1か所）。一式の zip の中の並びは前と同じで、使い方のページは docs の画像をページの中に埋めこんで入れる（docs はスキルに入れないため）。README（日英）の「自分のフォルダにスキルだけ入れるとき」は npx を第一に、Node.js が無いときは zip から写す道に書き直した
 
 ## 0.12.2（2026-12-15）
 

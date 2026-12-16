@@ -27,8 +27,9 @@ import jsfig_check as jc
 import notes_html as nh
 from test_inline_answers import comment, draft, page_answers, setup
 from test_live import call, live  # noqa: F401（live はフィクスチャ）
+from paths import SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 SWING = ("PF.reg('swing',{w:6,h:3,params:[{id:'t',label:'時間',min:0,max:1,step:0.01,value:0.3,show:false},"
          "{id:'a',label:'強さ',min:0.2,max:1,step:0.01,value:0.6}],play:{id:'t',sec:4},"
          "draw(g,p){g.seg(0.5,1.5,0.5+5*p.t,1.5+p.a,{col:g.COL.blue,lw:g.LW.curve});g.label(3,2.6,'ばね',{fs:14});}});\n")

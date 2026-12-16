@@ -15,8 +15,9 @@ import tokenize
 from pathlib import Path
 
 import check_layout
+from paths import REPO, SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 RANGE = re.compile(r"(\d+)\s*[〜～~]\s*(\d+)\s*字")
 BODY = ("本文", "1枚", "文字量", "目安", "講座は", "発表の")             # 本文の字数の話の印（同じ文のその前）
 NOT = ("1行", "全角", "青帯", "●見出し", "トピック", "原稿", "読み上げ", "1文", "実測", "中央値", "前は",
@@ -102,12 +103,12 @@ def targets(path, lines):
 
 def all_targets(root=ROOT):
     """{種類: [(ファイル, 行, "N〜M字")]}：スキルの文の中の本文の字数の目安。"""
-    files = [root / "SKILL.md", root / "README.md", root / "README.ja.md", *sorted((root / "docs").glob("*.md")),
+    files = [root / "SKILL.md", REPO / "README.md", REPO / "README.ja.md", *sorted((REPO / "docs").glob("*.md")),   # README・docs はスキルの外（リポジトリの一番上）
              *sorted((root / "references").glob("*.md")), *sorted((root / "assets").rglob("*.md"))]
     found = {"talk": [], "course": [], "answer": []}
     for p in [f for f in files if f.is_file()] + sorted((root / "scripts").rglob("*.py")):
         for i, text, kind in targets(p, py_lines(p) if p.suffix == ".py" else md_lines(p)):
-            found[kind].append((p.relative_to(root).as_posix(), i, text))
+            found[kind].append((p.relative_to(REPO).as_posix(), i, text))
     return found
 
 
@@ -144,7 +145,7 @@ MEASURED = ("見本", "中央値", "実測", "比べ", "前は", "最大")
 
 def script_targets(root=ROOT):
     """[(ファイル, 行, 見つけた文, 種類)]：種類は aim（「N〜M字」）・single（講座の原稿の「N字前後」）・floor（講座の原稿の「N字を切らない」）。"""
-    files = [root / "SKILL.md", root / "README.md", root / "README.ja.md", *sorted((root / "docs").glob("*.md")),
+    files = [root / "SKILL.md", REPO / "README.md", REPO / "README.ja.md", *sorted((REPO / "docs").glob("*.md")),   # README・docs はスキルの外（リポジトリの一番上）
              *sorted((root / "references").glob("*.md")), *sorted((root / "assets").rglob("*.md"))]
     out = []
     for p in [f for f in files if f.is_file()] + sorted((root / "scripts").rglob("*.py")):
@@ -155,9 +156,9 @@ def script_targets(root=ROOT):
                     continue
                 if m.group(1):
                     if int(m.group(1)) >= SCRIPT_RANGE_MIN:
-                        out.append((p.relative_to(root).as_posix(), i, m.group(0), "aim"))
+                        out.append((p.relative_to(REPO).as_posix(), i, m.group(0), "aim"))
                 elif "講座" in sentence and any(k in sentence for k in ("原稿", "1枚", "本文の枚")):
-                    out.append((p.relative_to(root).as_posix(), i, m.group(0), "single" if m.group(4) == "前後" else "floor"))
+                    out.append((p.relative_to(REPO).as_posix(), i, m.group(0), "single" if m.group(4) == "前後" else "floor"))
     return out
 
 

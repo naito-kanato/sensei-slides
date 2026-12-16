@@ -3,8 +3,9 @@
 from pathlib import Path
 
 from pptx.enum.text import PP_ALIGN  # noqa: F401  （pptx が入っていることの確かめ）
+from paths import SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 STEPS = ["背景（どれだけ小さいか）", "解析手法（どう見分けるか）", "結果（偶然でないか）"]
 
 

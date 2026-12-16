@@ -1,8 +1,9 @@
 """答えの位置（story.py）・作業フォルダの置き場所（scaffold.py）・依頼文の雛形（brief.py）。"""
 import sys
 from pathlib import Path
+from paths import SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import scaffold  # noqa: E402

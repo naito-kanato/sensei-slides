@@ -4,8 +4,9 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from paths import SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 sys.path.insert(0, str(ROOT / "scripts"))
 import answers_add  # noqa: E402
 import precomments as pc  # noqa: E402

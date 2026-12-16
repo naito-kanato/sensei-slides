@@ -3,8 +3,9 @@ import re
 from pathlib import Path
 
 import guide
+from paths import SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 REF = re.compile(r"guide\.py\s+([A-Za-z][\w.-]*)((?:\s+(?![<`'\"（(|→、。])[^\s`'\"（()|、。]+)*)")
 
 

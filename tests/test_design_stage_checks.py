@@ -5,8 +5,9 @@ from pathlib import Path
 
 import check_memo
 import scaffold
+from paths import SKILL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = SKILL
 EXAMPLE = ROOT / "examples" / "course" / "_work" / "AI活用講座_01"
 
 
