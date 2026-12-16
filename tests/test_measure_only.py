@@ -23,7 +23,7 @@ def make_work(tmp_path: Path, measure: bool) -> Path:
     work = tmp_path / "_work" / "X"
     work.mkdir(parents=True)
     (work / "outline.md").write_text(outline(measure), encoding="utf-8")
-    (work / "outline_review.md").write_text(ROWS, encoding="utf-8")
+    (work / "outline_review.md").write_text(ROWS + "\n## 根\n- なし（試し）\n", encoding="utf-8")   # 根の担当まで済んだ回
     return work
 
 
@@ -51,11 +51,16 @@ def test_cards_get_no_deep_rows(tmp_path):
 
 
 def test_briefs_switch_lines(tmp_path):
-    """推論距離の担当：直す回は手当て（5節）まで、測るだけの回は監査だけ（8節）。"""
+    """推論距離の担当はどちらの回も穴を書くだけ（直す回は筋が切れる穴を設計に戻す、測るだけの回は戻さない：8節）。
+    根の担当：直す回は根の手当てと穴の行き先（5節）まで、測るだけの回は根だけ。"""
     fix = brief.build("推論距離の担当", str(make_work(tmp_path / "a", False)), "発表")
-    assert "## 5. 手当て" in fix and "② 手当てはしない" not in fix and "## 8. 測るだけ" not in fix and "[直す]" not in fix
+    assert "## 5. 手当て" not in fix and "設計に戻す" in fix and "## 8. 測るだけ" not in fix and "[直す]" not in fix
     fix = brief.build("推論距離の担当", str(make_work(tmp_path / "b", True)), "発表")
-    assert "## 5. 手当て" not in fix and "② 手当てはしない" in fix and "## 8. 測るだけ" in fix and "[測る]" not in fix
+    assert "## 5. 手当て" not in fix and "② 戻さない" in fix and "## 8. 測るだけ" in fix and "[測る]" not in fix
+    rt = brief.build("根の担当", str(make_work(tmp_path / "d", False)), "発表")
+    assert "## 5. 手当てと穴の行き先" in rt and "③ 穴の行き先" in rt and "[直す]" not in rt
+    rt = brief.build("根の担当", str(make_work(tmp_path / "e", True)), "発表")
+    assert "③ 穴の行き先" not in rt and "## 8. 測るだけ" in rt and "[測る]" not in rt
     final = brief.build("完成後のレビュー担当", str(make_work(tmp_path / "c", True)), "発表")
     assert "D1" in final and "[測る]" not in final
 

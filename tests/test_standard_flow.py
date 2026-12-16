@@ -104,7 +104,7 @@ def test_presentation_shows_the_outline_first(tmp_path):
         if (root / "examples" / "zemi" / f).exists():
             shutil.copy(root / "examples" / "zemi" / f, w / f)
     rv = w / "outline_review.md"   # 根の担当も済んだ回（見本の review は根の担当の前の版）
-    rv.write_text(rv.read_text(encoding="utf-8") + "\n## 根\n- なし（試し）\n", encoding="utf-8")
+    rv.write_text(rv.read_text(encoding="utf-8") + "\n## 根\n- なし（試し）\n\n## AI の問い\n- なし（試し）\n", encoding="utf-8")
     p = w / "outline.md"
     t = p.read_text(encoding="utf-8")
     assert "| 構成案の確認 | 任せる |\n" in t   # 見本は任せる
@@ -258,23 +258,32 @@ def test_deepen_the_question():
 
 
 def test_standard_flow_runs_the_inference_audit(tmp_path):
-    """標準（担当2人）でも推論距離は見る：設計の検査が通ったら推論距離の担当、穴が出たら設計の担当に手当てを頼む。"""
+    """標準（担当2人）でも推論距離は見る：設計の検査が通ったら推論距離の担当（穴を書くだけ）→ 根の担当（根の手当てと、残りの穴の行き先）。
+    スライドに足すのは根だけで、根で閉じない穴は AI の問いにする（inference-distance.md 5節）。"""
     import shutil
     root = Path(__file__).resolve().parents[1]
     w = tmp_path / "_work" / "ゼミ"
     w.mkdir(parents=True)
     for f in ("outline.md", "data_1.md"):
         shutil.copy(root / "examples" / "zemi" / f, w / f)
-    p = w / "outline.md"
     assert next_step.steps_for(w)[1].startswith("推論距離の担当1人を起動")
-    # 見本の手当ての節に無い枚（9）の穴
-    (w / "outline_review.md").write_text("## 推論距離\n\n- [9] 「A ⇒ B」｜用語｜語｜補う前提：x｜使う所：9｜架け方：括弧\n", encoding="utf-8")
-    nxt = next_step.steps_for(w)[1]
-    assert nxt.startswith("設計の担当に続けて頼む")   # 推論距離の担当をまだ起動していない（記録が無い）なら設計の担当へ
     d = brief.build("推論距離の担当", str(w), count=True)   # 起動を記録する
-    assert "## 3. 監査" in d and "## 5. 手当て" in d and "outline_review.md" in d and "資料の文" not in d
+    assert "## 3. 監査" in d and "## 5. 手当て" not in d and "outline_review.md" in d and "資料の文" not in d
+    assert "手当てはしない" in d
+    # 見本の手当ての節に無い枚（9）の穴：推論距離の担当は書くだけ。行き先は根の担当が決めるので、まだ ✘ にしない
+    rv = w / "outline_review.md"
+    rv.write_text("## 推論距離\n\n- [9] 「A ⇒ B」｜用語｜語｜補う前提：x｜使う所：9｜架け方：括弧\n", encoding="utf-8")
     nxt = next_step.steps_for(w)[1]
-    assert nxt.startswith("推論距離の担当に続けて頼む") and "推論距離の手当て" in nxt   # 手当ては推論距離の担当がそのまま入れる
+    assert nxt.startswith("根の担当1人を起動") and "AI の問い" in nxt
+    d = brief.build("根の担当", str(w), count=True)
+    assert "## 5. 手当てと穴の行き先" in d and "## AI の問い" in d
+    # 根を書いても、穴 [9] に行き先が無ければ ✘（根の担当に続けて頼む）
+    rv.write_text(rv.read_text(encoding="utf-8") + "\n## 根\n\n- なし（穴が1つ）\n", encoding="utf-8")
+    nxt = next_step.steps_for(w)[1]
+    assert nxt.startswith("根の担当に続けて頼む") and "AI の問い" in nxt
+    # 穴を AI の問いにすれば通り、制作へ
+    rv.write_text(rv.read_text(encoding="utf-8") + "\n## AI の問い\n\n- [9] 穴「A ⇒ B」｜根：なし｜引用：「x」｜問い：A からなぜ B なの？\n", encoding="utf-8")
+    assert next_step.steps_for(w)[1].startswith("制作の担当1人を起動")
 
 
 def test_term_order_net():

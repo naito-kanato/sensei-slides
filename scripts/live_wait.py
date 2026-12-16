@@ -47,13 +47,13 @@ def alive(port: int, work: Path) -> bool:
 
 
 def todo(work: Path) -> list:
-    """live.json のコメントのうち、まだ答えていないもの（答えが無い・答えたあとで文を直した）。
-    追加のコメント（#3-1）も1件に数える。[(番号, コメント, 追加のコメント か None)]。
+    """live.json のコメントのうち、次に答えるもの（答えが無い・答えたあとで文を直した。answers_add.pick の順：
+    読む人のコメントがあれば全部、なければ AI の問いを1件）。追加のコメント（#3-1）も1件に数える。[(番号, コメント, 追加のコメント か None)]。
     live.json か answers.json があるのに読めなければ livelib.Unreadable（空とみなすと、来ているコメントを見逃して待ち続ける）"""
     d = livelib.load_json(livelib.live_path(work))
     if not livelib.valid_export(d):
         return []
-    return answers_add.todo_entries(d["comments"], answers_add.load_answers(work))
+    return answers_add.pick(answers_add.todo_entries(d["comments"], answers_add.load_answers(work)))
 
 
 def entry_id(e) -> str:

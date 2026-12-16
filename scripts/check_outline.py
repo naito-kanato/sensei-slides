@@ -14,10 +14,11 @@
     書いてある。無ければ ✘（小さな依頼でも。聞いて書くまで先へ進まない）。丁寧さは、書いていなければ詳しさから（初学者 0・多少知っている 0・かなり知っている 1）。
     前の版の「初学者・多少知っている」は多少知っているとして読む
     （構成案のレビューの推論距離の監査が、これを前提にする。references/inference-distance.md）
-  推論距離の手当て：構成案のレビューの結果（outline.md と同じフォルダの outline_review.md）の
-    穴の行（「[番号] 「A ⇒ B」｜種類｜要否｜…」、穴1つに1行。要否は 筋・語・あと・像・深 のうち当たるもの全部）で、要1・要2・要4があるスライドと、要3が丁寧さより多いスライドが、
-    outline.md の「## 引っかかりへの手当て」に [番号] で全部載っている（採らなかったものも理由つきで載せる）。「深」と、要と深の両方の行（迷い）は数えない（迷いは一覧に出す）。
-    載っていなければ ✘。レビューの前（outline_review.md が無い）なら数えない
+  推論距離の行き先：構成案のレビューの結果（outline.md と同じフォルダの outline_review.md）の
+    穴の行（「[番号] 「A ⇒ B」｜種類｜要否｜…」、穴1つに1行。要否は 筋・語・あと・像・深 のうち当たるもの全部）で、要1・要2・要4があるスライドと、要3が丁寧さより多いスライドに、
+    行き先がある：outline.md の「## 引っかかりへの手当て」（根で閉じた・採らない）か、outline_review.md の「## AI の問い」か「## 設計に戻す穴」に [番号] で載っている。
+    「深」と、要と深の両方の行（迷い）は数えない（迷いは一覧に出す）。載っていなければ ✘。
+    レビューの前（outline_review.md が無い）・根の段の前（「## 根」が無い）なら数えない。AI の問いの行の形は precomments.lines_check
   照合できるのは、数えた結果と手当てが食い違っていないかまで。穴の数そのものは推論距離の担当の判断。
   話の筋・前の枚から：筋の表（状況・複雑化・問い・答え）と、構成の表の「前の枚から」（そして・しかし・だから）。story.py
   原稿：設計の担当が書く script.md。無い・短い枚・字数の外れ（目安は 発表時間×300字÷本文の枚数）・図の指し方・
@@ -120,6 +121,12 @@ def holes(review_text: str):
 HOLE_ANY = re.compile(r"^\s*[-*]?\s*\[\s*(\d+)\s*\]\s*「(.+?)」\s*｜\s*([^｜\r\n]+?)\s*｜\s*([^｜\r\n]+?)\s*｜([^\r\n]*)$", re.M)
 
 
+def returned_slides(review_text: str) -> set:
+    """「## 設計に戻す穴」の行の [番号]（✔ を付けた行も。節が2つでも全部）"""
+    return {int(n) for sec in re.findall(r"^##\s*設計に戻す穴\s*$(.*?)(?=^##\s|\Z)", review_text, re.S | re.M)
+            for n in re.findall(r"^\s*[-*]\s*(?:✔\s*)?\[\s*(\d+)\s*\]", sec, re.M)}
+
+
 NAMES_MAX = 2   # 1枚に新しく出る名前（要2）の数の目安（inference-distance.md 1節）
 
 
@@ -145,11 +152,13 @@ def hole_form(review_text: str, plan_text: str = ""):
     for n, _, _, need, _ in rows:
         if "要2" in labels(need) and not unsure(need):
             names[int(n)] = names.get(int(n), 0) + 1
-    many = sorted(n for n, c in names.items() if c > NAMES_MAX
-                  and not re.search(rf"\[{n}\][^\n]*理由[：:]\s*\S", review_text + "\n" + plan_text))   # その枚の手当ての行（設計メモ・構成案）か穴の行に理由があれば通す
+    back = returned_slides(review_text)
+    many = sorted(n for n, c in names.items() if c > NAMES_MAX and n not in back
+                  and not re.search(rf"\[{n}\][^\n]*理由[：:]\s*\S", review_text + "\n" + plan_text))   # その枚の手当ての行（設計メモ・構成案）か穴の行に理由があれば通す。設計に戻した枚は設計の担当が直す
     if many:
         res.append(("✘", "推論距離の名前の数", "知らない名前（語）が1枚に3つ以上ある枚：" + "・".join(f"{n}枚目（{names[n]}つ）" for n in many)
-                    + f"。1枚に新しく出る名前は{NAMES_MAX}個まで：枚を分けるか、前の枚で先に出す（どうしても要るなら、その枚の手当ての行に「理由：…」を書く）"))
+                    + f"。1枚に新しく出る名前は{NAMES_MAX}個まで：枚を分けるか、前の枚で先に出す（構成を変えるので、推論距離の担当は「設計に戻す穴」に `- [番号] 筋：名前が多い…` と書く。"
+                    "どうしても要るなら、その枚の手当ての行に「理由：…」を書く）"))
     return res
 
 
@@ -393,7 +402,7 @@ def reasoning(outline: Path, text: str, require_review: bool = False, small: boo
     rv = outline.with_name(REVIEW)
     if not rv.exists():
         if not require_review:   # 推論距離の担当が設計のあとに見る（next_step が起動を案内する）。抜けているのが見えるように1行出す
-            res.append(("・", "推論距離の手当て", f"まだ（設計のあとに推論距離の担当が {REVIEW} に書く。そのあと手当てを入れる）"))
+            res.append(("・", "推論距離の手当て", f"まだ（設計のあとに推論距離の担当が {REVIEW} に穴を書く。そのあと根の担当が根の手当てと穴の行き先）"))
             return res
         res.append(("✘", "推論距離の手当て", f"{REVIEW} が無い（{what}の推論距離の監査の結果をそのまま残す）"))
         return res
@@ -410,12 +419,21 @@ def reasoning(outline: Path, text: str, require_review: bool = False, small: boo
                     f"（{'・'.join(f'[{i}]' for i in need) or 'なし'}）を記録した。手当てはしない"))
         return res + root_care(rv_text, text, measure=True)
     res += root_care(rv_text, text)
-    missing = [i for i in need if i not in cared(text)]
+    if not re.search(r"^##\s*根\s*$", rv_text, re.M):   # 推論距離の担当は穴を書くだけ。行き先は根の担当が根のあとに決める
+        res.append(("・", "推論距離の手当て", f"まだ（根の担当が根をまとめて手当てしたあと、残りの穴を1つずつ AI の問い・設計に戻す・採らない に振り分ける）"))
+        return res
+    import precomments
+    res += precomments.lines_check(rv_text, precomments.script_texts(outline.parent))
+    asked = {q["slide"] for q in precomments.parse(rv_text)[0]}
+    back = returned_slides(rv_text)
+    missing = [i for i in need if i not in cared(text) | asked | back]
     if missing:
-        res.append(("✘", "推論距離の手当て", "「## 引っかかりへの手当て」に載っていないスライド：" + "・".join(f"[{i}]" for i in missing)
-                    + f"（筋・語・像がある、または あと が丁寧さ {lv} より多い。採るなら架け方を、採らないなら理由を書く。「深」は書かなくてよい）"))
+        res.append(("✘", "推論距離の手当て", "穴の行き先が無いスライド：" + "・".join(f"[{i}]" for i in missing)
+                    + f"（筋・語・像がある、または あと が丁寧さ {lv} より多い。穴を1つずつ：根で閉じたなら手当てに `- [番号] 穴 → 根R1 に置き換え`、"
+                    f"閉じなければ {REVIEW} の「## AI の問い」に問いを、話の筋が切れるなら「## 設計に戻す穴」へ。採らないなら手当てに理由つきで。「深」は書かなくてよい）"))
     else:
-        res.append(("✔", "推論距離の手当て", f"手当ての要る {len(need)} 枚（{'・'.join(f'[{i}]' for i in need) or 'なし'}）が全部載っている"))
+        res.append(("✔", "推論距離の手当て", f"穴の要る {len(need)} 枚（{'・'.join(f'[{i}]' for i in need) or 'なし'}）に行き先がある"
+                    "（根で閉じた・AI の問い・設計に戻す・採らない）"))
     doubt = sorted({i for i, hl in hs.items() if any(unsure(need) for _, _, need in hl)} - set(need) - cared(text))
     if doubt:
         res.append(("・", "推論距離の迷い", "要と深の両方が付いた穴のある枚：" + "・".join(f"[{i}]" for i in doubt)

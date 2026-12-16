@@ -71,7 +71,10 @@ def marks(p, **kw):
 @pytest.fixture
 def reviewed(outline, root):
     """見本の構成案と、構成案のレビューの結果（outline_review.md）を同じフォルダに写す。"""
-    shutil.copy2(root / "examples" / "zemi" / "outline_review.md", outline.with_name("outline_review.md"))
+    rv = outline.with_name("outline_review.md")
+    shutil.copy2(root / "examples" / "zemi" / "outline_review.md", rv)
+    # 根の担当まで済んだ回にする（見本のレビューは根の担当の前の版。見本の構成案は手当ての節で穴を閉じている）
+    rv.write_text(rv.read_text(encoding="utf-8") + "\n## 根\n- なし（見本）\n\n## AI の問い\n- なし（見本の手当てで閉じた）\n", encoding="utf-8")
     return outline
 
 

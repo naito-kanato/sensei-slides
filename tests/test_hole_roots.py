@@ -95,6 +95,9 @@ def test_root_worker_comes_after_the_audit(tmp_path):
     assert next_step.steps_for(w)[1].startswith("根の担当が書き終えるのを待つ")
     rv.write_text(base + "\n## 根\n- なし（穴が同じ像を通らない）\n", encoding="utf-8")
     nxt = next_step.steps_for(w)[1]
+    assert nxt.startswith("根の担当に続けて頼む") and "AI の問い" in nxt   # 根のあと、穴の行き先（AI の問いの節）まで書く
+    rv.write_text(base + "\n## 根\n- なし（穴が同じ像を通らない）\n\n## AI の問い\n- なし（見本の手当てで閉じた）\n", encoding="utf-8")
+    nxt = next_step.steps_for(w)[1]
     assert "根の担当" not in nxt and "制作の担当" in nxt
 
 

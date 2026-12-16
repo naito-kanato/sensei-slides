@@ -382,16 +382,18 @@ function repHtml(c,r,pick){const k=keyOf(c,r);
    ${r.quote?`<div class="q">${L.oq}${esc(r.quote.length>60?r.quote.slice(0,60)+'…':r.quote)}${L.cq}</div>`:''}${rgnHtml(r)}${r.knobs?`<div class="q">${esc(L.knobs)}${esc(r.knobs)}</div>`:''}
    <div class="t">${esc(r.comment)}</div>${stale(r)?`<div class="lost">${L.stale}</div>`:''}${loadOf(r,pick)}${ansHtml(r,k)}
    ${r.page?`<div class="pg">${L.page}</div>`:`<div class="acts"><button class="ed">${L.edit}</button></div>`}</div>`}
+/* AI の問い（根の担当が先に入れた事前のコメント。"by":"ai"、根の問いは "root":true）の印。paper-live-diagram の一覧と同じ言葉。読む人の文ではないので「直す」は出さない */
+const aiTag=c=>c.by==='ai'?`<span class="tag ai" title="${esc(L.ai_t)}">${esc(c.root?L.ai_root:L.ai_q)}</span>`:'';
 function renderList(){
   const L2=$('#cm-list'),all=IT,E=all.flatMap(ents);counts(E);
-  if(!all.length){L2.innerHTML=RO?`<p class="note">${esc(L.ro_write)}</p>`:'<p class="note">まだコメントはありません。「コメント」ボタン（C キー）でコメントモードにして、原稿の文章を選ぶか、スライドをドラッグで囲んでください。</p>';return;}
+  if(!all.length){L2.innerHTML=RO?`<p class="note">${esc(L.none_yet+L.ro_write)}</p>`:'<p class="note">まだコメントはありません。「コメント」ボタン（C キー）でコメントモードにして、原稿の文章を選ぶか、スライドをドラッグで囲んでください。</p>';return;}
   const pick=LIVE.on&&E.some(x=>todoOf(x)&&LIVE.working.has(x.id));   // AI がいま答えているコメント（追加のコメントも）がある
   L2.innerHTML=all.slice().sort((p,q)=>p.slide-q.slide||p.n-q.n).map(c=>`<div class="cm-item st-${stOf(c)}${c.id===selId?' sel':''}${RS(c).some(r=>r.id===selId)?' sub':''}${c.page?' page':''}" data-id="${c.id}" data-slide="${c.slide}">
-   <div class="k"><b>#${c.n}</b>　スライド ${c.slide}・${kindLabel(c)}${tagOf(c,pick)}</div>
+   <div class="k">${aiTag(c)}<b>#${c.n}</b>　スライド ${c.slide}・${kindLabel(c)}${tagOf(c,pick)}</div>
    ${c.kind!=='region'?`<div class="q">「${esc(c.quote.length>60?c.quote.slice(0,60)+'…':c.quote)}」</div>`:''}
    ${c.lost?'<div class="lost">原稿が変わって、選んだ文章が見つかりません</div>':''}
    <div class="t">${esc(c.comment)}</div>${stale(c)?`<div class="lost">${L.stale}</div>`:''}${loadOf(c,pick)}${ansHtml(c,keyOf(c))}
-   ${c.page?`<div class="pg">${L.page}</div>`:`<div class="acts"><button class="ed">${L.edit}</button></div>`}${RS(c).map(r=>repHtml(c,r,pick)).join('')}
+   ${c.page?`<div class="pg">${L.page}</div>`:aiTag(c)?'':`<div class="acts"><button class="ed">${L.edit}</button></div>`}${RS(c).map(r=>repHtml(c,r,pick)).join('')}
    <div class="more"><button class="rp-add" type="button" title="${esc(L.add_t)}">${esc(L.add)}</button></div></div>`).join('')||`<p class="note">${L.empty}</p>`;
   if(fxRO)L2.querySelectorAll('.fx').forEach(e=>fxRO.observe(e));
   mountJs(L2);
@@ -499,7 +501,7 @@ function stWord(c){const s=stOf(c);return s==='ans'?L.answered:s==='unread'?L.un
 function renderCtoc(){let last=0,h='';
   IT.slice().sort((p,q)=>p.slide-q.slide||p.n-q.n).forEach(c=>{
     if(c.slide!==last){last=c.slide;h+=`<a class="g${c.slide-1===cur?' cur':''}" data-s="${c.slide}" title="${esc(L.toc_g.replace('{n}',c.slide))}">${c.slide}</a>`}
-    h+=`<a class="c st-${stOf(c)}${c.id===selId?' sel':''}" data-id="${c.id}" title="${esc('#'+c.n+' · '+stWord(c)+' · '+(c.comment||''))}">#${c.n}</a>`
+    h+=`<a class="c st-${stOf(c)}${c.by==='ai'?' ai':''}${c.id===selId?' sel':''}" data-id="${c.id}" title="${esc('#'+c.n+' · '+stWord(c)+' · '+(c.comment||''))}">#${c.n}</a>`
       +RS(c).map(r=>`<a class="c r st-${stOf(r)}${r.id===selId?' sel':''}" data-id="${r.id}" title="${esc(keyOf(c,r)+' · '+stWord(r)+' · '+(r.comment||''))}">${keyOf(c,r)}</a>`).join('')});
   $('#ctoc').innerHTML=h||`<span class="none">${esc(L.empty)}</span>`;updateToc()}
 function updateToc(){const can=panelOpen()&&IT.length>0,on=can&&tocMode()==='c',sw=$('#toc-sw');

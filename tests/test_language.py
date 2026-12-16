@@ -158,8 +158,8 @@ def test_notes_page_script_still_parses_in_english(tmp_path):
     if not shutil.which("node"):
         pytest.skip("node が無い")
     items = [("Title", "Head", "", "Hello there."), ("Q", "Review Questions (1-1 to 1-3)", "", "")]
-    for lang in ("英語", None):
-        page = notes_html.build_html("Deck", items, ["", ""], [[], [("1-1", "What?")]], lang=lang)
+    for lang, mode in (("英語", ""), (None, ""), ("英語", "file"), (None, "file")):   # 英語の訳の ' が JS の文字列を壊さない（ファイルで書ける形も）
+        page = notes_html.build_html("Deck", items, ["", ""], [[], [("1-1", "What?")]], lang=lang, mode=mode)
         js = re.findall(r"<script>(.*?)</script>", page, re.S)[-1]
         f = tmp_path / "page.js"
         f.write_text(js, encoding="utf-8")

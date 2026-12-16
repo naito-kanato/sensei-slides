@@ -35,7 +35,7 @@ def finish(pptx, work, monkeypatch):
     pptx.with_name("01_生成AIは何をしているか_原稿.html").write_text(GOOD_HTML, encoding="utf-8")
     (work / "review.md").write_text("## 判定\n直してから渡す → 直した\n## 直した点\n- 1枚目の文字量\n", encoding="utf-8")
     rv = work / "memo_review.md"   # 根の担当の節（見本は根の段より前に作ったので無い）
-    rv.write_text(rv.read_text(encoding="utf-8") + "\n## 根\n- なし（穴が同じ像を通らない）\n", encoding="utf-8")
+    rv.write_text(rv.read_text(encoding="utf-8") + "\n## 根\n- なし（穴が同じ像を通らない）\n\n## AI の問い\n- なし（見本の手当てで閉じた）\n", encoding="utf-8")
     # 担当を起動した記録（brief.py が残す）。見本のファイルの日付が新しい（clone した直後など）と、記録の無い作業は ✘ になるため
     (work / budget.LOG).write_text("".join(json.dumps({"t": "", "ts": 0, "role": r, "part": ""}, ensure_ascii=False) + "\n"
                                            for r in ("設計の担当", "制作役", "仕上げ役")), encoding="utf-8")

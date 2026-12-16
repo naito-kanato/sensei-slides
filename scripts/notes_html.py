@@ -286,7 +286,7 @@ UI_EN = [
     ("placeholder=\"疑問点・コメント\"", "placeholder=\"Question or comment\""),
     ("<button class=\"del\">削除</button><span class=\"hint\">Ctrl+Enter で保存</span><button class=\"cancel\">取消</button><button class=\"ok\">保存</button>",
      "<button class=\"del\">Delete</button><span class=\"hint\">Ctrl+Enter to save</span><button class=\"cancel\">Cancel</button><button class=\"ok\">Save</button>"),
-    ("</span><b>コメント一覧</b>", "</span><b>Comments</b>"),
+    ("<div class=\"hd\"><b>コメント一覧</b>", "<div class=\"hd\"><b>Comments</b>"),
     ("title=\"JSON ファイルに書き出す（AI に渡す用）\"", "title=\"Export to a JSON file (to give to the AI)\""),
     (">文章でコピー</button>", ">Copy as text</button>"),
     ('title="AI の答えを、全部たたむ">全部たたむ</button>', 'title="Fold all AI answers">Fold all</button>'),
@@ -322,6 +322,7 @@ EMPTY_ANSWERS = '{"answers":[]}'
 WORDS_JA = {"answer": "答え", "unread": "未読", "none": "未回答", "all": "すべて", "fig": "図", "edit": "直す", "badge": "添削あり",
             "stale": "答えたあとでコメントを直した（次の「コメントの回答を再開して」で答え直す）",
             "page": "ページに入っている答え（このブラウザにはコメントが無い）", "empty": "当てはまるコメントはありません",
+            "ai_q": "AI の問い", "ai_root": "AI の問い・根", "ai_t": "AI が、聞き手がつまずきそうな所に先に入れた問い",
             "live": "● ライブ", "live_bad": "⚠ ライブ", "live_t": "ライブ中：コメントは自動で保存され、答えはこのまま出ます",
             "live_note": "ライブ中：コメントは自動で保存され（このページのフォルダの「コメント」の中）、AI の答えはこのページにそのまま出ます。",
             "live_down": "⚠ ライブが止まっています。コメントはこのブラウザに残ります。チャットに「コメントの回答を再開して」と送ってください。",
@@ -348,7 +349,7 @@ WORDS_JA = {"answer": "答え", "unread": "未読", "none": "未回答", "all": 
             "jsfig": "動かせる図", "js_wait": "確かめる前の図です（あとで直ることがあります）", "js_none": "（図は、まだ描けていません）",
             "js_play": "動かす・止める", "js_fail": "動かせる図が描けません", "js_sep": "、", "knobs": "そのときのつまみ：",
             "ro": "読むだけ", "ro_t": "このページは読むだけです（コメントと答えは見えます）。コメントを書くには、AI に「ライブで開いて」と頼んでください",
-            "ro_write": "このページは読むだけです。コメントを書くには、AI に「ライブで開いて」と頼んでください。",
+            "ro_write": "このページは読むだけです。コメントを書くには、AI に「ライブで開いて」と頼んでください。", "none_yet": "まだコメントはありません。",
             "ro_left": "このブラウザにだけ残っている前のコメントが {n} 件あります（前の版のページで書いたもの）。失わないよう、書き出して AI に渡すか、文章でコピーしてチャットに貼ってください。",
             "ro_export": "書き出し", "ro_copy": "文章でコピー", "ro_live": "ライブで開く",
             "ro_exported": "「{f}」を書き出しました（ダウンロードフォルダ）。AI に「コメントの回答を再開して」と伝えると、拾って答えます。",
@@ -374,6 +375,7 @@ WORDS_JA = {"answer": "答え", "unread": "未読", "none": "未回答", "all": 
 WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "All", "fig": "Figure", "edit": "Edit", "badge": "Feedback",
             "stale": "You edited this comment after it was answered (it is answered again next time)",
             "page": "Answer saved in the page (this browser has no copy of the comment)", "empty": "No matching comments",
+            "ai_q": "AI question", "ai_root": "AI question (root)", "ai_t": "A question the AI added in advance where listeners may get stuck",
             "live": "● Live", "live_bad": "⚠ Live", "live_t": "Live: comments are saved automatically, and answers appear here",
             "live_note": "Live: comments are saved automatically (in the \"comments\" folder next to this page), and the AI's answers appear on this page.",
             "live_down": "⚠ Live is stopped. Your comments stay in this browser. Send \"Resume answering comments\" in the chat.",
@@ -400,7 +402,7 @@ WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "A
             "jsfig": "Interactive figure", "js_wait": "Not checked yet (it may change)", "js_none": "(The figure cannot be drawn yet)",
             "js_play": "Play / pause", "js_fail": "Cannot draw the interactive figure", "js_sep": ", ", "knobs": "Sliders at the time: ",
             "ro": "Read only", "ro_t": "This page is read only (comments and answers are shown). To write comments, ask the AI to \"open it live\"",
-            "ro_write": "This page is read only. To write comments, ask the AI to \"open it live\".",
+            "ro_write": "This page is read only. To write comments, ask the AI to \"open it live\".", "none_yet": "No comments yet. ",
             "ro_left": "{n} earlier comments are only in this browser (written on an older version of the page). So they are not lost, export them for the AI, or copy them as text and paste them into the chat.",
             "ro_export": "Export", "ro_copy": "Copy as text", "ro_live": "Open live",
             "ro_exported": "Exported \"{f}\" (Downloads folder). Send \"Resume answering comments\" in the chat, and the AI picks them up.",
@@ -520,7 +522,7 @@ def page_store(pptx, out) -> Path:
     return store
 
 
-def carried_answers(pptx, out):
+def carried_answers(pptx, out, items=None, deck=""):
     """(件数, 答えの欄の JSON)：前のページに入っていた答えと、置き場（コメント/<名前>/）の answers.json（あればこちらが先）、
     置き場のコメント（ライブで書いた分。無ければ前のページに入っていた分）。件数は答えとコメントを足した数（0 なら空の欄）。
     作り直しても答えが消えない（ブラウザのコメントは、ページの題が同じなのでそのまま残る）。"""
@@ -528,6 +530,10 @@ def carried_answers(pptx, out):
     import livelib
     prev = answers_add.read_page_answers(out)
     w = page_store(pptx, out)
+    if items is not None:   # 根の担当が書いた AI の問い（レビューの「## AI の問い」）を、まだ入っていなければ置き場に足す
+        import precomments
+        for m in precomments.for_page(pptx, out, w, [format_notes(t[3]) for t in items], deck):
+            print(m)
     qa, stored, cs = w, {}, None
     try:
         stored = answers_add.load_answers(w)
@@ -581,7 +587,7 @@ def main():
     deck_title = prs.core_properties.title or items[0][0] or stem
     save, cid = save_setting(pptx), course_id(pptx)
     lang = language.name_of_code(prs.core_properties.language)   # zemi.Deck が書いた言語の印（無ければ日本語）
-    answers = carried_answers(pptx, out)
+    answers = carried_answers(pptx, out, items, deck_title)
     pid = page_mark(pptx, out)
     mode = {"live": "", "file": livelib.FILE_MODE}[a.mode] if a.mode else livelib.page_mode(out)
     store = livelib.store_dir(out).relative_to(out.parent).as_posix()    # 置き場の場所（ページからの相対。ファイルで書ける形が示す）

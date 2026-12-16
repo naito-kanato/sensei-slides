@@ -307,6 +307,12 @@ def check(pptx: Path, work: Path | None, record: bool = True):
         store = (livelib.qa_work(work) if work and not qa else livelib.store_dir(html)) / "answers.json"
         if store.exists():
             res += answer_checks(store.parent, html)
+        if work and not qa:   # 根の担当が書いた AI の問い（precomments.py）：notes_html.py が置き場に入れたか
+            import precomments
+            gone = precomments.missing_in_store(work, store.parent)
+            if gone:
+                res.append(("✘", "AI の問い", f"置き場に入っていない問い {len(gone)} 件（{'・'.join(gone[:6])}）。notes_html.py の出力の ✘ を直して"
+                            "（多くは引用がページの原稿に無い：レビューの「## AI の問い」の引用を、その枚の原稿の語句に）、notes_html.py を走らせ直す"))
 
     # 5. 完成後のレビュー（担当2人の回＝講座・発表は省く。検査のスクリプトで代える。質問回答のデッキだけ要る）
     review = work / "review.md" if work else None

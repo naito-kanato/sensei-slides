@@ -881,31 +881,59 @@ def test_first_save_shows_the_guide_then_opens_the_picker_in_downloads(tmp_path)
     pid = "00ff00ff12345678"
     html = tmp_path / "01_題_原稿.html"
     page = nh.build_html(DECK, ITEMS, ["", "", ""], page_id=pid, mode="file", dl=livelib.make_dl_base(html.name, pid))
+    # 待ちは時間でなく「そうなった印」で（案内が出た・ウィンドウを開いた・ファイルが書けた）。画面なしの virtual time では
+    # IndexedDB の書きこみが進まずに予算が尽き、結果が返らないことがあった（いつも飛ばされていた）
     test = """<script>(async()=>{const sleep=t=>new Promise(r=>setTimeout(r,t)),log={},files={},picks=[];
+  const until=async(f,ms=8000)=>{const t0=Date.now();while(!f()&&Date.now()-t0<ms)await sleep(25);return f()};
   const dir={kind:'directory',name:'sensei-slides-comments',queryPermission:async()=>'granted',requestPermission:async()=>'granted',
     getFileHandle:async(n,o)=>{if(!(n in files)&&!(o&&o.create))throw new DOMException('x','NotFoundError');
       return{getFile:async()=>({lastModified:1,text:async()=>files[n]}),createWritable:async()=>{let b='';return{write:async s=>{b+=s},close:async()=>{files[n]=b}}}}}};
   window.showDirectoryPicker=async o=>{picks.push(o&&o.startIn);return dir};
   const shown=()=>!!document.querySelector('#fs-guide:not([hidden])');
   await sleep(300);log.on_open=shown();
-  C.push(%s);save();await sleep(300);log.after_first_save=shown();log.picks_before_ok=picks.length;
-  document.querySelector('#fs-guide .ok').click();await sleep(500);log.picks=picks;log.files=Object.keys(files);
-  C.push(%s);save();await sleep(500);log.after_second_save=shown();log.picks_after_second=picks.length;
+  C.push(%s);save();log.after_first_save=await until(shown);log.picks_before_ok=picks.length;
+  document.querySelector('#fs-guide .ok').click();await until(()=>Object.keys(files).length>0);log.picks=picks;log.files=Object.keys(files);
+  const first=files[Object.keys(files)[0]];
+  C.push(%s);save();await until(()=>files[Object.keys(files)[0]]!==first);log.after_second_save=shown();log.picks_after_second=picks.length;
   log.written=JSON.parse(files[Object.keys(files)[0]]||'{}').comments.length;
   const R=document.createElement('pre');R.id='T';R.textContent=JSON.stringify(log);document.body.appendChild(R)})()</script>""" % (
         json.dumps(comment(1)), json.dumps(comment(2, text="もう1件")))
     html.write_text(page.replace("</body>", test + "</body>"), encoding="utf-8")
-    with tempfile.TemporaryDirectory() as td:
-        r = subprocess.run([exes[0], "--headless=new", "--disable-gpu", "--no-first-run", "--user-data-dir=" + td,
-                            "--virtual-time-budget=8000", "--dump-dom", html.as_uri()], capture_output=True, timeout=120)
-    m = re.search(r'<pre id="T">(.*?)</pre>', r.stdout.decode("utf-8", "replace"))
-    if not m:
+    got = run_marked_page(html, exes[0])
+    if got is None:
         pytest.skip("ブラウザが結果を返さなかった")
-    log = json.loads(m.group(1).replace("&quot;", '"'))
+    log = json.loads(got)
     assert log["on_open"] is False and log["after_first_save"] is True and log["picks_before_ok"] == 0
     assert log["picks"] == ["downloads"] and log["files"] == [livelib.make_dl_base(html.name, pid) + ".comments.json"]
     assert log["after_second_save"] is False and log["picks_after_second"] == 1 and log["written"] == 2
 
+
+
+def run_marked_page(html, exe):
+    """ページを本物のブラウザで開き、ページの試しの JS が書く <pre id="T"> の中身を返す（返らなければ None）。
+    Playwright があれば実時間で印を待つ（virtual time では IndexedDB の書きこみが進まず、印が出ないことがあった）。無ければ画面なしの Edge・Chrome"""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        sync_playwright = None
+    if sync_playwright is not None:
+        try:
+            with sync_playwright() as p:
+                b = p.chromium.launch()
+                try:
+                    pg = b.new_page()
+                    pg.goto(html.as_uri())
+                    pg.wait_for_selector("#T", state="attached", timeout=30000)
+                    return pg.inner_text("#T")
+                finally:
+                    b.close()
+        except Exception:   # noqa: BLE001（Chromium が入っていない・待ちが切れた：下の画面なしのブラウザで試す）
+            pass
+    with tempfile.TemporaryDirectory() as td:
+        r = subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-first-run", "--user-data-dir=" + td,
+                            "--virtual-time-budget=8000", "--dump-dom", html.as_uri()], capture_output=True, timeout=120)
+    m = re.search(r'<pre id="T">(.*?)</pre>', r.stdout.decode("utf-8", "replace"))
+    return m.group(1).replace("&quot;", '"') if m else None
 
 
 TAP_JS = """<script>(async()=>{const sleep=t=>new Promise(r=>setTimeout(r,t)),log={},P='%(pop)s';

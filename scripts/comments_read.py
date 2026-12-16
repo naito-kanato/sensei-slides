@@ -214,7 +214,7 @@ def main():
     cm = data.get("comments", [])
     pptx, pdf = deck_paths(data, a.deck)
     out = Path(a.out) if a.out else jp.with_name(jp.stem + "_切り抜き")
-    done_n, answers, work = 0, {}, None
+    done_n, answers, work, later = 0, {}, None, 0
     if a.out:   # コメントの置き場（コメント/<名前>/comments）：書き出しを写し、答え済みを省く
         import answers_add
         import livelib
@@ -228,9 +228,14 @@ def main():
         except livelib.Unreadable as e:   # 空とみなすと、答え済みも「まだ」に見える
             sys.exit(f"✘ 答え（{answers_add.STORE}）が読めない：{e}\n"
                      "  同期の途中なら終わってから、壊れていれば前の版（同期の履歴・衝突でできた写し）に戻してから、もう一度")
-        if answers and not a.all:
+        if not a.all:
             left = answers_add.unanswered(cm, answers)
             done_n, cm = len(cm) - len(left), left
+            # 順番：読む人のコメントがあれば全部（先に）、なければ AI の問いを1件（根の問いが先。answers_add.pick）
+            got = answers_add.pick(answers_add.todo_entries(cm, answers))
+            keep = {id(c) for _, c, _ in got}
+            later = sum(1 for _, c, r in answers_add.todo_entries(cm, answers) if r is None and answers_add.is_ai(c) and id(c) not in keep)
+            cm = [c for c in cm if id(c) in keep]
 
     def own_todo(c):   # もとのコメントそのものに、まだ答えていない（追加のコメントだけが残っているときは、切り抜きを作らない）
         return not done(c, answers)
@@ -257,8 +262,11 @@ def main():
         import answers_add
         print(f"答え済みの {done_n} 件は省いた（全部見るなら --all）。出すのは、まだ答えていない {len(cm)} 件"
               f"（{'・'.join(answers_add.todo_labels(cm, answers))}）")
+    if later:
+        print(f"AI の問いはあと {later} 件（1件ずつ出す。答えを入れて、もう一度走らせると次が出る。読む人のコメントが来れば、そちらが先）")
     if a.out and not cm:
         print("まだ答えていないコメントはありません")
+    rootn = {c.get("rid"): f"#{c.get('n')}" for c in data.get("comments", []) if isinstance(c, dict) and c.get("root")}
     last = None
     for c in sorted(cm, key=lambda c: (c["slide"], c["n"])):
         s = c["slide"]
@@ -266,11 +274,12 @@ def main():
             title, heading, band, _ = info.get(s, ("", "", "", ""))
             print(f"\n## スライド {s}　●{heading or title}" + (f"　［青帯］{band}" if band else ""))
             last = s
+        by = ("【AI の事前のコメント・根の問い】" if c.get("root") else "【AI の事前のコメント】") if answers_add_is_ai(c) else ""
         if c["kind"] == "answer":
             print(f"- #{c['n']} 【{c['q']} への答え】問題：{c.get('quote', '')}")
         elif c["kind"] == "text":
             pre, suf = c.get("prefix", "")[-25:], c.get("suffix", "")[:25]
-            print(f"- #{c['n']} 原稿：…{pre}【{c['quote']}】{suf}…".replace("\n", " / "))
+            print(f"- #{c['n']}{by} 原稿：…{pre}【{c['quote']}】{suf}…".replace("\n", " / "))
         else:
             x, y, w, h = c["rect"]
             where = f"左{x:.0%}・上{y:.0%}・幅{w:.0%}・高さ{h:.0%}"
@@ -282,6 +291,13 @@ def main():
             else:
                 print(f"- #{c['n']} スライドの範囲（{where}）※PDFがないので切り抜きなし")
         print(("  答え：" if c["kind"] == "answer" else "  コメント：") + c["comment"].replace("\n", "\n  　　　　　"))
+        if by and not done(c, answers):   # AI の問い：答えの材料（根の言葉で答える。answer-deck.md「AI の問いに答える」）
+            if c.get("root"):
+                print(f"  根のメモ：{c.get('rid', '')} {c.get('name', '')}｜芯：「{c.get('core', '')}」"
+                      "（この根の言葉で、根を置いた枚より深く答える。最後の行に ※出典）")
+            else:
+                print(f"  穴のメモ：「{c.get('hole', '')}」｜補う前提：{c.get('gap', '')}"
+                      + (f"｜根：{c['rid']}（根の芯の言葉で答え、根の問い {rootn.get(c['rid'], '')} の答えを番号で指す）" if c.get("rid") else "｜根：なし"))
         reps = [r for r in c.get("replies") or [] if isinstance(r, dict)]
         if c.get("id") in answers:
             print("  ※答えたあとでコメントを直した（answers_add.py --replace で答え直す）"
@@ -293,6 +309,11 @@ def main():
     if tmp:
         import shutil
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def answers_add_is_ai(c):
+    import answers_add
+    return answers_add.is_ai(c)
 
 
 def answer_text(a, head=0):

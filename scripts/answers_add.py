@@ -135,6 +135,21 @@ def todo_entries(comments: list, answers: dict) -> list:
     return out
 
 
+def is_ai(c: dict) -> bool:
+    """AI の問い（根の担当が書き、precomments.py が入れた事前のコメント。"by": "ai"）か"""
+    return isinstance(c, dict) and c.get("by") == "ai"
+
+
+def pick(entries: list) -> list:
+    """次に答えるもの（todo_entries の一部）：読む人のコメント（追加のコメントも）があれば、それを全部（先に）。
+    なければ AI の問いを1件だけ（根の問いが先、あとは番号の順。葉の答えが根の答えを #番号 で引けるように）。
+    1件ずつ答えて入れると、そのあいだに届いた読む人のコメントが、次の待ちで先に拾われる（paper-live-diagram の livelib.pick と同じ順）"""
+    user = [e for e in entries if e[2] is not None or not is_ai(e[1])]
+    if user:
+        return user
+    return sorted(entries, key=lambda e: (not e[1].get("root"), e[1].get("n") or 0))[:1]
+
+
 def unanswered(comments: list, answers: dict) -> list:
     """まだ答えていないものを持つコメント（もとのコメントか、その追加のコメントのどれか）。"""
     ids = {id(c) for _, c, _ in todo_entries(comments, answers)}

@@ -115,11 +115,12 @@ def leave_outline(work: Path) -> bool:
 
 
 RETURN_HEAD = "## 設計に戻す穴"
+ROOT_ITEMS = ("推論距離の根", "推論距離の手当て", "AI の問い")   # 根の担当が直す検査の項目（設計に戻した回でも、この ✘ は根の担当へ）
 
 
 def returned_holes(review: Path, plan: Path, pending: bool = True) -> list:
     """推論距離の担当が {review} の「## 設計に戻す穴」に書いた行（pending なら、設計の担当がまだ ✔ を付けていない行だけ）。
-    更新時刻では決めない（推論距離の担当は、穴を書いたあとに自分の手当てで設計メモを書き換えるので、時刻では直したかどうか分からない）。"""
+    更新時刻では決めない（根の担当は、穴のあとに根の手当てで設計メモを書き換えるので、時刻では直したかどうか分からない）。"""
     if not review.exists():
         return []
     t = review.read_text(encoding="utf-8")
@@ -178,13 +179,14 @@ def standard_steps(work: Path, kind: str):
     holes = returned_holes(review, plan)
     if bad or todo:
         # 穴を設計の担当に戻した回は、直しで出た ✘ も設計の担当へ（推論距離の担当に行くと、設計の担当の直しを知らずに直す）
-        if review.exists() and "根の担当" in launched and not (work / "build.py").exists() and not returned_holes(review, plan, pending=False):
+        root_only = bad and not todo and all(x.startswith(ROOT_ITEMS) for x in bad)   # 根の担当が書いた所（根・穴の行き先・AI の問い）だけの ✘
+        if review.exists() and "根の担当" in launched and not (work / "build.py").exists() and (root_only or not returned_holes(review, plan, pending=False)):
             return out, ("根の担当に続けて頼む（【続けて頼む】。新しく起動しない）：" + "；".join(bad[:3])
-                         + "（根の手当ては `guide.py inference-distance 5`。青帯・話の筋を変えないと直らないものだけは、設計の担当に【続けて頼む】）")
+                         + "（根の手当てと穴の行き先は `guide.py inference-distance 5`。青帯・話の筋を変えないと直らないものだけは、設計の担当に【続けて頼む】）")
         if review.exists() and "推論距離の担当" in launched and not (work / "build.py").exists() and not returned_holes(review, plan, pending=False):
-            # 推論距離の担当が手当てまで入れる（設計の担当の長い会話を読み直さない）。手当てで出た ✘ もこの担当が直す
+            # 推論距離の担当は穴の行を書くだけ（手当ては根の担当）。穴の行の形の ✘ はこの担当が直す
             return out, ("推論距離の担当に続けて頼む（【続けて頼む】。新しく起動しない）：" + "；".join(bad[:3])
-                         + "（手当ては `guide.py inference-distance 5`。青帯・話の筋を変えないと直らない筋の穴だけは、設計の担当に【続けて頼む】）")
+                         + "（穴の行の形は `guide.py inference-distance 4`。青帯・話の筋を変えないと直らない筋の穴だけは、設計の担当に【続けて頼む】）")
         return out, (again + "：" + "；".join(bad[:3])
                      + (f"。確認がまだの事実 {len(todo)} 行をその場で確かめる" if todo else ""))
     build = work / "build.py"
@@ -192,22 +194,23 @@ def standard_steps(work: Path, kind: str):
         add(False, "設計に戻す穴", f"{len(holes)} 件")
         return out, (f"{again}：{review.name} の「{RETURN_HEAD[3:]}」の {len(holes)} 件を埋める"
                      "（事実が要る穴は確かめて3節の行に足し、筋の穴は青帯・筋を直す）。埋めた行は頭を「- ✔ 」に書き換える。直したら検査の ✘ 0 まで")
-    # 推論距離（スキルの要）：設計の担当とは別の目で推論距離を見て、手当てまで入れる小さな担当（会話が短いので、設計の担当に続けて頼むより安い）
+    # 推論距離（スキルの要）：設計の担当とは別の目で推論距離を見て、穴を書く小さな担当（手当ては次の根の担当）（会話が短いので、設計の担当に続けて頼むより安い）
     if not build.exists():
         (has_review, _, _), (has_roots, _, _) = distance_stages(work, kind)   # 渡す前の確認（check_done）と同じ定義
         add(has_review, "推論距離", "" if has_review else "まだ")
         if not has_review:
             if "推論距離の担当" in launched:
                 return out, "推論距離の担当が書き終えるのを待つ（終わりの知らせを待つ）"
-            return out, (f"推論距離の担当1人を起動（`brief.py 推論距離の担当 {w}`）。設計の担当とは別の目で推論距離を見て {review.name} に書き、"
-                         "手当てまで入れる。戻ったら、その返答の最後の「次：」の行のとおりに（無ければ next_step をもう一度）")
+            return out, (f"推論距離の担当1人を起動（`brief.py 推論距離の担当 {w}`）。設計の担当とは別の目で推論距離を見て、穴を {review.name} に書く"
+                         "（手当てはしない。話の筋が切れる穴は「設計に戻す穴」へ）。戻ったら、その返答の最後の「次：」の行のとおりに（無ければ next_step をもう一度）")
         # 根（inference-distance 3a節）：穴を書いた担当とは別の目で、穴の行だけを眺めてまとめる（本文を読んだ目は、本文の説明の水準を説明済みとみなして根が浅くなる）
         add(has_roots, "推論距離の根", "" if has_roots else "まだ")
         if not has_roots:
             if "根の担当" in launched:
                 return out, "根の担当が書き終えるのを待つ（終わりの知らせを待つ）"
             return out, (f"根の担当1人を起動（`brief.py 根の担当 {w}`）。推論距離の穴の行だけを本文を読まずに眺めて根をまとめ（{review.name} の「## 根」）、"
-                         "根の手当てまで入れる。戻ったら、その返答の最後の「次：」の行のとおりに（無ければ next_step をもう一度）")
+                         "根の手当てを入れ、残りの穴を1つずつ行き先（根で閉じた・AI の問い・設計に戻す）に振り分ける。"
+                         "戻ったら、その返答の最後の「次：」の行のとおりに（無ければ next_step をもう一度）")
     pptx = find_pptx(work) if build.exists() else None
     import language
     html = language.sibling(pptx, "slides", "script") if pptx else None
@@ -243,10 +246,28 @@ def deck_answers_chosen(work: Path) -> bool:
     return answer_mode(work) == "deck"
 
 
+def ai_questions(work: Path) -> int:
+    """根の担当が書いた AI の問い（レビューの「## AI の問い」）の数"""
+    import precomments
+    rv = precomments.review_of(work)
+    return len(precomments.parse(rv.read_text(encoding="utf-8"))[0]) if rv else 0
+
+
 def handoff_text(work: Path) -> str:
     """1回（発表・講座の回）を渡すときの、メインの手順と一言（references/answer-deck.md「渡すとき」）。既定はライブ"""
     work = Path(work)
     w = _shown(work)
+    n_ai = ai_questions(work)
+    if n_ai:   # AI の問いは渡したあとで答える：コメントを待たずに回答の担当を起こす（paper-live-diagram と同じ）
+        start = (live_start_text(w) if answer_mode(work) == "live" else
+                 f"回答の担当1人を起動（`brief.py 回答の担当 {w}` の1行の下に「ファイルで書ける形：自分で待って答える。待つ：30分」）。"
+                 "担当が `live_wait.py` で AI の問いに1件ずつ答え、そのあとコメントを待つ")
+        return (_handoff(work, w) + f"。AI の問いが {n_ai} 件入っている：一言に「聞き手がつまずきそうな所に AI の問いを {n_ai} 件入れてあり、これから順に答えます。"
+                "コメントを書けば、そちらに先に答えます」を足し、伝えたら、コメントを待たずに " + start)
+    return _handoff(work, w)
+
+
+def _handoff(work: Path, w: str) -> str:
     course = bool(re.search(r"_\d{2}$", work.name))
     nxt_round = "次の回は、新しい会話で『次の回を作って』。" if course else ""
     if answer_mode(work) != "live":

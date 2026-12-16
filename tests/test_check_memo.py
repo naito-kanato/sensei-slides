@@ -73,7 +73,10 @@ def test_vague_source_blocks(memo):
 @pytest.fixture
 def reviewed_memo(memo, root):
     """見本の設計メモと、設計メモのレビューの結果（memo_review.md）を同じフォルダに写す。"""
-    shutil.copy2(root / "examples" / "course" / "_work" / "AI活用講座_01" / "memo_review.md", memo.with_name("memo_review.md"))
+    rv = memo.with_name("memo_review.md")
+    shutil.copy2(root / "examples" / "course" / "_work" / "AI活用講座_01" / "memo_review.md", rv)
+    # 根の担当まで済んだ回にする（見本のレビューは根の担当の前の版。見本の設計メモは手当ての節で穴を閉じている）
+    rv.write_text(rv.read_text(encoding="utf-8") + "\n## 根\n- なし（見本）\n\n## AI の問い\n- なし（見本の手当てで閉じた）\n", encoding="utf-8")
     return memo
 
 
@@ -101,7 +104,8 @@ def test_course_default_level_is_zero(memo):
     memo.write_text(s, encoding="utf-8")
     memo.with_name("memo_review.md").write_text(
         "[2] 「前提 ⇒ 結論」｜論拠｜要｜補う前提：なぜそうなるか｜使う所：2｜架け方：原稿で1文\n"
-        "[3] 「図 ⇒ 結論」｜根拠｜深｜補う前提：出典｜使う所：なし｜架け方：※で出典\n", encoding="utf-8")
+        "[3] 「図 ⇒ 結論」｜根拠｜深｜補う前提：出典｜使う所：なし｜架け方：※で出典\n"
+        "\n## 根\n- なし（試し）\n\n## AI の問い\n- なし（試し）\n", encoding="utf-8")
     res = cm.check(memo)
     assert marks(res)["推論距離の手当て"] == "✘"
     msg = next(msg for _, item, msg in res if item == "推論距離の手当て")
