@@ -146,7 +146,7 @@ def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="動かせる図（ans/名前.js）を画面なしのブラウザで描いて確かめる")
-    ap.add_argument("work", help="<回の作業フォルダ>/質問回答（回の作業フォルダでもよい）")
+    ap.add_argument("work", help="コメントの置き場（コメント/<ページの名前>。回の作業フォルダでもよい）")
     ap.add_argument("names", nargs="*", help="ans/<名前>.js の <名前>（省くと ans/*.js を全部）")
     a = ap.parse_args(argv)
     work = livelib.qa_work(Path(a.work))

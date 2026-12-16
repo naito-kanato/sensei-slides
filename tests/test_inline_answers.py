@@ -135,7 +135,7 @@ def test_rebuilding_the_page_keeps_the_answers(tmp_path, monkeypatch):
     # 作業フォルダが見つからなくても、前のページの答えを引き継ぐ
     monkeypatch.setattr(cd, "find_work", lambda p: None)
     n, block = nh.carried_answers(html.with_name("01_題_スライド.pptx"), html)
-    assert n == 1 and "c1" in block
+    assert n == 2 and "c1" in block     # 答え1件と、コメントの写し1件（ファイルで開いても全部見える）
     page = nh.build_html("第1回 題", ITEMS, ["", "", ""], answers=block)
     html.write_text(page, encoding="utf-8")
     assert set(page_answers(html)) == {"c1"}
@@ -143,7 +143,7 @@ def test_rebuilding_the_page_keeps_the_answers(tmp_path, monkeypatch):
     monkeypatch.setattr(cd, "find_work", lambda p: w.parent)
     html.write_text(nh.build_html("第1回 題", ITEMS, ["", "", ""]), encoding="utf-8")   # 答えの欄が空のページ
     n, block = nh.carried_answers(html.with_name("01_題_スライド.pptx"), html)
-    assert n == 1 and "c1" in block
+    assert n == 2 and "c1" in block     # 答え1件と、コメントの写し1件（ファイルで開いても全部見える）
 
 
 def test_page_has_the_sidebar_parts_and_english_words():

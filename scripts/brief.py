@@ -32,7 +32,7 @@ if hasattr(sys.stdout, "reconfigure"):
 SKILL = Path(__file__).resolve().parents[1]
 BRIEFS = SKILL / "assets" / "briefs"
 NO_WORK = ("地図の担当",)
-FIRST_ROLES = ("設計の担当", "回答の担当")   # 作業フォルダがまだ無くても起動できる担当（回答の担当は <回の作業フォルダ>/質問回答 を作る）
+FIRST_ROLES = ("設計の担当", "回答の担当")   # 作業フォルダがまだ無くても起動できる担当（回答の担当は <回の作業フォルダ>/質問回答 を作る。回数の記録の置き場）
 QA_DIR = "質問回答"   # 質問回答のデッキの作業フォルダ：<回の作業フォルダ>/質問回答（references/answer-deck.md）
 SPLIT_AT = 8   # カードがこの枚数以上なら、制作役（質問回答のデッキ）を前半と後半の2人に分ける（1つの会話が長くなると、呼び出しごとに読み直す量が増える）
 
@@ -161,6 +161,9 @@ def build(role: str, target: str, kind: str | None = None, n: str = "1", note: s
             msg = msg or budget.check_role(work, role, part, over)
             if msg:
                 raise SystemExit(msg)
+        if role == "回答の担当":   # 回答の担当の {work} はコメントの置き場（コメント/<ページの名前>/。livelib.qa_work。回数の記録は 質問回答/ のまま）
+            import livelib
+            work = livelib.qa_work(work)
         work = Path(rel(work))
     plan_name = "answers.md" if qa else "memo.md" if k == "講座" else "outline.md"
     review_name = "memo_review.md" if k == "講座" else "outline_review.md"

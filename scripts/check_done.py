@@ -23,7 +23,7 @@
   3c. 原稿の色（check_colors.py）：原稿が「赤い棒」「blue line」のように言う色が、その枚の図・図形（画像の画素と図形の塗り・線。
       文字の色は数えない）に無ければ △（原稿の色を画面に合わせるか、図の色を直す）
   4. 原稿のページ：<資料名>_原稿.html が pptx と同じフォルダにあり、pptx より新しく、notes_html.py で作ってある（コメント機能つき）。
-     コメントへの答え（質問回答/answers.json）が全部ページに入っていて、動かせる図は jsfig_check.py で確かめてある
+     コメントへの答え（コメントの置き場 コメント/<ページの名前>/answers.json）が全部ページに入っていて、動かせる図は jsfig_check.py で確かめてある
   5. 完成後のレビュー：<work>/review.md に、判定と直した点が書いてある
   5a. レビューを別の担当がしたか：outline_review.md・memo_review.md・review.md があれば、AI の道具の会話の記録で、
       サブエージェントが outline.md・memo.md・スライドの画像を開いた跡があるか（review_record.py）。記録はあるのに跡が無ければ ✘
@@ -303,8 +303,9 @@ def check(pptx: Path, work: Path | None, record: bool = True):
     else:
         res.append(("✔", "原稿のページ", html.name))
         # コメントへの答え（answers_add.py が入れた分）：作り直しで落ちていないか
-        store = (work / "質問回答" / "answers.json") if work and not qa else None
-        if store and store.exists():
+        import livelib   # コメントの置き場（ページと同じフォルダの コメント/<名前>/。前の置き場 質問回答/ にあれば写してから）
+        store = (livelib.qa_work(work) if work and not qa else livelib.store_dir(html)) / "answers.json"
+        if store.exists():
             res += answer_checks(store.parent, html)
 
     # 5. 完成後のレビュー（担当2人の回＝講座・発表は省く。検査のスクリプトで代える。質問回答のデッキだけ要る）

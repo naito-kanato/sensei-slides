@@ -1,16 +1,18 @@
 """原稿HTMLで書き出したコメント（<資料名>_コメント.json）を、回答づくりの作業リストにする。
 
-    python comments_read.py --find                                   # *_コメント*.json の候補を新しい順に表示（移さない）
+    python comments_read.py --find                                   # *_コメント*.json とライブのコメント（コメント/*/comments/live.json）の候補を新しい順に（移さない）
     python comments_read.py --collect GA                             # 講座ID GA のコメントを、ダウンロードから保存先へまとめて移す
     （JSON を指定して読むと、ダウンロードフォルダにある同じ講座IDのコメントを全部、その講座の README の保存先へ移してから読む）
-    python comments_read.py "<資料名>_コメント.json" --out <work>/comments
+    python comments_read.py "<資料名>_コメント.json" --out <置き場>/comments
     python comments_read.py <json> --deck "<資料名>_スライド.pptx" --out <dir>   # デッキの場所を指定
-    python comments_read.py <json> --out <回の作業フォルダ>/質問回答/comments --all   # 答え済みのコメントも全部出す
-    python comments_read.py <work>/質問回答/comments/live.json --out <work>/質問回答/comments --no-move
+    python comments_read.py <json> --out <置き場>/comments --all              # 答え済みのコメントも全部出す
+    python comments_read.py <置き場>/comments/live.json --out <置き場>/comments --no-move
                                                                      # ライブのコメント（live_wait.py がこの形で呼ぶ。ダウンロードのファイルは移さない）
 
+- <置き場> はコメントの置き場（原稿のページと同じフォルダの コメント/<ページの名前>/。livelib.store_dir）
 - --out を指定すると、読んだ書き出しを <out>/comments.json に写す（answers_add.py が読む）。
-  <out> の1つ上に answers.json（答え済み）があれば、まだ答えていないコメント（新しい・答えたあとで直された）だけを出す
+  <out> の1つ上に answers.json（答え済み）があれば、まだ答えていないコメント（新しい・答えたあとで直された）だけを出す。
+  --out <回の作業フォルダ>/質問回答/comments（前の置き場）を渡しても、新しい置き場の comments に読み替える（livelib.qa_work）
 
 - デッキ（pptx と PDF）は JSON に記録された原稿HTMLの場所から探す（<資料名>_原稿.html → <資料名>_スライド.pptx / .pdf）
 - スライドの範囲へのコメントは、PDF からその範囲を少し広めに切り抜き、囲んだ範囲に赤枠を描いて
@@ -107,14 +109,19 @@ def collect(cid):
 
 def find_recent(n=8):
     """ダウンロードフォルダと、いまのフォルダ以下（_work を除く）のコメントJSONを新しい順に表示する（移さない）"""
-    dl = Path.home() / "Downloads"
+    import livelib
+    dl = livelib.downloads_dir()
     files = set(dl.glob("*_コメント*.json")) | set(dl.glob("*_comments*.json"))   # 英語のデッキは _comments.json
+    # ファイルで書ける形のページの保存（決まった名前。live_wait.py が置き場へ写す）
+    files |= {p for d in (dl, dl / livelib.DL_SUB) if d.is_dir() for p in d.iterdir() if (m := livelib.DL_RE.match(p.name)) and m.group(2) == "comments"}
     files |= {p for pat in ("*_コメント*.json", "*_comments*.json") for p in Path.cwd().rglob(pat) if "_work" not in p.parts}
+    # ライブのページが置き場に保存したコメント（コメント/<名前>/comments/live.json）
+    files |= {p for top in livelib.STORE_TOP for p in Path.cwd().rglob(f"{top}/*/comments/{livelib.LIVE_NAME}") if "_work" not in p.parts}
     files = sorted(files, key=lambda p: p.stat().st_mtime, reverse=True)
     for p in files[:n]:
         print(p)
     if not files:
-        print(f"{dl} と {Path.cwd()} 以下に *_コメント*.json がありません")
+        print(f"{dl} と {Path.cwd()} 以下に *_コメント*.json・コメント/*/comments/live.json がありません")
 
 
 def deck_paths(data, deck_arg):
@@ -189,6 +196,18 @@ def main():
         find_recent()
         return
     jp = Path(a.json)
+    import livelib
+    if jp.name == livelib.LIVE_NAME and jp.parent.name == "comments":    # 正本（置き場の live.json）を読む：窓口のコメントを先に重ねる
+        import answers_add
+        import live_wait
+        work = jp.parent.parent
+        html, port = answers_add.html_of(work), livelib.server_info(work).get("port")
+        if html is not None and not (port and live_wait.alive(port, work)):     # サーバーが動いていれば、サーバーが重ねる
+            try:
+                for m in answers_add.sync_window(work, html):
+                    print(m)
+            except livelib.Unreadable:
+                pass
     data = json.loads(jp.read_text(encoding="utf-8"))
     if not a.no_move:
         jp = move_course_files(data, jp)
@@ -196,11 +215,13 @@ def main():
     pptx, pdf = deck_paths(data, a.deck)
     out = Path(a.out) if a.out else jp.with_name(jp.stem + "_切り抜き")
     done_n, answers, work = 0, {}, None
-    if a.out:   # 答えの作業フォルダ（<回の作業フォルダ>/質問回答/comments）：書き出しを写し、答え済みを省く
-        out.mkdir(parents=True, exist_ok=True)
-        (out / "comments.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    if a.out:   # コメントの置き場（コメント/<名前>/comments）：書き出しを写し、答え済みを省く
         import answers_add
         import livelib
+        if out.name == "comments":   # 前の置き場・回の作業フォルダの comments を渡されても、置き場に読み替える
+            out = livelib.qa_work(out.parent) / "comments"
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "comments.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
         work = out.parent
         try:
             answers = answers_add.load_answers(work)

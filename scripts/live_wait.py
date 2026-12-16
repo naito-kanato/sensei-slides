@@ -5,7 +5,8 @@
     python live_wait.py <work> --port 8950                          # live_server.py で --port を指定したとき
     python live_wait.py <work> --off                                # ライブを終えるとき（AI が付いている印を消す。待たない）
 
-<回の作業フォルダ> は _work/<名前>/ でも、その下の 質問回答/ でもよい。回し方は道具で2通り（references/agents.md「ライブの2通り」）：
+<回の作業フォルダ> は _work/<名前>/ でも、その下の 質問回答/ でも、コメントの置き場（コメント/<ページの名前>/）でもよい
+（W＝置き場。livelib.qa_work）。回し方は道具で2通り（references/agents.md「ライブの2通り」）：
     終わりの知らせが来る道具：バックグラウンドで走らせ、知らせが来るまで何もしない
     知らせが来ない道具：--timeout を付けて前景で走らせる。「まだ来ていません」と出たら、同じ命令をもう一度
         （1回の待ちは、道具のコマンドの時間制限より短くする）
@@ -13,7 +14,7 @@
 出力は comments_read.py と同じ。答えを入れたら（answers_add.py）、もう一度これを走らせて次を待つ。
 コメントへのコメント（追加のコメント #3-1）も、まだ答えていなければ1件として拾う（答えのキーは "#3-1"）。
 始めに、このページの「書き出し」（ダウンロードフォルダ・ページの隣・README の保存先の *_コメント.json）に、
-まだ答えていないコメントがあれば、そちらを先に出す（ファイルをじかに開いて書き出した分。--no-export で見ない）。
+まだ答えていないコメントがあれば、そちらを先に出す（前の形のページや Firefox・Safari で書き出した分。--no-export で見ない）。
 
 終わりの番号：0＝コメントが来た（または --timeout で時間切れ。「まだ来ていません」と出る）　2＝ライブのサーバーが動いていない
               3＝live.json か answers.json があるのに読めない（BAD_WAIT 秒読み直しても。空とみなして待ち続けない）
@@ -113,7 +114,7 @@ def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="ライブ：まだ答えていないコメントが来るまで待つ")
-    ap.add_argument("work", help="<回の作業フォルダ>（か、その下の 質問回答）")
+    ap.add_argument("work", help="<回の作業フォルダ>（か、その下の 質問回答・コメントの置き場）")
     ap.add_argument("--timeout", type=float, default=0, help="待つ長さ（秒）。0 は、来るまで")
     ap.add_argument("--port", type=int)
     ap.add_argument("--no-server", action="store_true", help="サーバーが動いているかを確かめない")
@@ -129,8 +130,13 @@ def main(argv=None):
     info = livelib.server_info(work)
     html = Path(info["html"]) if info.get("html") else (answers_add.html_of(work) or livelib.find_page(work))
     port = a.port or info.get("port")
+    # ファイルで書ける形（ライブが立たないとき）：サーバーは無い。窓口（ダウンロードの専用フォルダ）のコメントを正本へ重ねて待つ
+    fmode = html is not None and livelib.page_mode(html) == livelib.FILE_MODE
+    if fmode:
+        a.no_server = True
+        livelib.dl_folder()     # ページが選ぶ専用のフォルダ（--no-live で作ったはず。消されていても作り直す）
     if not a.no_server and not port:
-        port = livelib.default_port(html) if html else 0
+        port = livelib.default_port(work, html) if html else 0
     if not a.no_server and not alive(port, work):
         print(f"ライブのサーバーが動いていません。先に始める：{server}")
         return 2
@@ -153,7 +159,21 @@ def main(argv=None):
     lp, ap_ = livelib.live_path(work), work / answers_add.STORE
     t0 = checked = time.monotonic()
     seen, left, bad_since = None, [], None
+    pulled, told = 0.0, set()
+    win = html is not None and (fmode or not (port and alive(port, work)))
     while True:
+        # サーバーが動いていないとき（ファイルで書ける形・--no-server）は、ここで窓口と正本を合わせる（動いていれば、サーバーがする）
+        if win and time.monotonic() - pulled > 2:
+            pulled = time.monotonic()
+            try:
+                for m in answers_add.sync_window(work, html):
+                    if m not in told:
+                        print(m)
+                        sys.stdout.flush()
+                    if m == livelib.WINDOW_MISSING:
+                        told.add(m)
+            except livelib.Unreadable:      # 正本が読めない：下の todo が言って止まる
+                pass
         key = (livelib.stat_key(lp), livelib.stat_key(ap_))
         if key != seen:
             try:

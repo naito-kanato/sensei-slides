@@ -1,4 +1,4 @@
-"""ライブ用の小さなサーバー：原稿のページを開いたまま、コメントが作業フォルダに保存され、答えがそのままページに出る
+"""ライブ用の小さなサーバー：原稿のページを開いたまま、コメントが置き場に保存され、答えがそのままページに出る
 （references/answer-deck.md「ライブ：ページを開いたまま答える」）。
 
     python live_server.py <回の作業フォルダ> --detach                         # 切り離して起動し、番地を出してすぐ戻る（ふだんはこれ。どの道具でも使える）
@@ -7,9 +7,10 @@
     python live_server.py <work> --html "<資料名>_原稿.html"                    # ページの場所を指定（ふだんは作ったデッキの隣から分かる）
     python live_server.py <work> --port 8950                                    # ポートを指定（既定は、ページごとに決まった番号）
 
-<回の作業フォルダ> は _work/<名前>/ でも、その下の 質問回答/ でもよい（置き場は 質問回答/。無ければ作る）。
+<回の作業フォルダ> は _work/<名前>/ でも、その下の 質問回答/ でも、コメントの置き場そのもの（原稿のページと同じフォルダの
+コメント/<ページの名前>/。livelib.store_dir）でもよい（置き場に読み替え、前の置き場 質問回答/ にコメントと答えがあれば写す。livelib.qa_work）。
 読み手は、始まりに出る番地（http://localhost:ポート/）をブラウザで開く。ファイルをじかに開いたページ（file://）は今までどおり。
---detach の記録は 質問回答/live_server.log（サーバーの出力）と live_server.json（ポート・ページ・プロセスの番号）。
+--detach の記録は 置き場の live_server.log（サーバーの出力）と live_server.json（ポート・ページ・プロセスの番号）。
 この PC の中からだけつながる（127.0.0.1 と ::1 で待ち、ほかのサイトのページからの求めは断る）。
 
     /                 原稿のページ（notes_html.py で作ったもの。開くたびに、いまのファイルを出す）
@@ -20,11 +21,16 @@
     どの求めも ?page=ページの印（body の data-page-id）を添え、このサーバーの出しているページの印と違えば断る（state は live 0・
     other 1、comments は 421）。同じ番地で前に動いていた、別の作業フォルダのライブのタブが、コメントを混ぜないように
     /live/ans/名前    答えの図（W/ans/名前.png）
+    /live/ping.png    ファイルで開いたページ（読むだけ）の問い合わせ：?page= の印がこのサーバーのページの印なら小さな画像、違えば 404。
+                      ページは画像を1枚読むだけで、このページのライブが動いているかを知り、動いていればライブの番地へ移る。
+                      答えるのは「このページのサーバーか」だけ（コメント・作業の場所は返さない。印は乱数なので、ほかのサイトは当てられない）
     /live/jsfig.js    動かせる図の描画部品（assets/jsfig.js。ファイルのページに入っていないとき、ページが読む）。
                       図のスクリプト（W/ans/名前.js）の中身は、/live/state の答えの jsrc で渡る（変わると、ページがその図だけ読み直す）
 
 答えは answers.json の1つだけ（ライブ用の別の置き場は作らない）。answers_add.py で足すと、ページに出る。
 answers_add.py はふだんどおり原稿のページの答えの欄も書き換えるので、ライブを止めたあとも、ファイルを開けば答えが出る。
+コメント（まだ答えていない分も）も、保存が HTML_QUIET 秒とだえたら、原稿のページの答えの欄（comments）に入れる（止めるときも）。
+ファイルで開いた読むだけのページが、コメントと答えを全部出せるように。
 """
 from __future__ import annotations
 
@@ -50,6 +56,13 @@ import livelib  # noqa: E402
 
 WAIT_MAX = 20.0      # 状態が変わるのを待つ長さ（秒）
 TICK = 0.25          # ファイルを見に行く間隔（秒）
+# 原稿のページ（HTML）にコメントを入れるのは、コメントの保存がこれだけとだえてから（秒）。書くたびに入れない：ページはスライドの画像を
+# 埋めこんだ数 MB のファイルで、OneDrive などの同期は書き換えのたびに丸ごと送り直す。読みながら続けて書くあいだは待ち、ひと区切り
+# （1分の静けさ）で1回にまとめる。続けて書き続けても HTML_MAX 秒で1回は入れ、止めるときにも入れる（入れ残さない）
+HTML_QUIET = 60.0
+HTML_MAX = 600.0
+PING_PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63606060"
+                         "60000000050001a5f645400000000049454e44ae426082")   # 1×1 の透明な画像
 
 
 class Live:
@@ -69,6 +82,9 @@ class Live:
         self.bad = set()          # あるのに読めないファイルの名前（サーバーの出力と、ページの「ライブ」の行に出す）
         self.pid = livelib.page_id(self.work)
         self._hp = (None, None)   # 出しているページの時刻と大きさ → そのページに入っている印
+        self.win_sig = None       # 窓口（ダウンロードの専用フォルダ）へ最後に写した状態の指紋
+        self.page_t = (0.0, 0.0)  # ページにまだ入れていないコメントの保存（最初の時刻, 最後の時刻）。(0, 0) なら無し
+        self.page_lock = threading.Lock()
 
     def attend(self) -> bool:
         """AI がライブに付いているか：待ち受けが動いている、または、答えを書いている最中（控えの時刻が新しい）。
@@ -134,15 +150,14 @@ class Live:
         if self._hp[0] != k:
             pid = None
             try:
-                m = re.search(rb'<body [^>]*data-page-id="([0-9a-f]*)"', self.html.read_bytes())
-                pid = (m.group(1).decode() if m else "") or None
+                pid = livelib.html_page_id(self.html)
             except OSError:
                 pass
             self._hp = (k, pid)
         return self._hp[1]
 
     def mine(self, q) -> bool:
-        """求めが、このサーバーのページからか（?page= の印で照らす）。印は、回の作業フォルダの live_id か、出しているページに入っている
+        """求めが、このサーバーのページからか（?page= の印で照らす）。印は、置き場の live_id か、出しているページに入っている
         もの（--html で渡したページなど）。印の無い求め（前の版で作ったページ）は、出しているページにも印が無いときだけ受ける"""
         p = (q.get("page") or [None])[0]
         hp = self.html_pid()
@@ -209,7 +224,54 @@ class Live:
             if base is not None and base != self.cv():
                 raise Stale(self.cv())
             livelib.write_atomic(self.live_path, json.dumps(d, ensure_ascii=False, indent=1))
+            now = time.time()
+            self.page_t = (self.page_t[0] or now, now)
             return self.cv()
+
+    def write_page(self) -> bool:
+        """置き場のコメントと答えを、原稿のページの答えの欄に入れる（answers_add.page_block。ファイルで開いても全部見えるように）。
+        同じなら書かない。置き場のファイルが読めなければ書かずに False（ページのコメントを消さない。あとでやり直す）。書き換えは原子的"""
+        with self.page_lock:
+            key = livelib.stat_key(self.ans_path)
+            try:
+                block = answers_add.page_block(self.work, answers_add.load_answers(self.work))
+                t = self.html.read_text(encoding="utf-8")
+            except (livelib.Unreadable, OSError):
+                return False
+            m = answers_add.BLOCK.search(t)
+            if m and m.group(2) != block:
+                answers_add.inject(self.html, block)
+            return livelib.stat_key(self.ans_path) == key     # 書くあいだに answers_add.py が答えを足した：もう一度
+
+    def flush_page(self, force=False) -> None:
+        """コメントの保存がとだえて HTML_QUIET 秒（か、最初から HTML_MAX 秒）たったら、ページに入れる。force なら今すぐ（止めるとき）"""
+        t0, t1 = self.page_t
+        now = time.time()
+        if not t1 or not (force or now - t1 >= HTML_QUIET or now - t0 >= HTML_MAX):
+            return
+        self.page_t = (0.0, 0.0)
+        if not self.write_page():
+            self.page_t = (t0, now)       # 読めなかった・追い越された：あとでもう一度
+
+
+    def window_tick(self) -> None:
+        """窓口（ダウンロードの専用フォルダ。ライブが立たなかった日にページが書いた所）と正本（置き場）を合わせる。
+        始めと、page_writer が数秒おきに呼ぶ。窓口のコメント（<頭>.comments.json）を正本へ重ね（2つのタブと同じ決まり。鍵の中で、
+        ページの保存と混ぜない）、正本・答えが変わったら、窓口のフォルダがあれば <頭>.answers.json を書き直す（無ければ何もしない：
+        ライブだけで使う人の所にフォルダを作らない）"""
+        pid = self.html_pid() or self.pid
+        try:
+            with self.lock:
+                got = livelib.window_comments(pid, lambda d: livelib.valid_export(d) and d.get("page_id") == pid)
+                if got and livelib.merge_store(self.work, got[2], livelib.valid_export):
+                    now = time.time()
+                    self.page_t = (self.page_t[0] or now, now)      # HTML の写しも、少し間を置いて書き直す
+                    print(f"窓口の {got[1].name} を、正本に重ねた", flush=True)
+            sig = self.sig()
+            if sig != self.win_sig and livelib.push_window(livelib.dl_base(self.html), answers_add.window_payload(self.work, self.html, pid)):
+                self.win_sig = sig
+        except (livelib.Unreadable, OSError):       # 読めない・書けない：次の回にもう一度
+            pass
 
 
 class Stale(Exception):
@@ -284,6 +346,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"cv": live.cv(), "data": live.comments()})
             except livelib.Unreadable:
                 return self.reply(503, {"error": f"{livelib.LIVE_NAME} is not readable"})
+        if path == "/live/ping.png":    # ファイルで開いたページの問い合わせ：このページのサーバーか、だけを答える
+            p = (q.get("page") or [""])[0]
+            if livelib.ID_RE.fullmatch(p) and p in (live.pid, live.html_pid()):
+                return self.reply(200, PING_PNG, "image/png")
+            return self.reply(404, b"", "text/plain; charset=utf-8")
         if path.startswith("/live/ans/"):
             name = path[len("/live/ans/"):]
             p = live.work / "ans" / name
@@ -437,13 +504,46 @@ def detach(a, work: Path, html: Path, port: int) -> int:
         time.sleep(0.2)
     if p.poll() is not None or not same_live(hello(port), work, html):
         print(text.strip())
-        print(f"✘ ライブを始められませんでした（記録：{log}）。書き出しの流れにする（references/answer-deck.md「ライブにできないとき」）")
+        print(f"✘ ライブを始められませんでした（記録：{log}）。`--no-live` でファイルで書ける形にする（references/answer-deck.md「ライブにできないとき」）")
         if p.poll() is None:
             p.kill()
         return 1
     print(text.strip())
     print(f"  切り離して動いています（プロセス {p.pid}・記録 {log.name}）。止める：python \"{Path(__file__).resolve()}\" \"{a.work}\" --stop")
     return 0
+
+
+def no_live(work: Path, html: Path) -> int:
+    """ライブが立たないとき：原稿のページを「ファイルで開いても書ける形」にする。サーバーは立てない。
+    窓口＝ダウンロードの中の専用のフォルダ（livelib.dl_folder。ここで作る）。ページはそこへコメントを決まった名前で保存し（Chrome・Edge は
+    最初の保存でフォルダを選ばせて、以後は自動で上書き。Firefox・Safari は「書き出し」）、スクリプトが書く答えのファイルを数秒おきに読む。
+    正本は置き場（W）の comments/live.json。live_wait.py が、中身の印がこのページのものだけを正本へ重ねる"""
+    if "data-mode=" not in html.read_text(encoding="utf-8", errors="replace"):
+        sys.exit(f"✘ {html.name} は、ファイルで書ける形に対応する前の notes_html.py で作ったページ。notes_html.py で作り直してから、もう一度")
+    pid = livelib.html_page_id(html) or livelib.page_id(work)
+    changed = livelib.set_page_mode(html, livelib.FILE_MODE)
+    print(("原稿のページを、ファイルで開いても書ける形にした" if changed else "原稿のページは、もうファイルで書ける形") + f"：{html}")
+    base = livelib.dl_base(html)
+    print(f"  窓口（いま作った専用のフォルダ。この PC の中だけ）：{livelib.dl_folder()}")
+    print(f"    ページが書く：{base}.comments.json（最初にコメントを保存したとき、ページが案内を出してこのフォルダを選ばせる。"
+          "Firefox・Safari は「書き出し」でダウンロードの直下へ）")
+    print(f"    スクリプトが書く：{base}.answers.json（答えと正本のコメントの写し。ページが数秒おきに読む）")
+    for m in answers_add.sync_window(work, html):
+        print("  " + m)
+    print(f"  待つ：python \"{Path(__file__).with_name('live_wait.py')}\" \"{work.as_posix()}\""
+          "（窓口のコメントを正本へ重ねて、まだ答えていないコメントを出す。答えは answers_add.py で入れると、開いたページに出る）")
+    return 0
+
+
+def flush_on_stop(work: Path, html) -> None:
+    """止めたあと、置き場のコメントと答えを原稿のページに入れる（サーバーは止めるときにも入れるが、Windows では止め方が
+    プロセスをじかに終わらせるので、サーバーの後始末が走らない。ここで同じ関数を使って入れる）"""
+    if html is None or not Path(html).exists():
+        return
+    try:
+        Live(work, html).write_page()
+    except Exception as e:      # 入れられなくても、止めるのは済んでいる。次にライブを始めたとき・answers_add.py で入る
+        print(f"！原稿のページにコメントを入れられなかった：{e}（次にライブを始めたときに入る）")
 
 
 def stop(a, work: Path, html) -> int:
@@ -453,7 +553,7 @@ def stop(a, work: Path, html) -> int:
     if info.get("port"):
         ports.append(int(info["port"]))
     if html is not None:
-        ports.append(livelib.default_port(html))
+        ports.append(livelib.default_port(work, html))
     for port in dict.fromkeys(ports):
         h = hello(port)
         if not (h and h.get("live") and Path(h.get("work", "")) == work.resolve()):
@@ -475,6 +575,7 @@ def stop(a, work: Path, html) -> int:
         except OSError:
             pass
         print(f"ライブを止めました（http://localhost:{port}/・プロセス {pid}）")
+        flush_on_stop(work, html)
         return 0
     print("この作業フォルダのライブは動いていません")
     return 0
@@ -484,11 +585,13 @@ def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="ライブ用のサーバー（原稿のページを開いたまま、コメントの保存と答えの表示）")
-    ap.add_argument("work", help="<回の作業フォルダ>（か、その下の 質問回答）")
+    ap.add_argument("work", help="<回の作業フォルダ>（か、その下の 質問回答・コメントの置き場）")
     ap.add_argument("--html", help="原稿のページ（省略時は answers.json・読んだコメントの書き出し・作ったデッキの隣から）")
     ap.add_argument("--port", type=int, help="ポート（既定は、ページごとに決まった番号）")
     ap.add_argument("--detach", action="store_true", help="切り離して起動し、番地を出してすぐ戻る")
     ap.add_argument("--stop", action="store_true", help="動いているライブを止める")
+    ap.add_argument("--no-live", action="store_true",
+                    help="ライブが立たないとき：サーバーは立てず、原稿のページを「ファイルで開いても書ける形」にする（ライブを始めると元に戻る）")
     a = ap.parse_args(argv)
     work = livelib.qa_work(a.work)
     html = answers_add.html_of(work, None, a.html)
@@ -502,7 +605,11 @@ def main(argv=None):
     if "/live/state" not in text:
         sys.exit(f"✘ {html.name} は、ライブに対応する前の notes_html.py で作ったページ。notes_html.py で作り直してから、もう一度")
     work.mkdir(parents=True, exist_ok=True)
-    port = a.port or livelib.default_port(html)
+    if a.no_live:
+        return no_live(work, html)
+    if livelib.page_mode(html) == livelib.FILE_MODE and livelib.set_page_mode(html, ""):
+        print(f"原稿のページを、ふつうの形（ライブで書き、ファイルで開くと読むだけ）に戻した：{html.name}")
+    port = a.port or livelib.default_port(work, html)
     url = f"http://localhost:{port}/"
     h = hello(port)
     if h and h.get("live"):
@@ -521,6 +628,17 @@ def main(argv=None):
         sys.exit(f"✘ ポート {port} が使えません（{e}）。--port で別の番号を指定する")
     for s in servers[1:]:
         threading.Thread(target=s.serve_forever, daemon=True).start()
+    halt = threading.Event()
+    now = time.time()
+    live.page_t = (now - HTML_MAX, now - HTML_QUIET)     # 始めに1回、置き場とページを合わせる（同じなら書かない）
+
+    live.window_tick()      # 始めに1回、窓口のコメントを正本へ重ねる
+
+    def page_writer():
+        while not halt.wait(2.0):
+            live.window_tick()
+            live.flush_page()
+    threading.Thread(target=page_writer, daemon=True).start()
     info = work / livelib.SERVER_NAME
     livelib.write_atomic(info, json.dumps({"port": port, "html": str(html.resolve()), "pid": os.getpid()}, ensure_ascii=False))
     try:
@@ -531,7 +649,7 @@ def main(argv=None):
         note = (note + "\n  " if note else "") + f"！読めないファイル：{e}（空とはみなさない。同期の途中なら終わるのを待ち、壊れていれば前の版に戻す）"
     print(f"ライブを始めました：{url}")
     print(f"  原稿のページ：{html}")
-    print(f"  作業フォルダ：{work.resolve()}")
+    print(f"  コメントの置き場：{work.resolve()}")
     if note:
         print("  " + note)
     if cs is not None:
@@ -552,6 +670,8 @@ def main(argv=None):
     except KeyboardInterrupt:
         print("止めました")
     finally:
+        halt.set()
+        live.flush_page(force=True)      # 入れ残さない
         for s in servers:
             s.server_close()
         try:

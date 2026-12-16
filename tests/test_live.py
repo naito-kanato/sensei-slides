@@ -14,10 +14,12 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -231,7 +233,8 @@ def test_server_refuses_pages_from_before_live(tmp_path):
 
 
 def test_page_live_code_does_nothing_on_file_pages():
-    """ライブの部分は http://localhost… のときだけ動く。ファイルをじかに開いたページ（file://）では、何も送らず、何も読みに行かない"""
+    """ライブの部分は http://localhost… のときだけ動く。ファイルをじかに開いたページ（file://）では、コメントを送らず、読みに行かない
+    （問い合わせるのは、このページのサーバーが動いているかの画像1枚だけ：test_file_page_is_read_only_and_moves_to_live）"""
     page = nh.build_html(DECK, ITEMS, ["", "", ""])
     js = re.findall(r"<script>(.*?)</script>", page, re.S)[-1]
     assert re.search(r"async function liveStart\(\)\{if\(!LIVE_OK\)return;", js)
@@ -324,22 +327,22 @@ def test_live_wait_picks_an_export_first(tmp_path, capfd, monkeypatch):
 
 
 def test_handoff_and_answer_start_default_to_live(tmp_path, monkeypatch, capsys):
-    """1回を渡すとき・「コメントの回答を再開して」のときの案内は、既定でライブ。設定「コメントへの答え：書き出し」なら今までどおり"""
+    """1回を渡すとき・「コメントの回答を再開して」のときの案内は、既定でライブ。設定「コメントへの答え：書き出し」ならライブを使わず、ファイルで書ける形（--no-live）"""
     import next_step
     monkeypatch.chdir(tmp_path)
     work = tmp_path / "_work" / "X講座_01"
     work.mkdir(parents=True)
     h = next_step.handoff_text(work)
-    assert "live_server.py _work/X講座_01 --detach" in h and "『コメントの回答を再開して』" in h and "『書き出し』してから" in h
+    assert "live_server.py _work/X講座_01 --detach" in h and "『コメントの回答を再開して』" in h and "ファイルで開いたページは読むだけ" in h
     assert "新しい会話で『次の回を作って』" in h and "ライブにできないとき" in h
     assert next_step.main([str(work / "質問回答")]) == 0
     out = capsys.readouterr().out
     assert "live_server.py" in out and "live_wait.py" in out and "回答の担当1人を起動" in out
     (work / "memo.md").write_text("# 設計メモ\n\n## オプション\n\n| オプション | 今の値 |\n|---|---|\n| コメントへの答え | 書き出し |\n", encoding="utf-8")
     h = next_step.handoff_text(work)
-    assert "live_server.py" not in h and "新しい会話で『コメントの回答を再開して』" in h
+    assert "live_server.py _work/X講座_01 --no-live" in h and "--detach" not in h and "新しい会話で『コメントの回答を再開して』" in h
     assert next_step.main([str(work / "質問回答")]) == 0
-    assert "live_server.py" not in capsys.readouterr().out
+    assert "--detach" not in capsys.readouterr().out
 
 
 BROKEN = '{"format": "zemi-answers", "version": 1, "answers": [{"id": "c1", "te'     # 途中で切れた（同期の途中・書きかけ）
@@ -581,14 +584,388 @@ def test_page_id_is_a_stored_random_mark_not_the_place(tmp_path):
     assert ls.Live(w, html).pid == livelib.page_id(w)
 
 
-def test_notes_html_marks_the_page_with_the_work_folders_id(tmp_path):
-    """notes_html.py は、デッキの回の作業フォルダの印をページに入れる（回答デッキは、その下の 質問回答 から同じ回の印）。
-    作業フォルダの無いデッキは印なし"""
-    (tmp_path / "_work" / "題").mkdir(parents=True)
-    (tmp_path / "_work" / "題" / "質問回答").mkdir()
+def test_notes_html_marks_the_page_with_the_store_id(tmp_path):
+    """notes_html.py は、ページの置き場（コメント/<ページの名前>/）の live_id をページに入れる。前に回の作業フォルダに印があれば、
+    それを写して使う（前に作ったページの印がそのまま通る）。回答デッキのページは自分の置き場の印。作業フォルダの無いデッキも印を持つ"""
+    rnd = tmp_path / "_work" / "題"
+    (rnd / "質問回答").mkdir(parents=True)
+    (rnd / "live_id").write_text("0123456789abcdef\n", encoding="ascii")
     deck = tmp_path / "題_スライド.pptx"
-    v = nh.page_mark(deck)
-    assert v and v == livelib.page_id(tmp_path / "_work" / "題") and nh.page_mark(tmp_path / "題_質問回答_スライド.pptx") == v
+    html = tmp_path / "題_原稿.html"
+    v = nh.page_mark(deck, html)
+    assert v == "0123456789abcdef" and (tmp_path / "コメント" / "題" / "live_id").exists()
+    qa = nh.page_mark(tmp_path / "題_質問回答_スライド.pptx", tmp_path / "題_質問回答_原稿.html")
+    assert qa and qa != v and (tmp_path / "コメント" / "題_質問回答" / "live_id").exists()
     other = tmp_path / "x"
     other.mkdir()
-    assert nh.page_mark(other / "無い_スライド.pptx") == ""
+    assert re.fullmatch(r"[0-9a-f]{16}", nh.page_mark(other / "無い_スライド.pptx", other / "無い_原稿.html"))
+
+
+def test_store_is_one_folder_next_to_the_page():
+    """コメントの置き場の定義は livelib.store_dir の1つ：ページと同じフォルダの コメント/<ページの名前>/（英語のデッキは comments/）"""
+    from pathlib import Path
+    assert livelib.store_dir(Path("X講座/01_題_原稿.html")) == Path("X講座/コメント/01_題")
+    assert livelib.store_dir(Path("Y/01_Title_script.html")) == Path("Y/comments/01_Title")
+    assert livelib.store_dir(Path("Z/資料_質問回答_原稿.html")) == Path("Z/コメント/資料_質問回答")
+    assert livelib.is_store(Path("X講座/コメント/01_題")) and not livelib.is_store(Path("_work/X講座_01/質問回答"))
+
+
+def old_course(tmp_path, comments=None):
+    """前の形の講座：置き場が _work/X講座_01/質問回答/。デッキ（と原稿のページ）は講座フォルダに"""
+    w, html = setup(tmp_path, comments)
+    (w.parent / "memo.md").write_text("# 設計メモ\n", encoding="utf-8")
+    from pptx import Presentation
+    Presentation().save(str(html.parent / "01_題_スライド.pptx"))
+    (w.parent / "live_id").write_text("0123456789abcdef\n", encoding="ascii")
+    aa.save_answers(w, {"c1": dict(comment(1), text="答え", at="2026-12-07T10:05:00")})
+    (w / "ans").mkdir()
+    (w / "ans" / "x.png").write_bytes(b"png")
+    (w / "answers.md").write_text("回答デッキの作業（写さない）", encoding="utf-8")
+    return w, html
+
+
+def test_old_store_is_copied_and_kept(tmp_path, capsys):
+    """前の置き場（質問回答/）のコメントと答えは、新しい置き場へ写してから使う。前の置き場は消さない。写すのは1回
+    （記録 moved_from.json）。回答デッキの作業（answers.md など）と、サーバーの記録は写さない。どの渡し方でも同じ置き場"""
+    w, html = old_course(tmp_path, [comment(1)])
+    new = livelib.qa_work(w.parent)
+    assert new == html.parent / "コメント" / "01_題" and "写した" in capsys.readouterr().out
+    for rel in ("comments/comments.json", "answers.json", "ans/x.png", "live_id"):
+        assert (new / rel).read_bytes() == ((w / rel) if rel != "live_id" else (w.parent / rel)).read_bytes()
+        assert ((w / rel) if rel != "live_id" else (w.parent / rel)).exists()       # 前の置き場は残す
+    assert not (new / "answers.md").exists() and (new / livelib.MOVED_NAME).exists()
+    rec = json.loads((new / livelib.MOVED_NAME).read_text(encoding="utf-8"))
+    assert not os.path.isabs(rec["from"]) and "answers.json" in rec["files"]           # 記録に絶対パス（ユーザー名）を書かない
+    assert livelib.qa_work(w) == livelib.qa_work(new) == new and capsys.readouterr().out == ""   # 2回目からは写さない
+    assert aa.load_answers(new) and livelib.page_id(new) == "0123456789abcdef"
+
+
+def test_moving_stops_when_both_places_differ(tmp_path):
+    """両方の置き場に中身の違う同じファイルがあれば、写さずに ✘ で止める（どちらを使うかは本人が決める）。
+    写したあとで前の置き場が変わった（前の版で答えた）ときも止める"""
+    w, html = old_course(tmp_path, [comment(1)])
+    new = livelib.store_dir(html)
+    (new / "comments").mkdir(parents=True)
+    (new / aa.STORE).write_text('{"format": "zemi-answers", "answers": []}', encoding="utf-8")
+    with pytest.raises(SystemExit) as e:
+        livelib.qa_work(w.parent)
+    assert "answers.json" in str(e.value) and "両方" in str(e.value)
+    assert not (new / "comments" / "comments.json").exists() and not (new / livelib.MOVED_NAME).exists()
+    (new / aa.STORE).unlink()
+    assert livelib.qa_work(w.parent) == new
+    (w / aa.STORE).write_text('{"format": "zemi-answers", "answers": [{"id": "c9"}]}', encoding="utf-8")
+    with pytest.raises(SystemExit) as e:
+        livelib.qa_work(w)
+    assert "写したあとで変わっています" in str(e.value)
+
+
+def test_scripts_given_the_old_place_use_the_new_store(tmp_path, capsys):
+    """前の形の道（<回の作業フォルダ>/質問回答）を渡しても、comments_read・answers_add・live_wait・サーバーは新しい置き場を読み書きする"""
+    w, html = old_course(tmp_path, [comment(1), comment(2, text="どうして？")])
+    import comments_read as cr
+    import sys as _sys
+    new = livelib.store_dir(html)
+    exp = tmp_path / "書き出し.json"
+    exp.write_text(json.dumps(export(html, [comment(1), comment(2, text="どうして？")]), ensure_ascii=False), encoding="utf-8")
+    old_argv = _sys.argv
+    try:
+        _sys.argv = ["comments_read.py", str(exp), "--out", str(w / "comments"), "--no-move"]
+        cr.main()
+    finally:
+        _sys.argv = old_argv
+    out = capsys.readouterr().out
+    assert "答え済みの 1 件は省いた" in out and "（#2）" in out                  # 答え済み（#1）は新しい置き場の answers.json で省く
+    assert json.loads((new / "comments" / "comments.json").read_text(encoding="utf-8"))["comments"][1]["n"] == 2
+    (new / aa.DRAFT).write_text(json.dumps({"#2": "そうです。理由は…"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w)]) == 0
+    assert "c2" in aa.load_answers(new) and "c2" not in aa.load_answers(w)
+    assert aa.html_of(new) == html
+
+
+
+def test_ping_answers_only_whether_it_is_this_page(live):
+    """ファイルで開いたページの問い合わせ（/live/ping.png?page=印）：このサーバーのページの印なら小さな画像、違えば 404。
+    コメントも作業の場所も返さない。ほかのサイトのページから（Origin つき）は今までどおり断る"""
+    w, html, port, lv = live
+    me = lv.pid
+    st, body = call(port, "/live/ping.png?page=" + me)
+    assert st == 200 and body[:8] == b"\x89PNG\r\n\x1a\n" and len(body) < 200
+    assert call(port, "/live/ping.png?page=0123456789abcdef")[0] == 404
+    assert call(port, "/live/ping.png")[0] == 404
+    assert call(port, "/live/ping.png?page=" + me, headers={"Origin": "https://example.com"})[0] == 403
+    assert call(port, "/live/comments?page=" + me, headers={"Origin": "null"})[0] == 403      # コメントの読み書きは、出どころ null も断る
+
+
+def test_port_comes_from_the_page_id(tmp_path):
+    """番地はページの印から決まる（ファイルで開いたページも同じ計算で、このページのサーバーを探す）"""
+    w, html = setup(tmp_path)
+    html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id="00ff00ff12345678"), encoding="utf-8")
+    assert livelib.default_port(w, html) == 8900 + 0x00ff00ff % 200
+    js = re.findall(r"<script>(.*?)</script>", html.read_text(encoding="utf-8"), re.S)[-1]
+    assert "8900+parseInt(PAGE_ID.slice(0,8),16)%200" in js and livelib.PORT0 == 8900 and livelib.PORTS == 200
+
+
+def test_server_puts_comments_into_the_page_when_quiet(live, monkeypatch):
+    """ライブのサーバーは、コメントの保存がとだえたら（HTML_QUIET 秒）、原稿のページの答えの欄にコメントを入れる（まだ答えていない分も）。
+    書くたびには入れない（同期が重くならないよう、ひと区切りでまとめる）。止めるときは待たずに入れる。ページの「新しい版」の知らせは出さない"""
+    w, html, port, lv = live
+    sig = lv.html_sig()
+    assert post(port, export(html, [comment(1), comment(2, text="まだ答えていない")]))[0] == 200
+    lv.flush_page()
+    assert "まだ答えていない" not in html.read_text(encoding="utf-8")          # まだ静かになっていない
+    monkeypatch.setattr(ls, "HTML_QUIET", 0.0)
+    lv.flush_page()
+    got = json.loads(aa.BLOCK.search(html.read_text(encoding="utf-8")).group(2))
+    assert [c["id"] for c in got["comments"]] == ["c1", "c2"] and lv.page_t == (0.0, 0.0)
+    assert lv.html_sig() == sig
+    monkeypatch.setattr(ls, "HTML_QUIET", 999.0)
+    assert post(port, export(html, [comment(1)]))[0] == 200
+    lv.flush_page(force=True)
+    assert [c["id"] for c in json.loads(aa.BLOCK.search(html.read_text(encoding="utf-8")).group(2))["comments"]] == ["c1"]
+
+
+def test_file_page_is_read_only_and_moves_to_live():
+    """ファイルで開いたページ（ライブでない）は読むだけ：コメントはページの中（答えの欄の comments）から出し、書こうとすると
+    「ライブで開いて」の案内。書き出し・保存先の登録・⋯（文章でコピー・読み込み）は出さない。このページのサーバーが動いていれば移る。
+    ライブのページは、書き出し・保存先の登録を出さず、文章でコピー・読み込みは ⋯ の中"""
+    for page, word in ((nh.build_html(DECK, ITEMS, ["", "", ""]), "ライブで開いて"),
+                       (nh.build_html("Deck", ITEMS, ["", "", ""], lang="英語"), "open it live")):
+        js = re.findall(r"<script>(.*?)</script>", page, re.S)[-1]
+        assert "const RO=!LIVE_OK&&!FILEMODE;" in js and "if(RO){C=(Array.isArray(D0.comments)" in js
+        assert "function save(){if(RO)return;" in js and "if(RO){if(opt.tmp)opt.tmp.remove();roTell();return}" in js
+        assert "function setMode(v){if(v&&RO){roTell();return}" in js and "location.replace(url+location.hash)" in js
+        assert word in page
+        assert "body.ro #cm-export2,body.ro #cm-export,body.ro #cm-more,body.ro #cm-extra" in page
+        assert "body.live:not(.save-bad) #cm-export2,body.live:not(.save-bad) #cm-export{display:none}" in page
+        assert 'id="cm-where"' not in page and "registerDir" not in page      # 保存先フォルダの登録は、ファイルで書ける形の保存に置きかえた
+        assert "document.body.classList.toggle('save-bad',LIVE.saved===false||!!LIVE.down||!!LIVE.other)" in js
+        extra = re.search(r'<div class="row" id="cm-extra" hidden>(.*?)</div>', page, re.S).group(1)
+        assert 'id="cm-copy"' in extra and 'id="cm-import"' in extra and 'id="cm-more"' in page
+
+
+def test_page_block_carries_every_comment(tmp_path):
+    """ページの答えの欄には、置き場のコメントを全部入れる（ライブの live.json。まだ答えていない分も）。作り直しでは、置き場に
+    コメントが無ければ前のページのコメントを引き継ぐ"""
+    w, html = setup(tmp_path, [comment(1)])
+    livelib.write_atomic(livelib.live_path(w), json.dumps(export(html, [comment(1), comment(2)]), ensure_ascii=False))
+    got = json.loads(aa.page_block(w, {}))
+    assert [c["id"] for c in got["comments"]] == ["c1", "c2"]
+    aa.inject(html, aa.page_block(w, {}))
+    assert [c["id"] for c in aa.read_page_comments(html)] == ["c1", "c2"]
+    n, block = nh.carried_answers(html.with_name("01_題_スライド.pptx"), html)
+    assert n == 2 and [c["id"] for c in json.loads(block)["comments"]] == ["c1", "c2"]
+
+
+def test_no_live_makes_a_file_page_and_starting_live_turns_it_back(tmp_path, monkeypatch, capsys):
+    """ライブが立たないとき：live_server.py --no-live は、サーバーを立てずに、原稿のページを「ファイルで開いても書ける形」にする
+    （body の data-mode="file"。原子的に書き換え、ほかは変えない）。ライブを始めると、ふつうの形に戻す"""
+    w, html = setup(tmp_path, [comment(1)])
+    assert livelib.page_mode(html) == "" and 'data-mode=""' in html.read_text(encoding="utf-8")
+    before = html.read_text(encoding="utf-8")
+    assert ls.main([str(w), "--html", str(html), "--no-live"]) == 0
+    work = livelib.qa_work(w)
+    after = html.read_text(encoding="utf-8")
+    assert livelib.page_mode(html) == livelib.FILE_MODE and after.replace('data-mode="file"', 'data-mode=""') == before
+    out = capsys.readouterr().out
+    assert livelib.page_id(work, make=False) and work.as_posix() in out
+    assert livelib.dl_folder(make=False).is_dir() and livelib.dl_base(html) + ".answers.json" in out     # 窓口のフォルダを作り、名前を言う
+    monkeypatch.setattr(ls, "detach", lambda *a: 0)
+    ls.main([str(w), "--html", str(html), "--detach"])
+    assert livelib.page_mode(html) == ""
+
+
+def test_file_page_saves_into_the_window_folder():
+    """ファイルで書ける形：ページは決まった名前の頭（data-dl）を持ち、最初の保存で案内の小窓を出してから、ダウンロードのフォルダで窓を開き
+    （startIn）、専用のフォルダ（sensei-slides-comments）にだけ <頭>.comments.json を書く。ダウンロードのフォルダそのもの・ほかのフォルダは断る。
+    スクリプトが書く <頭>.answers.json を数秒おきに読む。File System Access の無いブラウザは「書き出し」だけ（同じ名前）"""
+    base = livelib.make_dl_base("01_題_原稿.html", "00ff00ff12345678")
+    assert base == "sensei-slides-comments_01_題_00ff00ff"
+    page = nh.build_html(DECK, ITEMS, ["", "", ""], page_id="00ff00ff12345678", mode="file", dl=base)
+    assert f'data-mode="file" data-dl="{base}"' in page
+    js = re.findall(r"<script>(.*?)</script>", page, re.S)[-1]
+    assert "const FILEMODE=!LIVE_OK&&document.body.dataset.mode==='file'" in js and "const RO=!LIVE_OK&&!FILEMODE;" in js
+    assert "function fsOk(d){return String(d&&d.name||'')===DL_SUB}" in js and "DL_SUB=SKILL+'-comments'" in js
+    assert "window.showDirectoryPicker({id:'zemi-dl',mode:'readwrite',startIn:'downloads'})" in js
+    assert "function dlName(){return DLB+'.comments.json'}" in js and "getFileHandle(DLB+'.answers.json')" in js
+    assert "const name=FILEMODE?dlName():exportName()" in js and "page_id:PAGE_ID" in js
+    assert "if(!(await fsAsk(kind))){fsNote('ask');return}" in js and "kv('dl:'+SKILL,d)" in js
+    assert "body.fmode #cm-export,body.fmode #cm-more,body.fmode #cm-extra,body.fmode.fsa #cm-export2{display:none!important}" in page
+    for lang in ("日本語", "英語"):
+        words = json.loads(re.search(r"const L=(\{.*?\});", nh.build_html("Deck", ITEMS, ["", "", ""], lang=lang, mode="file")).group(1))
+        assert "{d}" in words["fg_head"] and "{d}" in words["fg_steps"] and words["fg_steps"].count("|") == 3
+        assert "毎回" not in words["fg_steps"] and "every visit" not in words["fg_steps"]     # 「毎回許可」を勧めない（ブラウザの選択は使い手に任せる）
+        assert "{d}" in words["fs_lapsed"]
+
+
+def _page_merge_js():
+    js = (Path(__file__).resolve().parents[1] / "assets" / "notes_page" / "page.js").read_text(encoding="utf-8")
+    return "\n".join(re.search(p, js, re.S | re.M).group(0) for p in
+                     (r"^const wrote=.*?;$", r"^function mergeRs\(.*?\n  return out\}", r"^function mergeC\(.*?\n  return out\}"))
+
+
+MERGE_CASES = [
+    ([], [{"id": "a", "n": 1, "comment": "x", "created": "1"}], []),
+    ([{"id": "a", "n": 1, "comment": "old", "created": "1"}], [{"id": "a", "n": 1, "comment": "new", "created": "1", "updated": "2"}], []),
+    ([{"id": "a", "n": 1, "comment": "live", "created": "1", "updated": "3"}], [{"id": "a", "n": 1, "comment": "file", "created": "1", "updated": "2"}], []),
+    ([{"id": "a", "n": 1, "comment": "x", "created": "1"}], [{"id": "b", "n": 1, "comment": "y", "created": "2"}, {"id": "c", "n": 5, "comment": "z", "created": "2"}], []),
+    ([{"id": "a", "n": 1, "comment": "x", "created": "1"}, {"id": "b", "n": 2, "comment": "y", "created": "1"}], [{"id": "b", "n": 2, "comment": "y", "created": "1"}], ["b"]),
+    ([{"id": "a", "n": 1, "comment": "x", "created": "1", "lost": True, "replies": [{"id": "r1", "n": 1, "comment": "p", "created": "1"}]}],
+     [{"id": "a", "n": 1, "comment": "x", "created": "1", "replies": [{"id": "r1", "n": 1, "comment": "q", "created": "1", "updated": "2"},
+                                                                      {"id": "r2", "n": 1, "comment": "s", "created": "2"}, {"id": "r3", "n": 3, "comment": "t", "created": "2"}]}], ["r3"]),
+]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node が無い")
+def test_window_merge_is_the_same_as_the_page():
+    """窓口のコメントを正本へ重ねる livelib.merge_comments は、ページの mergeC（2つのタブの決まり）と同じ答えになる"""
+    prog = _page_merge_js() + "\nconst cases=JSON.parse(require('fs').readFileSync(0,'utf8'));" \
+        "process.stdout.write(JSON.stringify(cases.map(([a,b,d])=>mergeC(a,b,new Set(d)))))"
+    r = subprocess.run(["node", "-e", prog], input=json.dumps(MERGE_CASES), capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [livelib.merge_comments(a, b, set(d)) for a, b, d in MERGE_CASES]
+
+
+def test_window_sync_merges_only_this_page_and_writes_answers(tmp_path, monkeypatch, capsys):
+    """正本＝置き場・窓口＝ダウンロードの専用フォルダ。窓口のコメント（ページが書く <頭>.comments.json）のうち、名前の形と中身の印が
+    このページのものだけを正本へ重ね（消した印は戻さない）、HTML の写しも書き直し、<頭>.answers.json（答えと正本のコメント）を書く。
+    ダウンロードのほかのファイル・別のページのファイルには触らない。Firefox の書き出し（ダウンロードの直下・(1) 付き）も拾う"""
+    dl = tmp_path / "dl"
+    monkeypatch.setenv("LIVE_DOWNLOADS", str(dl))
+    w, html = setup(tmp_path, [comment(1)])
+    store = livelib.qa_work(w)
+    pid = livelib.page_id(store)
+    html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id=pid, mode="file", dl=livelib.make_dl_base(html.name, pid)), encoding="utf-8")
+    base = livelib.dl_base(html)
+    assert base == livelib.make_dl_base(html.name, pid)
+    livelib.write_atomic(livelib.live_path(store), json.dumps({**export(html, [comment(1), comment(2, text="消す")])}, ensure_ascii=False))
+    W = livelib.dl_folder()
+    other = dl / "メモ_comments.json"
+    other.write_text("{}", encoding="utf-8")
+    mine = {**export(html, [comment(1), comment(3, text="ファイルで書いた")]), "page_id": pid, "deleted": ["c2"]}
+    (W / f"{base}.comments.json").write_text(json.dumps(mine, ensure_ascii=False), encoding="utf-8")
+    stranger = {**export(html, [comment(4, text="別のページ")]), "page_id": "1" * 16}
+    (W / f"{livelib.DL_SUB}_x_{pid[:8]}.comments.json").write_text(json.dumps(stranger, ensure_ascii=False), encoding="utf-8")
+    msgs = aa.sync_window(store, html)
+    assert any("正本" in m for m in msgs)
+    lv = json.loads(livelib.live_path(store).read_text(encoding="utf-8"))
+    assert [c["comment"] for c in lv["comments"]] == ["なぜ？", "ファイルで書いた"] and lv["deleted"] == ["c2"]
+    assert [c["comment"] for c in aa.read_page_comments(html)] == ["なぜ？", "ファイルで書いた"]      # HTML の写しも
+    ans = json.loads((W / f"{base}.answers.json").read_text(encoding="utf-8"))
+    assert ans["page_id"] == pid and [c["comment"] for c in ans["comments"]] == ["なぜ？", "ファイルで書いた"] and ans["deleted"] == ["c2"]
+    assert other.read_text(encoding="utf-8") == "{}"
+    assert aa.sync_window(store, html) == []        # 同じなら、何もしない
+    # Firefox の「書き出し」：ダウンロードの直下に、同じ名前（ブラウザが付ける (1) 付き）で落ちる
+    ff = {**mine, "comments": mine["comments"] + [comment(5, text="Firefox で書いた", created="2026-12-08T10:00:00.000Z")]}
+    t = time.time() + 5
+    (dl / f"{base}.comments (1).json").write_text(json.dumps(ff, ensure_ascii=False), encoding="utf-8")
+    os.utime(dl / f"{base}.comments (1).json", (t, t))
+    aa.sync_window(store, html)
+    assert "Firefox で書いた" in livelib.live_path(store).read_text(encoding="utf-8")
+    # 窓口のフォルダが無ければ、写せなかったことを言う（ファイルで書ける形のとき）
+    shutil.rmtree(W)
+    assert aa.sync_window(store, html) == [livelib.WINDOW_MISSING]
+
+
+def test_first_save_shows_the_guide_then_opens_the_picker_in_downloads(tmp_path):
+    """本物のブラウザ（Edge か Chrome。画面なし）：案内の小窓は開いたときには出ず、最初にコメントを保存したときに出る。「OK」を押すと、
+    ダウンロードのフォルダで窓を開く（startIn: 'downloads'。窓は差し替え）。2回目の保存では出ない（黙って上書き）"""
+    import jsfig_check as jc
+    exes = jc.find_browsers()
+    if not exes:
+        pytest.skip("Edge も Chrome も無い")
+    pid = "00ff00ff12345678"
+    html = tmp_path / "01_題_原稿.html"
+    page = nh.build_html(DECK, ITEMS, ["", "", ""], page_id=pid, mode="file", dl=livelib.make_dl_base(html.name, pid))
+    test = """<script>(async()=>{const sleep=t=>new Promise(r=>setTimeout(r,t)),log={},files={},picks=[];
+  const dir={kind:'directory',name:'sensei-slides-comments',queryPermission:async()=>'granted',requestPermission:async()=>'granted',
+    getFileHandle:async(n,o)=>{if(!(n in files)&&!(o&&o.create))throw new DOMException('x','NotFoundError');
+      return{getFile:async()=>({lastModified:1,text:async()=>files[n]}),createWritable:async()=>{let b='';return{write:async s=>{b+=s},close:async()=>{files[n]=b}}}}}};
+  window.showDirectoryPicker=async o=>{picks.push(o&&o.startIn);return dir};
+  const shown=()=>!!document.querySelector('#fs-guide:not([hidden])');
+  await sleep(300);log.on_open=shown();
+  C.push(%s);save();await sleep(300);log.after_first_save=shown();log.picks_before_ok=picks.length;
+  document.querySelector('#fs-guide .ok').click();await sleep(500);log.picks=picks;log.files=Object.keys(files);
+  C.push(%s);save();await sleep(500);log.after_second_save=shown();log.picks_after_second=picks.length;
+  log.written=JSON.parse(files[Object.keys(files)[0]]||'{}').comments.length;
+  const R=document.createElement('pre');R.id='T';R.textContent=JSON.stringify(log);document.body.appendChild(R)})()</script>""" % (
+        json.dumps(comment(1)), json.dumps(comment(2, text="もう1件")))
+    html.write_text(page.replace("</body>", test + "</body>"), encoding="utf-8")
+    with tempfile.TemporaryDirectory() as td:
+        r = subprocess.run([exes[0], "--headless=new", "--disable-gpu", "--no-first-run", "--user-data-dir=" + td,
+                            "--virtual-time-budget=8000", "--dump-dom", html.as_uri()], capture_output=True, timeout=120)
+    m = re.search(r'<pre id="T">(.*?)</pre>', r.stdout.decode("utf-8", "replace"))
+    if not m:
+        pytest.skip("ブラウザが結果を返さなかった")
+    log = json.loads(m.group(1).replace("&quot;", '"'))
+    assert log["on_open"] is False and log["after_first_save"] is True and log["picks_before_ok"] == 0
+    assert log["picks"] == ["downloads"] and log["files"] == [livelib.make_dl_base(html.name, pid) + ".comments.json"]
+    assert log["after_second_save"] is False and log["picks_after_second"] == 1 and log["written"] == 2
+
+
+
+TAP_JS = """<script>(async()=>{const sleep=t=>new Promise(r=>setTimeout(r,t)),log={},P='%(pop)s';
+  const isOpen=()=>%(open)s;
+  const sel=()=>{%(select)s};
+  const tap=(x,y,dx,ms)=>new Promise(r=>{const o={bubbles:true,clientX:x,clientY:y,pointerId:1,isPrimary:true};document.body.dispatchEvent(new PointerEvent('pointerdown',o));
+    setTimeout(()=>{document.body.dispatchEvent(new PointerEvent('pointerup',Object.assign({},o,{clientX:x+dx})));r()},ms)});
+  await sleep(300);sel();await sleep(300);log.opened=isOpen();document.querySelector(P+' textarea').value='書きかけ';
+  await sleep(100);await tap(5,5,80,50);await sleep(100);log.after_drag=isOpen();
+  await tap(5,5,0,900);await sleep(100);log.after_long=isOpen();
+  await tap(5,5,0,50);await sleep(100);log.after_tap=isOpen();
+  sel();await sleep(300);log.restored=document.querySelector(P+' textarea').value;
+  document.querySelector(P+' textarea').value='';await tap(5,5,0,50);await sleep(100);log.empty_closed=!isOpen();
+  sel();await sleep(300);log.after_empty=document.querySelector(P+' textarea').value;
+  const R=document.createElement('pre');R.id='T';R.textContent=JSON.stringify(log);document.body.appendChild(R)})()</script>"""
+
+
+def run_tap_page(html, js, size="1280,800"):
+    """画面なしの Edge か Chrome で開き、TAP_JS の結果（log）を返す。ブラウザが無い・返さなければ skip"""
+    import jsfig_check as jc
+    exes = jc.find_browsers()
+    if not exes:
+        pytest.skip("Edge も Chrome も無い")
+    html.write_text(html.read_text(encoding="utf-8").replace("</body>", js + "</body>"), encoding="utf-8")
+    with tempfile.TemporaryDirectory() as td:
+        r = subprocess.run([exes[0], "--headless=new", "--disable-gpu", "--window-size=" + size, "--no-first-run", "--user-data-dir=" + td,
+                            "--virtual-time-budget=8000", "--dump-dom", html.as_uri()], capture_output=True, timeout=120)
+    m = re.search(r'<pre id="T">(.*?)</pre>', r.stdout.decode("utf-8", "replace"))
+    if not m:
+        pytest.skip("ブラウザが結果を返さなかった")
+    return json.loads(m.group(1).replace("&quot;", '"'))
+
+
+def test_tap_outside_closes_the_comment_box_and_keeps_the_draft(tmp_path):
+    """コメントの小窓の外を押してすぐ離したら閉じる。書きかけはこのブラウザに残り、同じ所をもう一度選ぶと戻る。空なら黙って閉じ、書きかけも消す。
+    ドラッグ（選択を広げる）・長押しでは閉じない（スマホのタッチとパソコンのクリックを、同じ pointer の出来事で見る）"""
+    html = tmp_path / "01_題_原稿.html"
+    html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id="00ff00ff12345678", mode="file"), encoding="utf-8")
+    sel = ("if(!document.body.classList.contains('cm-on'))document.getElementById('cm-mode').click();"
+           "const n=document.querySelectorAll('section')[1].querySelector('.notes'),t=document.createTreeWalker(n,NodeFilter.SHOW_TEXT).nextNode();"
+           "const r=document.createRange();r.setStart(t,0);r.setEnd(t,3);getSelection().removeAllRanges();getSelection().addRange(r);"
+           "t.parentNode.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}))")
+    log = run_tap_page(html, TAP_JS % {"pop": "#cm-pop", "open": "document.querySelector('#cm-pop').classList.contains('open')", "select": sel})
+    assert log == {"opened": True, "after_drag": True, "after_long": True, "after_tap": False, "restored": "書きかけ",
+                   "empty_closed": True, "after_empty": ""}
+
+
+LIST_STEPS = """const lb=document.getElementById('cm-open'),lsOpen=()=>document.body.classList.contains('panel-open');
+  const at=()=>{const r=lb.getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round)};
+  const hit=p=>{const e=document.elementFromPoint(p[0]+p[2]/2,p[1]+p[3]/2);return e&&lb.contains(e)?e:null};
+  await sleep(300);if(lsOpen()){lb.click();await sleep(400)}
+  const p0=at();log.closed0=!lsOpen();(hit(p0)||lb).click();await sleep(400);
+  log.opened=lsOpen();log.same_place=JSON.stringify(at())===JSON.stringify(p0);log.label=lb.innerText.trim();
+  const h=hit(p0);log.on_top=!!h;if(h)h.click();await sleep(400);log.closed=!lsOpen();"""
+
+LIST_JS = """<script>setTimeout(async()=>{const sleep=t=>new Promise(r=>setTimeout(r,t)),log={};
+  %(steps)s
+  const o=document.createElement('pre');o.id='T';o.textContent=JSON.stringify(log);document.body.appendChild(o)},300)</script>"""
+
+
+@pytest.mark.parametrize("size", ["375,800", "1280,800"])
+def test_list_opens_and_closes_with_one_button_in_the_same_place(tmp_path, size):
+    """一覧を開くボタンと閉じるボタンは、同じ所の1つ（押すたびに開く⇄閉じる。開いているあいだは「閉じる」）。
+    開いても閉じてもボタンは指・カーソルの下から動かず、一覧より上に出ている（スマホの幅・パソコンの幅の両方）"""
+    html = tmp_path / "01_題_原稿.html"
+    html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id="00ff00ff12345678", mode="file"), encoding="utf-8")
+    log = run_tap_page(html, LIST_JS % {"steps": LIST_STEPS}, size)
+    assert log == {"closed0": True, "opened": True, "same_place": True, "label": "閉じる", "on_top": True, "closed": True}

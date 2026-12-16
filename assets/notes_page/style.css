@@ -3,7 +3,15 @@
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif;line-height:1.85}
 header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 20px}
-header h1{margin:0;font-size:18px;color:var(--band)}
+header h1{margin:0;font-size:18px;color:var(--band);cursor:pointer}
+/* タイトルを押すと、枚の番号・説明をたたむ・開く（どの幅でも。狭い画面はたたんで始める）。コメントの目次とボタンは残す */
+.hrow{display:flex;align-items:baseline}
+header h1::after{content:" ▴";font-size:12px;color:var(--muted)}header.fold h1::after{content:" ▾"}
+header.fold .sub,header.fold .help,header.fold #snav,header.fold .toc-sw,header.fold .ctoc{display:none!important}
+/* 広い画面でたたんだとき：題とボタンを1行に（たたむ意味が出るように） */
+@media (min-width:900px){header.fold{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px}header.fold .hrow{flex:1;min-width:0}header.fold .navrow{margin-top:0}header.fold .navbox{display:none}header.fold .cm-banner,header.fold .live-st{flex-basis:100%}}
+/* 長い URL・切れ目の無い語は折り返す（折り返さないと、一覧や本文が画面の横へはみ出す） */
+.notes,.cm-panel,.cm-pop,.qa-ans,.cm-toast{overflow-wrap:anywhere}
 header .sub{font-size:12px;color:var(--muted);margin-left:10px;font-weight:normal}
 nav{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 nav a{font-size:12px;min-width:28px;text-align:center;padding:2px 6px;border:1px solid var(--line);border-radius:4px;color:var(--text);text-decoration:none}
@@ -68,7 +76,7 @@ body.cm-on .notes{cursor:text}
 .cm-panel .hd{padding:10px 14px;border-bottom:1px solid var(--line)}
 .cm-panel .hd b{color:var(--band)}
 .cm-panel .hd .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.cm-panel .hd .x{float:right}
+.cm-panel .hd .row[hidden]{display:none}
 .cm-panel .list{overflow:auto;padding:10px 14px;flex:1}
 .cm-panel .note{font-size:12px;color:var(--muted);margin:0 0 8px}
 .cm-item{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-bottom:8px;font-size:13px;line-height:1.6;cursor:pointer}
@@ -81,7 +89,13 @@ body.cm-on .notes{cursor:text}
 /* ---- 答え（右のサイドバーにコメントと1組。answers_add.py がページに入れる） ---- */
 :root{--ok:#3f8a36;--okbg:#e6f4e3;--listw:440px;--ls:1}
 @media (min-width:900px){body.panel-open header,body.panel-open main{margin-right:var(--listw)}}
-@media (max-width:899px){header{padding-right:104px!important}header h1{cursor:pointer;font-size:16px}header h1::after{content:" ▾";font-size:12px;color:var(--muted)}header.open h1::after{content:" ▴"}header:not(.open) .sub,header:not(.open) .help,header:not(.open) nav{display:none}header.open .sub{display:block;margin-left:0}.navrow{flex-wrap:wrap;margin-top:0}.tools{position:absolute;top:6px;right:8px;flex-direction:column;gap:3px}.tools button{font-size:11px;line-height:1.5;padding:1px 8px}.cm-panel{top:auto;left:0;width:100%;height:62vh;border-left:none;border-top:1px solid var(--line);border-radius:12px 12px 0 0;transform:translateY(105%)}#cm-grip{display:none}}
+/* 一覧を開く・閉じるは、同じ所の1つのボタン（開いているあいだは「閉じる」）。押しても指・カーソルの下から動かないよう、
+   パソコンの幅では画面の右上に固定して一覧より上に出し、一覧の上の欄の右をあける。スマホの幅は一覧が下から出て、上の欄は動かない */
+#cm-open .c{display:none}body.panel-open #cm-open .o{display:none}body.panel-open #cm-open .c{display:inline}
+@media (min-width:900px){#cm-open{position:fixed;z-index:30;top:10px;right:16px;min-width:6em;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+  header{z-index:26}      /* ボタンは header の中なので、header ごと一覧より上に（開いているあいだ、header は一覧の左までで重ならない） */
+  body:not(.panel-open) header{padding-right:128px}.cm-panel .hd{padding-right:120px}}
+@media (max-width:899px){header{padding-right:104px!important}header h1{font-size:16px}header:not(.fold) .sub{display:block;margin-left:0}.navrow{flex-wrap:wrap;margin-top:0}.tools{position:absolute;top:6px;right:8px;flex-direction:column;gap:3px}.tools button{font-size:11px;line-height:1.5;padding:1px 8px}.cm-panel{top:auto;left:0;width:100%;height:62vh;border-left:none;border-top:1px solid var(--line);border-radius:12px 12px 0 0;transform:translateY(105%)}#cm-grip{display:none}}
 .cm-filt{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
 .cm-panel .cm-filt button.on{background:var(--band);border-color:var(--band);color:#fff}
 .cm-item.sel{border-color:var(--band);box-shadow:0 0 0 2px rgba(33,95,153,.15)}
@@ -150,7 +164,19 @@ body.cm-on .ans-shot canvas.ans-fig{cursor:crosshair}
 .live-st{margin-top:6px;font-size:12px;color:var(--ok);background:var(--okbg);border-radius:4px;padding:3px 10px}
 .live-st.bad{color:#b91c1c;background:#fde8e8;font-weight:bold}
 .live-st button{font:inherit;font-size:12px;padding:0 10px;margin-left:6px;border:1px solid var(--ok);border-radius:4px;background:#fff;color:var(--ok);cursor:pointer}
-body.live #cm-export2{display:none}
+/* ライブ中は、書き出し・保存先の登録を出さない（コメントは作業の置き場へ自動で保存される）。文章でコピー・読み込みは「⋯」の中 */
+/* ライブのページ：書き出し・保存先の登録は出さない（自動で保存される）。止まった・保存できない・別のライブのときだけ、書き出しを出す（コメントを失わない） */
+body.live:not(.save-bad) #cm-export2,body.live:not(.save-bad) #cm-export{display:none}
+/* ファイルで書ける形（ライブが立たないとき）：コメントは置き場のフォルダへ自動で保存（File System Access）。その仕組みの無いブラウザは「書き出し」1つだけ */
+.fs-guide{position:fixed;inset:0;z-index:60;background:rgba(20,30,45,.35);display:flex;align-items:center;justify-content:center}.fs-guide[hidden]{display:none}
+.fs-guide .box{background:var(--card);color:var(--ink);width:min(560px,calc(100% - 32px));border-radius:10px;padding:16px 18px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.fs-guide .h{margin:0 0 8px;font-weight:bold}
+.fs-guide ol{margin:10px 0 6px;padding-left:1.4em}.fs-guide .note{margin:0 0 12px;color:var(--muted);font-size:12px}.fs-guide .row{display:flex;justify-content:flex-end;gap:8px}.fs-guide .ok{background:var(--band);color:#fff;border-color:var(--band)}
+body.fmode #cm-export,body.fmode #cm-more,body.fmode #cm-extra,body.fmode.fsa #cm-export2{display:none!important}
+/* 読むだけのページ（ファイルで開いた・人に渡した）：書く・保存するボタンは出さない（書こうとすると「ライブで開いて」の案内）。直すも出さない */
+body.ro #cm-export2,body.ro #cm-export,body.ro #cm-more,body.ro #cm-extra,body.ro .cm-item .acts{display:none!important}
+body.ro #live-dot{color:var(--muted);font-weight:normal}
+.live-st a{font-size:12px;margin-left:8px;color:inherit}
 .cm-item .tagn.work{color:var(--ok)}
 .cm-item .tagn.wait{color:var(--muted)}
 .ansload{margin-top:6px;padding:6px 10px 8px;border-left:3px solid #6aa84f;border-radius:3px;background:#f3f8f1;font-size:12px;font-weight:bold;color:var(--ok)}

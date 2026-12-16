@@ -12,8 +12,8 @@
 - コメントモード（C キーか上部の「コメント」ボタン）：原稿の文章を選ぶ／スライドをドラッグで囲むと、その場所にコメントできる。
   コメントはブラウザ（localStorage）に保存され、「一覧」→「書き出し」で <資料名>_コメント.json になる。
   それを comments_read.py で読み、答えを answers_add.py がこのページの右のサイドバーに入れる（コメントと1組。references/answer-deck.md）。
-  作り直すときは、前のページに入っていた答え（と作業フォルダの 質問回答/answers.json）を引き継ぐ
-- ライブ（live_server.py が http://localhost:… で出しているとき）：コメントは書いたときに作業フォルダの comments/live.json へ保存され、
+  作り直すときは、前のページに入っていた答え（とコメントの置き場 コメント/<ページの名前>/answers.json。livelib.store_dir）を引き継ぐ
+- ライブ（live_server.py が http://localhost:… で出しているとき）：コメントは書いたときに置き場の comments/live.json へ保存され、
   答え（answers.json）が変わると、開いたままのページに出る。ファイルをじかに開いたとき（file://）は、ライブの部分は動かない
 - 答えの文の [式] の行と $…$ は組んだ式（MathML。外の部品は読みこまない）、#12 は押すとそのコメントへ移るリンクにする。
   一覧は左の縁のドラッグで幅、A− A＋ で文字の大きさを変えられ（ブラウザが覚える）、開いているあいだは上の枚の番号の列がコメントの目次になる
@@ -278,18 +278,19 @@ UI_EN = [
     ("title=\"コメントと答えをファイルに書き出す", "title=\"Export comments and answers to a file"),
     # 書き出しボタンの title の「（保存先：…）」は build_html が言語に合わせて作る
     (">書き出し</button>", ">Export</button>"),
-    ("title=\"コメント一覧・書き出し（L キー）\">一覧 ", "title=\"Comment list and export (L key)\">List "),
+    ("title=\"コメント一覧を開く・閉じる（L キー）\" aria-controls=\"cm-panel\" aria-expanded=\"false\"><span class=\"o\">一覧 ",
+     "title=\"Open or close the comment list (L key)\" aria-controls=\"cm-panel\" aria-expanded=\"false\"><span class=\"o\">List "),
+    ("<span class=\"c\">閉じる</span></button>", "<span class=\"c\">Close</span></button>"),
     ("コメントモード：原稿の文章を選ぶとその部分に、スライドはドラッグで範囲を囲むとそこにコメントできます（C か Esc で終了）",
      "Comment mode: select text in the script, or drag a box on a slide, to comment there (C or Esc to exit)"),
     ("placeholder=\"疑問点・コメント\"", "placeholder=\"Question or comment\""),
     ("<button class=\"del\">削除</button><span class=\"hint\">Ctrl+Enter で保存</span><button class=\"cancel\">取消</button><button class=\"ok\">保存</button>",
      "<button class=\"del\">Delete</button><span class=\"hint\">Ctrl+Enter to save</span><button class=\"cancel\">Cancel</button><button class=\"ok\">Save</button>"),
-    ("class=\"x\">閉じる</button>", "class=\"x\">Close</button>"),
     ("</span><b>コメント一覧</b>", "</span><b>Comments</b>"),
     ("title=\"JSON ファイルに書き出す（AI に渡す用）\"", "title=\"Export to a JSON file (to give to the AI)\""),
-    ("title=\"任意：一度フォルダを許可すると、以後はダウンロードを通さず直接そこへ保存する\">保存先フォルダを登録",
-     "title=\"Optional: allow a folder once, and later exports are saved there directly\">Register save folder"),
     (">文章でコピー</button>", ">Copy as text</button>"),
+    ("title=\"押すと、枚の番号と説明をたたむ・開く\"", "title=\"Click to fold or unfold the slide numbers and notes\""),
+    ("title=\"そのほか（文章でコピー・読み込み）\"", "title=\"More (copy as text, import)\""),
     # 英字の字体を先に（日本語の字体のままだと、" が全角の ” のように見えた）
     ('font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif', 'font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,"Yu Gothic UI","Meiryo",sans-serif'),
     ('font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif', 'font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,"Yu Gothic UI","Meiryo",sans-serif'),
@@ -320,12 +321,12 @@ WORDS_JA = {"answer": "答え", "unread": "未読", "none": "未回答", "all": 
             "stale": "答えたあとでコメントを直した（次の「コメントの回答を再開して」で答え直す）",
             "page": "ページに入っている答え（このブラウザにはコメントが無い）", "empty": "当てはまるコメントはありません",
             "live": "● ライブ", "live_bad": "⚠ ライブ", "live_t": "ライブ中：コメントは自動で保存され、答えはこのまま出ます",
-            "live_note": "ライブ中：コメントは作業フォルダに自動で保存され、AI の答えはこのページにそのまま出ます（「書き出し」は押さなくてよい）。",
+            "live_note": "ライブ中：コメントは自動で保存され（このページのフォルダの「コメント」の中）、AI の答えはこのページにそのまま出ます。",
             "live_down": "⚠ ライブが止まっています。コメントはこのブラウザに残ります。チャットに「コメントの回答を再開して」と送ってください。",
             "live_idle": "AI はいまコメントを待っていません。チャットに「コメントの回答を再開して」と送ると、AI が書いたコメントを見つけて、ここに答えます（コメントは貼らなくてよい）。",
             "copy": "その一言をコピー", "copied": "コピーしました。チャットに貼って送ってください", "resume": "コメントの回答を再開して",
             "live_unsaved": "⚠ コメントをまだ保存できていません。もう一度試しています。",
-            "live_unread": "⚠ 作業フォルダの {f} が読めません（壊れた・同期の途中）。前に読めた答えを出し、コメントはこのブラウザに残しています。チャットで AI に伝えてください。",
+            "live_unread": "⚠ コメントの置き場の {f} が読めません（壊れた・同期の途中）。前に読めた答えを出し、コメントはこのブラウザに残しています。チャットで AI に伝えてください。",
             "live_newer": "ページが作り直されました。", "reload": "新しい版を読みこむ", "reload_t": "作り直したページに替える（コメントと答えはそのまま）",
             "live_stop": "ライブが止まりました。コメントはこのブラウザに残ります。", "live_back": "ライブにつながりました。",
             "live_other": "⚠ この番地では、別の作業フォルダのライブ（題が同じ別のページ）が動いています。このページのコメントは、そちらに送らず、このブラウザに残します。チャットで AI に、このページのライブを始め直すよう伝えてください。",
@@ -343,17 +344,41 @@ WORDS_JA = {"answer": "答え", "unread": "未読", "none": "未回答", "all": 
             "added": "{k} として足しました（この組のいちばん下）", "del_r": "この追加のコメントを消しますか？",
             "del_with": "このコメントを、追加のコメントごと消しますか？", "oq": "「", "cq": "」",
             "jsfig": "動かせる図", "js_wait": "確かめる前の図です（あとで直ることがあります）", "js_none": "（図は、まだ描けていません）",
-            "js_play": "動かす・止める", "js_fail": "動かせる図が描けません", "js_sep": "、", "knobs": "そのときのつまみ："}
+            "js_play": "動かす・止める", "js_fail": "動かせる図が描けません", "js_sep": "、", "knobs": "そのときのつまみ：",
+            "ro": "読むだけ", "ro_t": "このページは読むだけです（コメントと答えは見えます）。コメントを書くには、AI に「ライブで開いて」と頼んでください",
+            "ro_write": "このページは読むだけです。コメントを書くには、AI に「ライブで開いて」と頼んでください。",
+            "ro_left": "このブラウザにだけ残っている前のコメントが {n} 件あります（前の版のページで書いたもの）。失わないよう、書き出して AI に渡すか、文章でコピーしてチャットに貼ってください。",
+            "ro_export": "書き出し", "ro_copy": "文章でコピー", "ro_live": "ライブで開く",
+            "ro_exported": "「{f}」を書き出しました（ダウンロードフォルダ）。AI に「コメントの回答を再開して」と伝えると、拾って答えます。",
+            "ro_copy_fail": "コピーできませんでした",
+            "fs_dot": "● ダウンロードに保存", "fs_dot_wait": "ダウンロードに保存（未）", "fs_dot_exp": "書き出しで渡す",
+            "fs_dot_t": "書いたコメントは、ダウンロードの中の {d} の {f} に自動で保存されます。AI が読んで、このページの隣の「コメント」（正本）に重ね、答えを同じフォルダに返します",
+            "fs_exp_t": "このブラウザはフォルダへ保存できません。書き終えたら「書き出し」を押して（ダウンロードのフォルダに {f}）、AI に「コメントの回答を再開して」と伝えてください",
+            "fs_ask": "コメントはまだこのブラウザにだけあります。次に保存するとき、保存先（ダウンロードの中の {d}）を聞きます。",
+            "fs_fail": "{d} に保存できませんでした（{e}）。コメントはこのブラウザに残っています。次に保存するとき、もう一度試します。",
+            "fs_msg": "コメントはこのブラウザと、ダウンロードの中の {d} に自動で保存されます。書き終えたら AI に「コメントの回答を再開して」と伝えてください。",
+            "fs_msg_exp": "コメントはこのブラウザに保存されます。書き終えたら「書き出し」を押して、AI に「コメントの回答を再開して」と伝えてください。",
+            "draft_kept": "書きかけを残しました（同じ所をもう一度選ぶと戻ります）", "draft_back": "書きかけを戻しました",
+            "fs_lapsed": "保存先（{d}）の許可が切れています。コメントはこのブラウザにだけ保存され、AI の答えは開き直すまで出ません。",
+            "fg_head": "コメントの保存先を選びます。次に開く窓で「{d}」を選んで、「フォルダーの選択」を押してください。",
+            "fg_wrong": "選んだフォルダは「{d}」ではありませんでした。ダウンロードのフォルダそのものも選べません。もう一度選んでください。",
+            "fg_again": "「{d}」への保存を、もう一度許可してください（ページを開き直すと、許可が切れることがあります）。",
+            "fg_steps": "窓はダウンロードのフォルダで開きます（「{d}」は AI が作っておきました。ダウンロードのフォルダそのものは選べません）"
+                        "|ボタンの言葉は、ブラウザや版で少し違います"
+                        "|見当たらないとき（別の PC で開いたときなど）は、窓の「新しいフォルダー」で「{d}」を作って選ぶ"
+                        "|そのあとの確認で、ファイルの編集（変更の保存）を許可する",
+            "fg_note": "このページが書くのは {f} の1つだけです（書くたびに上書き）。ほかのファイルには触りません。",
+            "fg_pick": "OK（窓を開く）", "fg_allow": "許可する", "fg_cancel": "やめる（コメントはこのブラウザに残る）"}
 WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "All", "fig": "Figure", "edit": "Edit", "badge": "Feedback",
             "stale": "You edited this comment after it was answered (it is answered again next time)",
             "page": "Answer saved in the page (this browser has no copy of the comment)", "empty": "No matching comments",
             "live": "● Live", "live_bad": "⚠ Live", "live_t": "Live: comments are saved automatically, and answers appear here",
-            "live_note": "Live: comments are saved to the work folder automatically, and the AI's answers appear on this page (no need to Export).",
+            "live_note": "Live: comments are saved automatically (in the \"comments\" folder next to this page), and the AI's answers appear on this page.",
             "live_down": "⚠ Live is stopped. Your comments stay in this browser. Send \"Resume answering comments\" in the chat.",
             "live_idle": "The AI is not watching for comments right now. Send \"Resume answering comments\" in the chat, and the AI will find your comments and answer them here (no need to paste them).",
             "copy": "Copy that line", "copied": "Copied. Paste it in the chat and send", "resume": "Resume answering comments",
             "live_unsaved": "⚠ Comments are not saved yet. Trying again.",
-            "live_unread": "⚠ {f} in the work folder cannot be read (broken or still syncing). The last readable answers are shown, and your comments stay in this browser. Tell the AI in the chat.",
+            "live_unread": "⚠ {f} in the comments folder cannot be read (broken or still syncing). The last readable answers are shown, and your comments stay in this browser. Tell the AI in the chat.",
             "live_newer": "The page was rebuilt.", "reload": "Load the new version", "reload_t": "Switch to the rebuilt page (comments and answers stay)",
             "live_stop": "Live stopped. Your comments stay in this browser.", "live_back": "Live is connected again.",
             "live_other": "⚠ A live session of another work folder (another page with the same title) is running at this address. Your comments on this page are not sent there and stay in this browser. Ask the AI in the chat to restart the live session for this page.",
@@ -371,10 +396,34 @@ WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "A
             "added": "Added as {k} (at the bottom of this thread)", "del_r": "Delete this follow-up?",
             "del_with": "Delete this comment and its follow-ups?", "oq": "\"", "cq": "\"",
             "jsfig": "Interactive figure", "js_wait": "Not checked yet (it may change)", "js_none": "(The figure cannot be drawn yet)",
-            "js_play": "Play / pause", "js_fail": "Cannot draw the interactive figure", "js_sep": ", ", "knobs": "Sliders at the time: "}
+            "js_play": "Play / pause", "js_fail": "Cannot draw the interactive figure", "js_sep": ", ", "knobs": "Sliders at the time: ",
+            "ro": "Read only", "ro_t": "This page is read only (comments and answers are shown). To write comments, ask the AI to \"open it live\"",
+            "ro_write": "This page is read only. To write comments, ask the AI to \"open it live\".",
+            "ro_left": "{n} earlier comments are only in this browser (written on an older version of the page). So they are not lost, export them for the AI, or copy them as text and paste them into the chat.",
+            "ro_export": "Export", "ro_copy": "Copy as text", "ro_live": "Open live",
+            "ro_exported": "Exported \"{f}\" (Downloads folder). Send \"Resume answering comments\" in the chat, and the AI picks them up.",
+            "ro_copy_fail": "Could not copy",
+            "fs_dot": "● Saved to Downloads", "fs_dot_wait": "Downloads save (pending)", "fs_dot_exp": "Export to hand over",
+            "fs_dot_t": "Your comments are saved automatically as {f} in {d} inside Downloads. The AI reads it, merges it into \"comments\" next to this page (the main copy), and puts its answers in the same folder",
+            "fs_exp_t": "This browser cannot save to a folder. When you finish, press \"Export\" ({f} in the Downloads folder) and tell the AI \"Resume answering comments\"",
+            "fs_ask": "Your comments are only in this browser for now. On the next save, you will be asked for the place to save ({d} inside Downloads).",
+            "fs_fail": "Could not save to {d} ({e}). Your comments stay in this browser. It will try again on the next save.",
+            "fs_msg": "Comments are saved automatically in this browser and in {d} inside Downloads. When you finish, tell the AI \"Resume answering comments\".",
+            "fs_msg_exp": "Comments are saved in this browser. When you finish, press \"Export\" and tell the AI \"Resume answering comments\".",
+            "draft_kept": "Your unfinished comment was kept (select the same place again to get it back)", "draft_back": "Your unfinished comment is back",
+            "fs_lapsed": "The permission for the save folder ({d}) has ended. Comments are saved only in this browser, and the AI's answers will not appear until you reopen the page.",
+            "fg_head": "Choose where comments are saved. In the window that opens next, choose \"{d}\" and press \"Select Folder\".",
+            "fg_wrong": "The chosen folder is not \"{d}\". The Downloads folder itself cannot be chosen either. Please choose again.",
+            "fg_again": "Please allow saving to \"{d}\" again (the permission may end when the page is reopened).",
+            "fg_steps": "The window opens in your Downloads folder (the AI has made \"{d}\" there; the Downloads folder itself cannot be chosen)"
+                        "|The button wording differs a little between browsers and versions"
+                        "|If it is not there (for example on another PC), make \"{d}\" with \"New folder\" in the window and choose it"
+                        "|In the prompt after that, allow editing files (saving changes)",
+            "fg_note": "This page writes only {f} (overwritten on each save). No other file is touched.",
+            "fg_pick": "OK (open the window)", "fg_allow": "Allow", "fg_cancel": "Cancel (comments stay in this browser)"}
 
 
-def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None, answers=None, page_id=""):
+def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None, answers=None, page_id="", store="", mode="", dl=""):
     """answers：答えの欄に入れる JSON（answers_add.page_block）。None なら空（answers_add.py があとで書き換える）。
     page_id：ページの印（livelib.page_id。回の作業フォルダの live_id の乱数。ライブのサーバーが、自分のページかを照らす）"""
     n = len(items)
@@ -392,6 +441,7 @@ def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None, a
 </section>""")
     fill = {"HTML_LANG": language.lang_code(lang).split('-')[0], "TITLE": html.escape(deck_title), "TITLE_WORD": "原稿" if ja else "Script",
             "CSS": page_part("style.css"), "SAVE_NAME": html.escape(save_name), "COURSE_ID": html.escape(cid), "PAGE_ID": html.escape(page_id),
+            "STORE": html.escape(store), "MODE": html.escape(mode), "DL": html.escape(dl),
             "SUB": f"原稿（発表者ノート）・全{n}枚" if ja else f"Script (speaker notes), {n} slides", "NAV": nav, "SAVE_TITLE": save_title,
             "SECTIONS": "".join(secs), "ANSWERS": answers or EMPTY_ANSWERS,
             "WORDS": json.dumps(WORDS_JA if ja else WORDS_EN, ensure_ascii=False), "JS": page_part("page.js")}
@@ -447,47 +497,71 @@ def export_temp_pdf(pptx, tmpdir):
         sys.exit(f"スライド画像を作れませんでした。{msg}LibreOffice でも書き出せない：{e}")
 
 
+def page_store(pptx, out) -> Path:
+    """原稿のページ out のコメントの置き場（livelib.store_dir：ページと同じフォルダの コメント/<名前>/）を用意して返す。
+    デッキの回の作業フォルダの前の置き場（質問回答/）にコメントと答えがあれば、先に写す（livelib.move_store。食い違えば ✘ で止める）"""
+    import livelib
+    store = livelib.store_dir(out)
+    rnd = None
+    try:
+        import check_done
+        rnd = check_done.find_work(Path(pptx).resolve())
+    except Exception:   # noqa: BLE001
+        pass
+    if rnd is not None and rnd.name != livelib.QA_DIR:     # 回答デッキ（作業フォルダが 質問回答）のページは、前の置き場を持たない
+        try:
+            msg = livelib.move_store(rnd / livelib.QA_DIR, rnd, store)
+        except livelib.Conflict as e:
+            sys.exit(f"✘ {e}")
+        if msg:
+            print(msg)
+    store.mkdir(parents=True, exist_ok=True)
+    return store
+
+
 def carried_answers(pptx, out):
-    """(件数, 答えの欄の JSON)：前のページに入っていた答えと、作業フォルダの 質問回答/answers.json（あればこちらが先）。
+    """(件数, 答えの欄の JSON)：前のページに入っていた答えと、置き場（コメント/<名前>/）の answers.json（あればこちらが先）、
+    置き場のコメント（ライブで書いた分。無ければ前のページに入っていた分）。件数は答えとコメントを足した数（0 なら空の欄）。
     作り直しても答えが消えない（ブラウザのコメントは、ページの題が同じなのでそのまま残る）。"""
     import answers_add
     import livelib
     prev = answers_add.read_page_answers(out)
-    qa, stored = None, {}
+    w = page_store(pptx, out)
+    qa, stored, cs = w, {}, None
     try:
-        import check_done
-        w = check_done.find_work(pptx.resolve())
-        if w is not None and w.name != "質問回答" and (w / "質問回答" / answers_add.STORE).exists():
-            qa = w / "質問回答"
-            stored = answers_add.load_answers(qa)
-    except livelib.Unreadable as e:     # answers.json には触らない。前のページの答えだけを入れたと言う（check_done.py が ✘ にする）
-        print(f"！答えのファイルが読めない：{e}。前のページに入っていた答えだけを入れた。"
-              f"直したら answers_add.py {qa.as_posix() if qa else '<質問回答>'} で入れ直す")
-    except Exception:
-        pass
+        stored = answers_add.load_answers(w)
+        cs = answers_add.store_comments(w)
+    except livelib.Unreadable as e:     # 置き場には触らない。前のページの答え・コメントだけを入れたと言う（check_done.py が ✘ にする）
+        print(f"！置き場のファイルが読めない：{e}。前のページに入っていた答えとコメントだけを入れた。"
+              f"直したら answers_add.py {w.as_posix()} で入れ直す")
     merged = {**prev, **stored}
-    return len(merged), answers_add.page_block(qa, merged)
+    if cs is None:      # 置き場にコメントが無い：前のページに入っていたコメントを引き継ぐ（ファイルで開いても全部見える）
+        cs = answers_add.read_page_comments(out)
+    return len(merged) + len(cs), answers_add.page_block(qa, merged, cs)
 
 
-def page_mark(pptx):
-    """ページの印（body の data-page-id）：デッキの回の作業フォルダの live_id（livelib.page_id）。
-    作業フォルダが見つからないデッキは印なし（ライブのサーバーは、印の無いページとして扱う）"""
+def page_mark(pptx, out):
+    """ページの印（body の data-page-id）：ページの置き場の live_id（livelib.page_id。前の置き場の回の作業フォルダに印があれば、それを写して使う）"""
     import livelib
-    try:
-        import check_done
-        w = check_done.find_work(Path(pptx).resolve())
-    except Exception:   # noqa: BLE001
-        return ""
-    return (livelib.page_id(w) or "") if w is not None else ""
+    return livelib.page_id(page_store(pptx, out)) or ""
+
+
+def livelib_store(out) -> str:
+    import livelib
+    return livelib.store_dir(out).as_posix()
 
 
 def main():
+    import livelib
     import tempfile
     import pymupdf as fitz
     fitz.TOOLS.mupdf_display_errors(False)   # LibreOffice の PDF の構造ツリーの警告（無害）を出さない
     ap = argparse.ArgumentParser()
     ap.add_argument("pptx")
     ap.add_argument("-o", "--out", help="出力HTML（省略時は <資料名>_原稿.html）")
+    ap.add_argument("--mode", choices=["live", "file"],
+                    help="ページの形：live＝ライブで書き、ファイルで開くと読むだけ（既定）。file＝ファイルで開いても書ける"
+                         "（ライブが立たないとき。ふつうは live_server.py --no-live が切り替える）。省略時は前のページの形のまま")
     a = ap.parse_args()
     pptx = Path(a.pptx)
     prs = Presentation(str(pptx))
@@ -507,11 +581,14 @@ def main():
     save, cid = save_setting(pptx), course_id(pptx)
     lang = language.name_of_code(prs.core_properties.language)   # zemi.Deck が書いた言語の印（無ければ日本語）
     answers = carried_answers(pptx, out)
-    pid = page_mark(pptx)
+    pid = page_mark(pptx, out)
+    mode = {"live": "", "file": livelib.FILE_MODE}[a.mode] if a.mode else livelib.page_mode(out)
+    store = livelib.store_dir(out).relative_to(out.parent).as_posix()    # 置き場の場所（ページからの相対。ファイルで書ける形が示す）
     out.write_text(build_html(deck_title, items, imgs, slide_questions(prs), save, cid, lang=lang,
-                              answers=answers[1] if answers[0] else None, page_id=pid), encoding="utf-8")
+                              answers=answers[1] if answers[0] else None, page_id=pid, store=store, mode=mode,
+                              dl=livelib.make_dl_base(out.name, pid)), encoding="utf-8")
     if answers[0]:
-        print(f"コメントへの答え {answers[0]} 件を入れた（前のページと 質問回答/answers.json から）")
+        print(f"コメントと答え {answers[0]} 件を入れた（前のページと 置き場 {livelib_store(out)} から）")
     if save:
         print(f"コメントの保存先（README の指定）: {save[1]}" + (f"　講座ID: {cid}" if cid else ""))
     print(f"saved {out} ({len(items)} slides, {out.stat().st_size // 1024} KB)")

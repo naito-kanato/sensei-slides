@@ -149,7 +149,7 @@ def test_live_state_and_page_carry_reply_answers(tmp_path, monkeypatch):
     import check_done as cd
     monkeypatch.setattr(cd, "find_work", lambda p: None)
     n, block = nh.carried_answers(html.with_name("01_題_スライド.pptx"), html)
-    assert n == 2 and '"rn": 1' in block and '"parent": "c1"' in block
+    assert n == 3 and '"rn": 1' in block and '"parent": "c1"' in block     # 答え2件と、コメントの写し1件（追加はその中）
 
 
 def page_js(answers=None, lang=None):
@@ -164,7 +164,7 @@ def test_page_reply_parts():
     assert 'class="ans-shot${jn?\' jsw\':\'\'}" data-k="${k}"' in js and "on:'fig',rect" in js and "on:onv,quote" in js
     assert re.search(r"const f=byKey\(rf\.dataset\.ref\);.*?showItem\(\(f\.r\|\|f\.c\)\.id\)\},true\);", js, re.S)
     # 書き出しは今までの形のまま（replies はコメントの中に入る）
-    assert "comments:[...C].sort((p,q)=>p.slide-q.slide||p.n-q.n).map(({lost,...c})=>c)" in js
+    assert "comments:[...(list||C)].sort((p,q)=>p.slide-q.slide||p.n-q.n).map(({lost,...c})=>c)" in js
     # コメントの目次にも #3-1
     assert '<a class="c r st-${stOf(r)}' in js
     en, _ = page_js(lang="英語")

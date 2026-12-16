@@ -14,15 +14,23 @@ const h=location.hash.match(/^#s(\d+)$/);if(h)go(+h[1]-1);else mark(0);
 /* ================= コメント機能 =================
    文章：コメントモードで原稿の文章を選ぶ → その範囲にコメント（引用＋前後の文脈＋文字位置で記録）
    スライド：コメントモードでスライド画像をドラッグ → 囲んだ範囲にコメント（画像に対する 0〜1 の割合で記録）
-   保存はこのブラウザの localStorage。「一覧」→「書き出し」で JSON にして AI に渡す */
+   ライブのページ（http://localhost）だけが書ける：コメントは作業フォルダ（コメントの置き場）に自動で保存。ファイルで開いたページは読むだけ（RO） */
 /* ライブ：live_server.py が出しているページ（http://localhost:…）のときだけ on になる（ファイルをじかに開いたときは偽） */
 const LIVE_OK=/^https?:$/.test(location.protocol)&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+/* 読むだけ（RO）：ライブでないページ（ファイルをじかに開いた・人に渡した）。コメントと答えは全部見えるが、書けない（書こうとすると
+   「AI に『ライブで開いて』と頼む」の案内）。コメントはページの中（答えの欄の comments。ライブのサーバーが live.json から入れる）から読む。
+   このページのライブのサーバーが動いていれば、ライブの番地へ移る（下の liveProbe） */
+const FILEMODE=!LIVE_OK&&document.body.dataset.mode==='file',FSA=FILEMODE&&typeof window.showDirectoryPicker==='function';
+const RO=!LIVE_OK&&!FILEMODE;
 /* 保存の鍵：ページの題。ライブのページは、ページの印（data-page-id。回の作業フォルダの live_id の乱数）も足す（題と名前が同じ別の作業フォルダのページが、前に同じ番地を
    使っていても、その保存を読まない）。DKEY：消した印（下の mergeC） */
 const PAGE_ID=document.body.dataset.pageId||'';
 const KEY='zemi-comments:'+document.title+(LIVE_OK&&PAGE_ID?'@'+PAGE_ID:''),DKEY=KEY+':deleted';
 const $=s=>document.querySelector(s);
-$('header h1').addEventListener('click',()=>$('header').classList.toggle('open'));   /* スマホ：タイトルを押すと、枚数・ページ番号・操作の説明が開く */
+/* タイトルを押すと、枚の番号の列・枚数・操作の説明をたたむ・開く（どの幅でも）。狭い画面はたたんで始め、広い画面は前に選んだほう（ブラウザが覚える） */
+const HFKEY='zemi-headfold',NARROW=matchMedia('(max-width:899px)');
+try{$('header').classList.toggle('fold',NARROW.matches||localStorage.getItem(HFKEY)==='1')}catch(e){$('header').classList.toggle('fold',NARROW.matches)}
+$('header h1').addEventListener('click',()=>{const f=$('header').classList.toggle('fold');if(!NARROW.matches)try{localStorage.setItem(HFKEY,f?'1':'0')}catch(e){}});
 let C=[],on=false,drag=null,pop=null,IT=[];
 const D0=(()=>{try{return JSON.parse(document.getElementById('cm-answers').textContent)||{}}catch(e){return{}}})(),A=Array.isArray(D0.answers)?D0.answers:[],
   AM=Object.fromEntries(A.map(a=>[a.id,a])),SEENKEY='zemi-seen:'+document.title,PANELKEY='zemi-panel:'+document.title,opened=new Set();
@@ -32,11 +40,14 @@ const LIVE={on:false,v:'',cv:null,path:'',html0:null,working:new Set(),wk:'',att
 const FIRST_SEEN=(()=>{try{return localStorage.getItem(SEENKEY)===null}catch(e){return false}})();
 /* 消したコメント・追加のコメントの id（消した印）。重ねるとき（mergeC）に、別のタブや作業フォルダの保存から戻さないために残す */
 let DEL=new Set();
-function load(){try{C=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){C=[]}
-  try{DEL=new Set((JSON.parse(localStorage.getItem(DKEY)||'[]')||[]).filter(x=>typeof x==='string'))}catch(e){}}
+function load(){if(RO){C=(Array.isArray(D0.comments)?D0.comments:[]).filter(c=>c&&typeof c==='object'&&typeof c.id==='string').map(c=>Object.assign({},c));legacyLoad();return}
+  try{C=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){C=[]}
+  try{DEL=new Set((JSON.parse(localStorage.getItem(DKEY)||'[]')||[]).filter(x=>typeof x==='string'))}catch(e){}
+  // ファイルで書ける形：ページに入っているコメント（置き場から入れた分）と、このブラウザの保存を重ねる（消した印は戻さない）
+  if(FILEMODE&&Array.isArray(D0.comments))C=mergeC(D0.comments.filter(c=>c&&typeof c.id==='string'),C,DEL)}
 function saveDel(){try{if(DEL.size)localStorage.setItem(DKEY,JSON.stringify([...DEL]))}catch(e){}}
-function save(){saveDel();try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){if(!LIVE.on)alert('ブラウザに保存できませんでした。「書き出し」でファイルに残してください。')}
-  livePush()}   // ライブ中は、作業フォルダ（comments/live.json）にも保存する
+function save(){if(RO)return;saveDel();try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){if(!LIVE.on&&!FSA)alert('ブラウザに保存できませんでした。「書き出し」でファイルに残してください。')}
+  livePush();fsPush()}   // ライブ中は、作業フォルダ（comments/live.json）にも保存する
 function saveLocal(){saveDel();try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){}}
 /* 2つのコメントの集まりを重ねる（ライブで、作業フォルダの保存 a と、このページのコメント b）。全部を上書きしないで重ねるので、
    別のタブで書いた分・読めないあいだに書いた分が消えない。決まり：消した印（del）の id は、どちらにあっても戻さない。
@@ -181,7 +192,7 @@ const fxRO=typeof ResizeObserver==='function'?new ResizeObserver(es=>es.forEach(
 /* （MATH-END） */
 function notesOf(i){return secs[i].querySelector('.notes')}
 function shotOf(i){return secs[i].querySelector('.shot')}
-function setMode(v){on=v;document.body.classList.toggle('cm-on',on);$('#cm-mode').classList.toggle('on',on);if(!on)closePop();}
+function setMode(v){if(v&&RO){roTell();return}on=v;document.body.classList.toggle('cm-on',on);$('#cm-mode').classList.toggle('on',on);if(!on)closePop();}
 
 /* ---- 文章の範囲 <-> 文字位置 ---- */
 function offset(root,node,off){const r=document.createRange();r.setStart(root,0);r.setEnd(node,off);return r.toString().length}
@@ -230,26 +241,45 @@ function renderAnswers(){document.querySelectorAll('.qa-row').forEach(r=>{
 
 /* ---- 入力欄（新規・編集） ---- */
 function openPop(x,y,opt){
+  if(RO){if(opt.tmp)opt.tmp.remove();roTell();return}   // 読むだけのページでは書かない
   pop=opt;const el=$('#cm-pop');
   el.querySelector('.k').textContent=opt.label;
   const q=el.querySelector('.q');q.style.display=opt.quote?'block':'none';q.textContent=opt.quote||'';
-  const ta=el.querySelector('textarea');ta.value=opt.text||'';
+  const ta=el.querySelector('textarea');ta.value=opt.text||'';const dk=draftKey(opt);if(DR[dk]){ta.value=DR[dk];toast(L.draft_back)}   // 書きかけを戻す
   el.querySelector('.del').style.display=opt.id||opt.rid?'inline-block':'none';
   el.classList.add('open');
   const W=el.offsetWidth,H=el.offsetHeight;
   el.style.left=Math.max(8,Math.min(innerWidth-W-8,x))+'px';el.style.top=Math.max(8,Math.min(innerHeight-H-8,y))+'px';
-  setTimeout(()=>ta.focus(),0);
+  setTimeout(()=>ta.focus(),0);popAt=performance.now();
 }
-function closePop(){const el=$('#cm-pop');el.classList.remove('open');if(pop&&pop.tmp)pop.tmp.remove();pop=null;}
+/* 書きかけ（下書き）：小窓を、保存せずに外を押して閉じた・ほかの所を選んだときは、書きかけをこのブラウザに残し、同じ所をもう一度選ぶ・
+   開くと戻す。保存した・「取消」を押した・空にして閉じたときは消す。どこへの書きかけかは、コメントの id か、選んだ所（枚・範囲）で見分ける */
+const DRKEY='zemi-drafts:'+document.title+(LIVE_OK&&PAGE_ID?'@'+PAGE_ID:'');let DR={},popAt=0;try{DR=JSON.parse(localStorage.getItem(DRKEY)||'{}')||{}}catch(e){}
+function draftKey(o){const d=o.data||(o.reply&&o.reply.data)||{};
+  return JSON.stringify([o.id||'',o.rid||'',(o.reply&&o.reply.cid)||'',d.slide||'',d.kind||'',d.start,d.end,d.rect||'',d.of||'',d.on||'',o.id||o.rid?'':(o.quote||d.quote||'')])}
+function saveDR(){try{if(Object.keys(DR).length)localStorage.setItem(DRKEY,JSON.stringify(DR));else localStorage.removeItem(DRKEY)}catch(e){}}
+function closePop(keep){const el=$('#cm-pop');
+  if(pop){const k=draftKey(pop),t=el.querySelector('textarea').value;
+    if(keep!==false&&t.trim()&&t.trim()!==(pop.text||'').trim()){if(DR[k]!==t){DR[k]=t;saveDR();toast(L.draft_kept)}}
+    else if(k in DR){delete DR[k];saveDR()}}
+  el.classList.remove('open');if(pop&&pop.tmp)pop.tmp.remove();pop=null;}
+/* 小窓の外をタップ・クリックしたら閉じる（書きかけは残す）。閉じるのは「押してすぐ離した」ときだけ：選択を広げるドラッグ・選択のつまみ・
+   長押し・スクロール（pointercancel）では閉じない。離したあとに文が選ばれていれば（選んでいる最中）閉じない。開いた操作そのものも数えない */
+let tapD=null;
+document.addEventListener('pointerdown',e=>{tapD=pop&&!tgt(e).closest('#cm-pop')?{x:e.clientX,y:e.clientY,t:performance.now()}:null},true);
+document.addEventListener('pointercancel',()=>{tapD=null},true);
+document.addEventListener('pointerup',e=>{const d=tapD;tapD=null;if(!d||!pop||popAt>d.t)return;
+  if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>10||performance.now()-d.t>600)return;
+  setTimeout(()=>{const s=getSelection();if(s&&!s.isCollapsed&&String(s).trim())return;if(pop&&popAt<d.t)closePop()},0)},true);
 function commitPop(){
   if(!pop)return;const t=$('#cm-pop textarea').value.trim(),now=new Date().toISOString();let nr=null,nc=null;
-  if(!t){if(pop.id||pop.rid)delC(pop.id||pop.rid);closePop();return;}
+  if(!t){if(pop.id||pop.rid)delC(pop.id||pop.rid);closePop(false);return;}
   if(pop.rid){const f=findAny(pop.rid);if(f&&f.r&&!f.r.page){f.r.comment=t;f.r.updated=now;}}
   else if(pop.reply){nc=ensureC(pop.reply.cid);   // 追加のコメント：そのコメントの replies のいちばん下に #N-M で足す
     if(nc){nc.replies=nc.replies||[];nr=Object.assign({id:uid(),n:nextRn(nc),comment:t,created:now},pop.reply.data);nc.replies.push(nr);}}
   else if(pop.id){const c=C.find(c=>c.id===pop.id);c.comment=t;c.updated=now;}
   else{const c=Object.assign({id:uid(),n:nextN(),comment:t,created:now},pop.data);C.push(c);}
-  save();closePop();render();
+  save();closePop(false);render();
   if(nr){selId=nr.id;touched=Date.now();render();const el=$('#cm-list').querySelector(`.rp[data-rid="${nr.id}"]`);   // 一覧は動かさず、足した所を光らせる
     if(el){el.scrollIntoView({block:'nearest'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600);}
     toast(L.added.replace('{k}',keyOf(nc,nr)));}
@@ -356,7 +386,7 @@ function renderList(){
   const L2=$('#cm-list'),all=IT,E=all.flatMap(ents),nNone=E.filter(x=>!ansOf(x)||stale(x)).length,nNew=E.filter(unread).length;
   $('#cm-filt').innerHTML=[['all',L.all,E.length],['none',L.none,nNone],['unread',L.unread,nNew]]
     .map(([k,t,n])=>`<button data-f="${k}" class="${filt===k?'on':''}">${t} ${n}</button>`).join('');
-  if(!all.length){L2.innerHTML='<p class="note">まだコメントはありません。「コメント」ボタン（C キー）でコメントモードにして、原稿の文章を選ぶか、スライドをドラッグで囲んでください。</p>';return;}
+  if(!all.length){L2.innerHTML=RO?`<p class="note">${esc(L.ro_write)}</p>`:'<p class="note">まだコメントはありません。「コメント」ボタン（C キー）でコメントモードにして、原稿の文章を選ぶか、スライドをドラッグで囲んでください。</p>';return;}
   const pick=LIVE.on&&E.some(x=>todoOf(x)&&LIVE.working.has(x.id));   // AI がいま答えているコメント（追加のコメントも）がある
   L2.innerHTML=all.filter(pass).sort((p,q)=>p.slide-q.slide||p.n-q.n).map(c=>`<div class="cm-item st-${stOf(c)}${c.id===selId?' sel':''}${RS(c).some(r=>r.id===selId)?' sub':''}${c.page?' page':''}" data-id="${c.id}" data-slide="${c.slide}">
    <div class="k"><b>#${c.n}</b>　スライド ${c.slide}・${kindLabel(c)}${tagOf(c,pick)}</div>
@@ -432,7 +462,7 @@ function items(){const ids=new Set(C.map(c=>c.id)),rids=new Set();C.forEach(c=>(
   return all}
 function setSeen(id){const a=AM[id];if(a&&seen[id]!==a.at){seen[id]=a.at;try{localStorage.setItem(SEENKEY,JSON.stringify(seen))}catch(e){}}}
 function panelOpen(){return $('#cm-panel').classList.contains('open')}
-function setPanel(v,remember){$('#cm-panel').classList.toggle('open',v);document.body.classList.toggle('panel-open',v);
+function setPanel(v,remember){$('#cm-panel').classList.toggle('open',v);document.body.classList.toggle('panel-open',v);$('#cm-open').setAttribute('aria-expanded',String(v));
   if(remember)try{localStorage.setItem(PANELKEY,v?'open':'closed')}catch(e){}
   updateToc()}
 function selectItem(id){const f=findAny(id);if(!f)return;const c=f.c;selId=id;touched=Date.now();setPanel(true);
@@ -499,12 +529,12 @@ function setFS(i){fsI=Math.max(0,Math.min(FS.length-1,i));document.documentEleme
    const w=parseInt(document.documentElement.style.getPropertyValue('--listw'))||0;memSet(LWKEY,w||'')};
  g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
  g.addEventListener('dblclick',()=>{setLW(0);memSet(LWKEY,'')})}
-function exportData(){return{format:'zemi-comments',version:1,deck:document.title.replace(/ 原稿$/,''),
+function exportData(list){return{format:'zemi-comments',version:1,deck:document.title.replace(/ 原稿$/,''),page_id:PAGE_ID,
   html:LIVE.path||decodeURIComponent(location.pathname),course_id:document.body.dataset.courseId||'',
   slides:secs.length,exported:new Date().toISOString(),
-  comments:[...C].sort((p,q)=>p.slide-q.slide||p.n-q.n).map(({lost,...c})=>c),
+  comments:[...(list||C)].sort((p,q)=>p.slide-q.slide||p.n-q.n).map(({lost,...c})=>c),
   ...(DEL.size?{deleted:[...DEL]}:{})}}   // deleted：消した印（ライブで、別のタブ・作業フォルダの保存と重ねるときに、消したものを戻さない。AI の道具は読まない）
-function asText(){const d=exportData();let s=`# コメント：${d.deck}（${d.comments.length}件）\n`,last=0;
+function asText(list){const d=exportData(list);let s=`# コメント：${d.deck}（${d.comments.length}件）\n`,last=0;
   d.comments.forEach(c=>{if(c.slide!==last){s+=`\n## スライド ${c.slide}\n`;last=c.slide;}
     s+=c.kind==='answer'?`- #${c.n} ${c.q} への答え（問題：${c.quote}）\n  → ${c.comment.replace(/\n/g,'\n    ')}\n`
       :c.kind==='text'?`- #${c.n} 原稿「${c.quote}」\n  → ${c.comment.replace(/\n/g,'\n    ')}\n`
@@ -516,34 +546,97 @@ function asText(){const d=exportData();let s=`# コメント：${d.deck}（${d.c
 function exportName(){const b=fileBase(),id=document.body.dataset.courseId||'';
   return (id?(/^\d/.test(b)?id+b:id+'_'+b):b)+'_コメント.json'}
 function fileBase(){const f=(LIVE.path||decodeURIComponent(location.pathname)).split('/').pop()||'';return f.replace(/_(原稿|script)\.html$/,'').replace(/\.html$/,'')||document.title.replace(/ 原稿$/,'')}
-/* 書き出し：保存先は資料フォルダの README（00_README.md の「書き出しの保存先」）で決まる。ページには保存先の名前だけを入れ、
-   絶対パスは入れない（原稿のページを人に渡すと、ユーザー名やフォルダの場所が見えるため）。
-   ブラウザはページから任意のフォルダへ書けないので、ふだんは何も聞かずにダウンロードフォルダへ保存し、
-   AI が comments_read.py で読むときに、JSON の html（書き出したときのページの場所）の隣の README から保存先を決めて移す（ユーザーにフォルダを選ばせない）。
-   一覧の「保存先フォルダを登録」で一度フォルダを許可しておけば（任意・全デッキ共通）、以後はそこへ直接保存する */
+/* 書き出し（ファイルで書ける形で、File System Access の無いブラウザ・ライブが止まったとき）：保存先は資料フォルダの README
+   （00_README.md の「書き出しの保存先」）で決まる。ページには保存先の名前だけを入れ、絶対パスは入れない（原稿のページを人に渡すと、
+   ユーザー名やフォルダの場所が見えるため）。ダウンロードフォルダへ保存し、AI が comments_read.py で読むときに、JSON の html
+   （書き出したときのページの場所）の隣の README から保存先を決めて移す */
 const SAVE_NAME=document.body.dataset.saveName||'';
 function idb(){return new Promise((ok,ng)=>{const r=indexedDB.open('zemi-comments',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error);})}
 async function kv(k,v){const db=await idb();return new Promise((ok,ng)=>{const t=db.transaction('kv',v===undefined?'readonly':'readwrite'),s=t.objectStore('kv');
   const r=v===undefined?s.get(k):v===null?s.delete(k):s.put(v,k);r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error);})}
-const DIRKEY='dir:'+((document.body.dataset.courseId||'')+'/'+SAVE_NAME||'default');
 function toast(s){const t=$('#cm-toast');t.textContent=s;t.classList.add('open');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('open'),6000);$('#cm-msg').textContent=s;}
-async function grantedDir(){   // 登録済みで、いま許可が出ているフォルダだけ返す（確認の画面は出さない）
-  try{const h=await kv(DIRKEY);if(h&&await h.queryPermission({mode:'readwrite'})==='granted')return h;}catch(e){}
-  return null;
-}
-async function registerDir(){
-  if(!window.showDirectoryPicker){toast('このブラウザでは登録できません。書き出しはダウンロードフォルダに保存されます');return;}
-  try{const h=await showDirectoryPicker({id:'zemi-comments',mode:'readwrite'});
-    if(SAVE_NAME&&h.name!==SAVE_NAME&&!confirm('「'+h.name+'」が選ばれました。README の保存先は「'+SAVE_NAME+'」です。\nこのフォルダを登録しますか？'))return;
-    await kv(DIRKEY,h);toast('「'+h.name+'」を保存先に登録しました（同じ保存先のデッキ全部で使います）');}
-  catch(e){if(e.name!=='AbortError')toast('登録できませんでした: '+e.message);}
-}
+/* ---- ファイルで書ける形（ライブのサーバーが立たないとき。AI が live_server.py --no-live でこの形にする）----
+   正本はコメントの置き場（このページの隣の コメント/<名前>/）。ページはそこへ書けないので、窓口を通す：
+   窓口＝ダウンロードの中の専用のフォルダ <ダウンロード>/sensei-slides-comments/（AI のスクリプトが先に作る。この PC の中だけ）。
+   書く者ごとにファイルを分ける（同じファイルを2者が上書きして消し合わない）：ページが書くのは <頭>.comments.json（このページの
+   コメント全部）、スクリプトが書くのは <頭>.answers.json（答えと、正本のコメントの写し）。<頭>（DLB）は決まった名前で、中身にもページの印。
+   AI の道具（live_wait.py・live_server.py）が、comments を2つのタブと同じ決まりで正本へ重ね、正本が変わるたびに answers を書き直す。
+   ページは answers を数秒おきに読む（開いたまま答えが出る）。
+   ダウンロードのフォルダ全体は選ばせない：ファイルで開いたページ（file://）は、ブラウザの中でページどうし保存の置き場
+   （IndexedDB・許可）を分け合う（Chromium・Chrome・Edge で確かめた）ので、全体の許可とその扱い（ハンドル）を残すと、あとで開いた
+   別のローカルの HTML がダウンロードの中を読み書きできうる。専用のフォルダなら、触れるのはコメントのファイルだけ。
+   Chrome・Edge（File System Access）：最初にコメントを保存したとき、案内の小窓を出し、その「OK」を押した操作をきっかけに、
+   ダウンロードのフォルダで窓を開く（startIn）。選んだフォルダは名前で確かめ、専用のフォルダでなければ同じ小窓で知らせて選び直す。
+   選んだフォルダはこのブラウザ（IndexedDB）に1つ覚え（全部のページで共通）、許可が切れたら、そう出して聞き直す。
+   File System Access の無いブラウザ（Firefox・Safari）は「書き出し」1つだけ（同じ名前で、ダウンロードの直下へ。AI の道具は名前の形と
+   中身の印で拾う。答えはページを開き直すと出る）。保存はいつもこのブラウザにもする（失わない） */
+const SKILL='sensei-slides',DL_SUB=SKILL+'-comments';
+const FST={dir:null,busy:false,dirty:false,st:''};
+// 窓口のファイルの決まった名前の頭（notes_html.py がページに入れる data-dl）。ページが書くのは .comments.json、スクリプトが書くのは .answers.json
+const DLB=document.body.dataset.dl||DL_SUB+'_'+(fileBase().replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,24)||'page')+'_'+(PAGE_ID||'0').slice(0,8);
+function dlName(){return DLB+'.comments.json'}
+function fsNote(st,err){FST.st=st;const el=$('#live-st'),dot=$('#live-dot');if(!FILEMODE)return;
+  dot.hidden=false;dot.textContent=FSA?(st==='ok'?L.fs_dot:L.fs_dot_wait):L.fs_dot_exp;dot.title=(FSA?L.fs_dot_t:L.fs_exp_t).replace('{f}',dlName()).replace('{d}',DL_SUB);
+  const m=(st==='ask'?L.fs_ask:st==='lapsed'?L.fs_lapsed+` <a href="#" id="fs-allow">${esc(L.fg_allow)}</a>`:st==='fail'?L.fs_fail.replace('{e}',esc(err||'')):'').split('{d}').join(DL_SUB);
+  el.hidden=!m;el.className='live-st'+(st==='fail'||st==='lapsed'?' bad':'');el.innerHTML=m;
+  const a=$('#fs-allow');if(a)a.onclick=e=>{e.preventDefault();fsPush()}}
+function fsOk(d){return String(d&&d.name||'')===DL_SUB}   // 専用のフォルダだけ（ダウンロードのフォルダそのもの・ほかのフォルダは断る）
+async function fsWrite(){const f=await FST.dir.getFileHandle(dlName(),{create:true}),w=await f.createWritable();
+  await w.write(JSON.stringify(exportData(),null,1));await w.close()}
+/* 窓を開く前の案内の小窓（kind：first＝はじめて選ぶ・wrong＝選び間違えた・again＝許可が切れた）。「フォルダを選ぶ」（again は
+   「許可する」）を押した操作をきっかけに窓を開く。「やめる」ならコメントはこのブラウザに残る。ブラウザの窓の言葉は版で変わるので、言い切りすぎない */
+function fsAsk(kind){return new Promise(res=>{let g=$('#fs-guide');
+  if(!g){g=document.createElement('div');g.id='fs-guide';g.className='fs-guide';g.setAttribute('role','dialog');g.setAttribute('aria-modal','true');document.body.appendChild(g)}
+  const head=(kind==='wrong'?L.fg_wrong:kind==='again'?L.fg_again:L.fg_head).split('{d}').join(DL_SUB);
+  g.innerHTML=`<div class="box"><p class="h">${esc(head)}</p>`
+    +(kind==='again'?'':`<ol>${L.fg_steps.split('{d}').join(DL_SUB).split('|').map(s=>`<li>${esc(s)}</li>`).join('')}</ol><p class="note">${esc(L.fg_note.replace('{f}',dlName()))}</p>`)
+    +`<div class="row"><button class="cancel" type="button">${esc(L.fg_cancel)}</button><button class="ok" type="button">${esc(kind==='again'?L.fg_allow:L.fg_pick)}</button></div></div>`;
+  g.hidden=false;const done=v=>{g.hidden=true;res(v)};
+  g.querySelector('.ok').onclick=()=>done(true);g.querySelector('.cancel').onclick=()=>done(false);g.querySelector('.ok').focus()})}
+async function fsSave(){
+  try{
+    if(!FST.dir)FST.dir=await kv('dl:'+SKILL).catch(()=>null)||null;
+    if(FST.dir){let p=await FST.dir.queryPermission({mode:'readwrite'});
+      if(p!=='granted'){if(!(await fsAsk('again'))){fsNote('ask');return}       // 許可が切れた（開き直した）：短い案内から聞き直す
+        p=await FST.dir.requestPermission({mode:'readwrite'})}
+      if(p!=='granted'){fsNote('ask');return}}
+    else{for(let kind='first';;kind='wrong'){
+        if(!(await fsAsk(kind))){fsNote('ask');return}
+        const d=await window.showDirectoryPicker({id:'zemi-dl',mode:'readwrite',startIn:'downloads'});
+        if(fsOk(d)){FST.dir=d;await kv('dl:'+SKILL,d).catch(()=>{});break}}}   // 違うフォルダ：同じ小窓で知らせて、選び直す
+    await fsWrite();fsNote('ok');fsPoll()}
+  catch(e){if(e&&(e.name==='AbortError'||e.name==='SecurityError'||e.name==='NotAllowedError')){fsNote('ask');return}
+    FST.dir=null;fsNote('fail',e&&e.message)}}
+/* 保存のたびに呼ぶ。書いているあいだ・小窓を出しているあいだの保存は、終わったあとに1回にまとめて書く（書くのはいつも全部） */
+async function fsPush(){if(!FSA)return;FST.dirty=true;if(FST.busy)return;FST.busy=true;
+  try{while(FST.dirty){FST.dirty=false;await fsSave();if(FST.st!=='ok')break}}finally{FST.busy=false}}
+/* 窓口の答えのファイル（スクリプトが書く <頭>.answers.json：答えと、正本のコメントの写し）を数秒おきに読む。変わっていれば、
+   コメントは2つのタブと同じ決まりで重ね（正本が先。消した印は戻さない）、答えはライブと同じように出す（開いたまま AI の答えが出る）。
+   許可が切れていれば読まずに、そうページに出す（黙って古いままにしない） */
+async function fsPull(){if(!FST.dir)return;let f;
+  try{if(await FST.dir.queryPermission({mode:'readwrite'})!=='granted'){FST.dir=null;fsNote('lapsed');return}
+    f=await (await FST.dir.getFileHandle(DLB+'.answers.json')).getFile()}
+  catch(e){return}                     // まだ無い（AI がまだ書いていない）
+  if(f.lastModified===FST.at)return;let d;
+  try{d=JSON.parse(await f.text())}catch(e){return}   // 書きかけ：次に読む
+  if(!d||d.page_id!==PAGE_ID)return;FST.at=f.lastModified;
+  (Array.isArray(d.deleted)?d.deleted:[]).forEach(x=>{if(typeof x==='string')DEL.add(x)});
+  const sv=(Array.isArray(d.comments)?d.comments:[]).filter(c=>c&&typeof c==='object'&&typeof c.id==='string');
+  const next=mergeC(sv,C,DEL);let ch=JSON.stringify(next)!==JSON.stringify(C);
+  if(ch){C=next;saveDel();try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){}}
+  const M=Object.assign({},A0M),got=[];(Array.isArray(d.answers)?d.answers:[]).forEach(a=>{M[a.id]=a});
+  Object.keys(AM).forEach(k=>{if(!(k in M)){delete AM[k];ch=true}});
+  Object.keys(M).forEach(k=>{if(JSON.stringify(AM[k])!==JSON.stringify(M[k])){if(!AM[k]||AM[k].at!==M[k].at)got.push(k);AM[k]=M[k];ch=true}});
+  if(ch){A.splice(0,A.length,...Object.values(AM));if(A.some(a=>a.jsrc)){if(!window.PF&&d.jsfig)jsLib(d.jsfig);jsReg()}liveRender(got)}
+  LIVE.ready=true}
+function fsPoll(){if(FST.poll)return;FST.poll=setInterval(fsPull,3000);fsPull()}
+/* 開いたとき：前に選んだ窓口の許可が残っていれば、すぐ読み始める。切れていれば、そう出す（「許可する」を押すと聞き直す） */
+async function fsResume(){const d=await kv('dl:'+SKILL).catch(()=>null);if(!d)return;
+  let p='';try{p=await d.queryPermission({mode:'readwrite'})}catch(e){}
+  if(p==='granted'){FST.dir=d;fsNote('ok');fsPoll()}else fsNote('lapsed')}
 async function doExport(){
   if(!C.length){toast('コメントがありません');return;}
-  const name=exportName(),body=JSON.stringify(exportData(),null,1),d=await grantedDir();
-  if(d){try{const fh=await d.getFileHandle(name,{create:true}),w=await fh.createWritable();await w.write(body);await w.close();
-      toast('「'+d.name+'」に '+name+' を保存しました（'+C.length+'件）。AI に「コメントの回答を再開して」と伝えてください。');return;}
-    catch(e){console.warn(e);}}
+  const name=FILEMODE?dlName():exportName(),body=JSON.stringify(exportData(),null,1);   // ファイルで書ける形は、AI の道具が探す決まった名前
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'application/json'}));
   a.download=name;document.body.appendChild(a);a.click();a.remove();
   toast('「'+name+'」を保存しました（'+C.length+'件、ダウンロードフォルダ）。AI に「コメントの回答を再開して」と伝えれば、'
@@ -551,10 +644,11 @@ async function doExport(){
 }
 $('#cm-export').onclick=doExport;
 $('#cm-export2').onclick=doExport;
-$('#cm-where').onclick=registerDir;
 $('#cm-copy').onclick=async()=>{const s=asText();
   try{await navigator.clipboard.writeText(s)}catch(e){const t=document.createElement('textarea');t.value=s;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();}
   $('#cm-msg').textContent='コメントを文章でコピーしました（チャットに貼り付けられます）。';};
+/* 「⋯」：文章でコピー・読み込み（ふだんは使わないので、しまっておく） */
+$('#cm-more').onclick=()=>{const x=$('#cm-extra');x.hidden=!x.hidden;$('#cm-more').setAttribute('aria-expanded',String(!x.hidden))};
 $('#cm-import').onclick=()=>$('#cm-file').click();
 $('#cm-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const d=JSON.parse(await f.text());let k=0;(d.comments||[]).forEach(c=>{const o=C.find(x=>x.id===c.id);
@@ -571,10 +665,9 @@ document.addEventListener('click',e=>{const b=tgt(e).closest('.qa-btn');if(!b)re
     data:{slide:i+1,kind:'answer',q:r.dataset.q,quote:r.dataset.text}});});
 $('#cm-mode').onclick=()=>setMode(!on);
 $('#cm-open').onclick=()=>setPanel(!panelOpen(),true);
-$('#cm-close').onclick=()=>setPanel(false,true);
-$('#cm-pop .ok').onclick=commitPop;$('#cm-pop .cancel').onclick=closePop;
+$('#cm-pop .ok').onclick=commitPop;$('#cm-pop .cancel').onclick=()=>closePop(false);   // 取消：書きかけも消す
 $('#cm-pop .del').onclick=()=>{if(!pop||!(pop.id||pop.rid))return;const c=pop.id&&C.find(c=>c.id===pop.id);
-  if(confirm(pop.rid?L.del_r:c&&(c.replies||[]).length?L.del_with:'このコメントを消しますか？')){delC(pop.id||pop.rid);closePop();}};
+  if(confirm(pop.rid?L.del_r:c&&(c.replies||[]).length?L.del_with:'このコメントを消しますか？')){delC(pop.id||pop.rid);closePop(false);}};
 document.addEventListener('keydown',e=>{
   if(tgt(e).closest('#cm-pop')){if(e.key==='Escape'){e.preventDefault();closePop();}
     if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();commitPop();}return;}
@@ -591,7 +684,8 @@ document.addEventListener('keydown',e=>{
 const DQ='doc='+encodeURIComponent(document.title.replace(/ 原稿$/,''))+(PAGE_ID?'&page='+encodeURIComponent(PAGE_ID):''),A0M=Object.assign({},AM);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function liveNote(){const el=$('#live-st'),dot=$('#live-dot');dot.hidden=!LIVE.on;if(!LIVE.on){el.hidden=true;return}
-  const bad=LIVE.down||LIVE.other||LIVE.saved===false||!!LIVE.unread;el.className='live-st'+(bad?' bad':'');dot.className=bad?'bad':'';
+  const bad=LIVE.down||LIVE.other||LIVE.saved===false||!!LIVE.unread;el.className='live-st'+(bad?' bad':'');
+  document.body.classList.toggle('save-bad',LIVE.saved===false||!!LIVE.down||!!LIVE.other);   // 作業フォルダに保存できない：書き出しを出すdot.className=bad?'bad':'';
   dot.textContent=bad?L.live_bad:L.live;dot.title=bad?'':L.live_t;
   const idle=!bad&&!LIVE.newer&&LIVE.ready&&!LIVE.attend&&C.some(c=>ents(c).some(todoOf));   // 答えていないコメントがあるのに、AI が待っていない
   el.hidden=!(bad||LIVE.newer||idle);
@@ -683,7 +777,36 @@ async function liveStart(){if(!LIVE_OK)return;let s=null;
     liveApply(s)}}
 
 jsLib(D0.jsfig);jsReg();
-load();render();
+/* ---- 読むだけのページ（RO）：案内・前のコメント・ライブへ移る ---- */
+function roTell(){toast(L.ro_write);const m=$('#cm-msg');if(m)m.textContent=L.ro_write}
+/* 前の版のページ（ファイルで開いて書けた）で書いて、このブラウザにだけ残っているコメント（LEG）。ページの中に無い（ライブに届いていない）ものだけ。
+   失わないよう、件数と「書き出し」「文章でコピー」を出す（書き出しは、AI が次にコメントを読むときに拾う。live_wait.py の始め）。
+   ライブの番地へは自動では移らない（ライブのページはブラウザの保存の置き場が別で、このコメントは付いていかない） */
+let LEG=[];const HKEY=KEY+':handed';
+function legacyLoad(){let old=[],handed=new Set();try{old=JSON.parse(localStorage.getItem(KEY)||'[]')||[]}catch(e){}
+  try{handed=new Set(JSON.parse(localStorage.getItem(HKEY)||'[]')||[])}catch(e){}
+  const have=new Set();C.forEach(c=>{have.add(c.id);(c.replies||[]).forEach(r=>have.add(r.id))});A.forEach(a=>have.add(a.id));
+  LEG=(Array.isArray(old)?old:[]).filter(c=>c&&typeof c.id==='string'&&!handed.has(c.id)&&[c,...(c.replies||[])].some(x=>!have.has(x.id)))}
+function legacyNote(){const el=$('#live-st');if(!LEG.length){el.hidden=true;return}
+  const n=LEG.reduce((s,c)=>s+1+(c.replies||[]).length,0);el.hidden=false;el.className='live-st bad';
+  el.innerHTML=esc(L.ro_left.replace('{n}',n))+`<button id="leg-export" type="button">${esc(L.ro_export)}</button><button id="leg-copy" type="button">${esc(L.ro_copy)}</button>`
+    +(LIVE.url?`<a id="leg-live" href="${esc(LIVE.url)}">${esc(L.ro_live)}</a>`:'')}
+function legacyDone(){try{const h=new Set(JSON.parse(localStorage.getItem(HKEY)||'[]')||[]);LEG.forEach(c=>h.add(c.id));localStorage.setItem(HKEY,JSON.stringify([...h]))}catch(e){}}
+$('#live-st').addEventListener('click',async e=>{
+  if(e.target.closest('#leg-export')){const body=JSON.stringify(exportData(LEG),null,1),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'application/json'}));
+    a.download=exportName();document.body.appendChild(a);a.click();a.remove();toast(L.ro_exported.replace('{f}',exportName()));legacyDone()}
+  if(e.target.closest('#leg-copy')){const t=asText(LEG);try{await navigator.clipboard.writeText(t);toast(L.copied)}catch(x){toast(L.ro_copy_fail)}}});
+/* このページのライブのサーバーが動いているか：番地はページの印から決まる（livelib.default_port と同じ計算）。画像を1枚読むだけで問い合わせ、
+   サーバーは「このページの印か」だけを答える（印が合えば小さな画像、違えば 404。コメントも作業の場所も返さない）。合えばライブの番地へ移る */
+function livePort(){return /^[0-9a-f]{16}$/.test(PAGE_ID)?8900+parseInt(PAGE_ID.slice(0,8),16)%200:0}
+function liveProbe(){const port=livePort();if(!RO||!port)return;const url='http://localhost:'+port+'/',im=new Image();let over=false;
+  const t=setTimeout(()=>{over=true;im.src=''},3000);
+  im.onload=()=>{if(over)return;clearTimeout(t);LIVE.url=url;if(LEG.length)legacyNote();else location.replace(url+location.hash)};
+  im.onerror=()=>clearTimeout(t);
+  im.src=url+'live/ping.png?page='+encodeURIComponent(PAGE_ID)+'&t='+Date.now()}
+if(FILEMODE){document.body.classList.add('fmode');document.body.classList.toggle('fsa',FSA);fsNote(FSA?'':'exp');$('#cm-msg').textContent=(FSA?L.fs_msg:L.fs_msg_exp).split('{d}').join(DL_SUB);if(FSA)fsResume()}
+if(RO){document.body.classList.add('ro');const d=$('#live-dot');d.hidden=false;d.textContent=L.ro;d.title=L.ro_t;$('#cm-msg').textContent=L.ro_write}
+load();render();if(RO){legacyNote();liveProbe()}
 /* 広い画面では、コメントか答えがあればサイドバーを開いて始める（閉じたら覚える）。狭い画面は閉じて始め、印を押すと下から出る */
 try{if(matchMedia('(min-width:900px)').matches&&localStorage.getItem(PANELKEY)!=='closed'&&IT.length)setPanel(true);}catch(e){}
 liveStart();

@@ -1,13 +1,14 @@
 """原稿のページへのコメントの答えを、原稿HTMLの右のサイドバーに入れる（既定の答え方。references/answer-deck.md）。
 
-    python answers_add.py <回の作業フォルダ>/質問回答              # 下書きを確かめて answers.json に足し、原稿HTMLに入れる
-    python answers_add.py <work>/質問回答 --replace                # 前に答えたコメントの答えを書きかえる
-    python answers_add.py <work>/質問回答 --html "<…_原稿.html>"   # 原稿HTMLの場所を指定（ふだんはコメントの書き出しから分かる）
-    python answers_add.py <work>/質問回答 --fig "#3" ans/x.png --alt "図が何を示すかの1文"
+    python answers_add.py <置き場>                       # 下書きを確かめて answers.json に足し、原稿HTMLに入れる
+    python answers_add.py <置き場> --replace             # 前に答えたコメントの答えを書きかえる
+    python answers_add.py <置き場> --html "<…_原稿.html>"   # 原稿HTMLの場所を指定（ふだんは置き場の場所・コメントの書き出しから分かる）
+    python answers_add.py <置き場> --fig "#3" ans/x.png --alt "図が何を示すかの1文"
                                                                     # あとから図を足す：前に入れた答えの文はそのままで、図だけを付ける
                                                                     # （名前だけでもよい。ans/名前.png と、あれば ans/名前.js を付ける）
 
-作業フォルダ（<回の作業フォルダ>/質問回答/）：
+<置き場> はコメントの置き場（原稿のページと同じフォルダの コメント/<ページの名前>/。livelib.store_dir）。回の作業フォルダ
+（_work/<名前>/）か、その下の 質問回答/ を渡しても、置き場に読み替える（livelib.qa_work。前の置き場の中身は写す）。置き場の中：
 - comments/comments.json … comments_read.py --out <work>/comments が写す、読んだコメントの書き出し（いちばん新しいもの）
 - answers_add.json … 今回の答えの下書き（毎回書きかえる）。{"#3": "答え", "#5": {"text": "答え", "fig": "ans/x.png", "alt": "図が何を示すかの1文"}}。
   キーはコメントの番号 "#3" か、書き出しの id。確認問題への答え（「1-1 への答え」）も同じく番号で。
@@ -19,7 +20,7 @@
   fig は jsfig_check.py が作る止まった図（スクリプトが動かないときに出る）。js があるときだけ、原稿HTMLに描画部品（assets/jsfig.js）が入る
   （答えの欄の "jsfig"。外の部品は読まないので、ファイルをじかに開いても動く）
 
-動かせる図の流れ：ans/名前.js を書く → jsfig_check.py <work>/質問回答 名前 で確かめる（ans/名前.png ができる）→ 下書きに fig と js を書く。
+動かせる図の流れ：ans/名前.js を書く → jsfig_check.py <置き場> 名前 で確かめる（ans/名前.png ができる）→ 下書きに fig と js を書く。
   ライブで先に出すときだけ、確かめる前に --fig "#3" 名前 で js だけを付けてよい（WARN「まだ確かめていない」。ページには「確かめる前の図」と出る）。
   jsfig_check.py で確かめたあと、同じ --fig をもう一度走らせると止まった図が付き、印が外れる
 
@@ -150,6 +151,12 @@ def html_of(work: Path, data: dict | None = None, given: str | None = None) -> P
     if given:
         return Path(given)
     work = Path(work)
+    if livelib.is_store(work):     # 置き場（コメント/<名前>/）は、ページと同じフォルダの下にある
+        import language
+        for i in (0, 1):
+            h = work.parent.parent / (work.name + language.SUFFIXES["script"][i] + ".html")
+            if h.exists() and livelib.store_dir(h) == work:
+                return h
     st = livelib.read_json(work / STORE, {})      # 場所の手がかりだけ（読めなければ、次の手がかりへ。中身は load_answers が確かめる）
     h = st.get("html") if isinstance(st, dict) else None
     if h and Path(h).exists():
@@ -208,14 +215,43 @@ def page_rows(work: Path | None, answers: dict, fig_src=data_url) -> list:
     return rows
 
 
-def page_block(work: Path | None, answers: dict) -> str:
+def store_comments(work: Path | None):
+    """置き場のコメント（ページに入れる分）：ライブのページが保存した comments/live.json、無ければ読んだ書き出し comments/comments.json。
+    無ければ None。あるのに読めなければ livelib.Unreadable（空とみなしてページに入れると、ページからコメントが消える）"""
+    if work is None:
+        return None
+    for p in (livelib.live_path(work), Path(work) / COMMENTS):
+        d = livelib.load_json(p)
+        if livelib.valid_export(d):
+            return [c for c in d["comments"] if isinstance(c, dict) and c.get("id")]
+    return None
+
+
+def page_block(work: Path | None, answers: dict, comments: list | None = None) -> str:
     """原稿HTMLに埋めこむ答えの JSON（図は data URL にして、幅と高さも入れる）。
-    動かせる図のある答えがあるときだけ、描画部品（assets/jsfig.js）を "jsfig" に入れる（ページが読みこんで動かす）"""
+    動かせる図のある答えがあるときだけ、描画部品（assets/jsfig.js）を "jsfig" に入れる（ページが読みこんで動かす）。
+    "comments" は置き場のコメント全部（まだ答えていない分も。store_comments）。ファイルで開いた読むだけのページが、これを出す。
+    comments を渡さなければ置き場から読む（読めなければ Unreadable。書きこむ側は書かずに止める）"""
     rows = page_rows(work, answers)
     d = {"answers": rows}
+    cs = comments if comments is not None else store_comments(work)
+    if cs:
+        d["comments"] = [{k: v for k, v in c.items() if k != "lost"} for c in cs]
     if any(r.get("jsrc") for r in rows):
         d["jsfig"] = LIB.read_text(encoding="utf-8")
     return json.dumps(d, ensure_ascii=False).replace("</", "<\\/")
+
+
+def read_page_comments(html: Path) -> list:
+    """前の原稿HTMLに入っていたコメント（答えの欄の comments。notes_html.py が作り直すとき、置き場にコメントが無ければ引き継ぐ）"""
+    if not Path(html).exists():
+        return []
+    m = BLOCK.search(Path(html).read_text(encoding="utf-8"))
+    try:
+        cs = json.loads(m.group(2).replace("<\\/", "</")).get("comments", []) if m and m.group(2).strip() else []
+    except Exception:
+        return []
+    return [c for c in cs if isinstance(c, dict) and c.get("id")] if isinstance(cs, list) else []
 
 
 def read_page_answers(html: Path) -> dict:
@@ -237,6 +273,38 @@ def inject(html: Path, block: str) -> bool:
         return False
     livelib.write_atomic(html, BLOCK.sub(lambda m: m.group(1) + block + m.group(3), t, count=1))
     return True
+
+
+def page_answers(work: Path, html: Path) -> dict:
+    """ページに入れる答え：answers.json と、前のページにだけある答え（ほかの作業フォルダで入れた・手で入れた）"""
+    answers = load_answers(work)
+    return {**{k: v for k, v in read_page_answers(html).items() if k not in answers}, **answers}
+
+
+def window_payload(work: Path, html: Path, pid: str) -> dict:
+    """窓口の answers ファイルの中身：ページの答えの欄と同じもの（答え・正本のコメントの写し・動かせる図の部品）と、消した印・ページの印"""
+    d = json.loads(page_block(work, page_answers(work, html)).replace("<\\/", "</"))
+    lv = livelib.load_json(livelib.live_path(work), {})
+    dele = lv.get("deleted") if isinstance(lv, dict) else None
+    return {"format": "zemi-window", "page_id": pid, **d, **({"deleted": dele} if dele else {})}
+
+
+def sync_window(work: Path, html: Path, pull=True) -> list:
+    """窓口（ダウンロードの専用フォルダ）と正本（置き場）を合わせる。サーバーが動いていないとき（live_wait.py・answers_add.py）に呼ぶ
+    （動いているときは、サーバーが同じことを自分の鍵の中でする）。
+    pull：窓口のコメント（ページが書いた <頭>.comments.json）を正本へ重ね、変わったら原稿のページの答えの欄も書き直す
+    （HTML の写しを最新に。OneDrive でほかの所から開いても全部見える）。
+    そのあと、窓口のフォルダがあれば <頭>.answers.json を書き直す。知らせの文の list を返す（無いフォルダを言うのは、ファイルで書ける形のときだけ）"""
+    msgs = []
+    pid = livelib.html_page_id(html) or livelib.page_id(work)
+    if pull:
+        got = livelib.window_comments(pid, lambda d: livelib.valid_export(d) and d.get("page_id") == pid)
+        if got and livelib.merge_store(work, got[2], livelib.valid_export):
+            msgs.append(f"窓口の {got[1].name} を、正本（{livelib.live_path(work)}）に重ねた")
+            inject(html, page_block(work, page_answers(work, html)))
+    if livelib.push_window(livelib.dl_base(html), window_payload(work, html, pid)) is None and livelib.page_mode(html) == livelib.FILE_MODE:
+        msgs.append(livelib.WINDOW_MISSING)
+    return msgs
 
 
 def prose(text: str) -> str:
@@ -394,7 +462,7 @@ def main(argv=None):
     ap.add_argument("--fig", nargs=2, metavar=("番号", "図"), help="あとから図を足す：前に入れた答え（#3）に図（ans/x.png）を付ける")
     ap.add_argument("--alt", help="--fig の図が何を示すかの1文（前の図の alt のままなら省く）")
     a = ap.parse_args(argv)
-    work = Path(a.work)
+    work = livelib.qa_work(a.work)
     try:
         data = load_comments(work)
         answers = load_answers(work)
@@ -436,10 +504,20 @@ def main(argv=None):
         return 1
     # 前のページにだけある答え（ほかの作業フォルダで入れた・手で入れた）も残す
     keep = {k: v for k, v in read_page_answers(html).items() if k not in answers}
-    if not inject(html, page_block(work, {**keep, **answers})):
+    try:
+        block = page_block(work, {**keep, **answers})
+    except livelib.Unreadable as e:   # コメントが読めない：ページのコメントを消さないよう、ページは書き換えない（答えは answers.json に入った）
+        print(unreadable_msg(e) + "\n  答えは answers.json に入れた。原稿HTMLは書き換えていない（直したら、もう一度 answers_add.py）")
+        return 1
+    if not inject(html, block):
         print(f"✘ {html.name} に答えの欄が無い（古い版の notes_html.py で作ったページ）。notes_html.py で作り直してから、もう一度")
         return 1
     print(f"原稿HTMLに入れた：{html}（答え {len(keep) + len(answers)} 件。開き直すと右のサイドバーに出る）")
+    port = livelib.server_info(work).get("port")
+    import live_wait
+    if not (port and live_wait.alive(port, work)):     # サーバーが動いていれば、サーバーが窓口へ写す
+        for m in sync_window(work, html, pull=False):
+            print(m)
     un = unchecked_js(answers)
     if un:
         print(f"まだ確かめていない動かせる図 {len(un)} 枚：{'・'.join(f'{k} {j}' for k, j in un)}"

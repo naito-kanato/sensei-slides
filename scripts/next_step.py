@@ -250,12 +250,14 @@ def handoff_text(work: Path) -> str:
     course = bool(re.search(r"_\d{2}$", work.name))
     nxt_round = "次の回は、新しい会話で『次の回を作って』。" if course else ""
     if answer_mode(work) != "live":
-        return ("渡すときは原稿のページのファイルの場所を伝え、「コメントを書いたら『書き出し』して、新しい会話で『コメントの回答を再開して』と頼んでください」と一言添える"
+        return (f"渡す前に、ページをファイルで書ける形にする：`python {SKILL}/scripts/live_server.py {w} --no-live`。"
+                "渡すときは原稿のページのファイルの場所を伝え、「コメントを書いたら、新しい会話で『コメントの回答を再開して』と頼んでください"
+                "（Chrome・Edge は最初の保存で出る窓でダウンロードの中の専用フォルダを選ぶ。Firefox・Safari は『書き出し』）」と一言添える"
                 + (f"（{nxt_round[:-1]}）" if course else ""))
     return (f"渡す前に、ライブのサーバーを切り離して起動：`python {SKILL}/scripts/live_server.py {w} --detach`（番地 http://localhost:… が出る）。"
             "渡すときは番地と原稿のページのファイルの場所を並べ、「番地を開いてコメントを書いたら『コメントの回答を再開して』と言ってください（新しい会話でも、この会話でも。"
-            "ページを開いたまま答えが出ます）。ファイルをじかに開いたときは、今までどおり『書き出し』してから。" + nxt_round + "」と一言添える。"
-            "サーバーが立たない（✘・サンドボックスで止められた）ときは、ファイルの場所と書き出しの一言だけにする（answer-deck.md「ライブにできないとき」）")
+            "ページを開いたまま答えが出ます）。ファイルで開いたページは読むだけです。" + nxt_round + "」と一言添える。"
+            "サーバーが立たない（✘・サンドボックスで止められた）ときは `--no-live` でファイルで書ける形にして、ファイルの場所を渡す（answer-deck.md「ライブにできないとき」）")
 
 
 def live_start_text(w: str) -> str:
@@ -264,7 +266,7 @@ def live_start_text(w: str) -> str:
             f"回答の担当1人を起動（`brief.py 回答の担当 {w}` の1行の下に「ライブ：自分で待って答える。待つ：30分」。終わりの知らせが来ない道具は「待つ：2時間」）。担当が `live_wait.py` で自分で待ち、来たコメントに答え続ける。"
             "担当が戻ったら、知らせが来る道具は `live_wait.py` を【知らせを待つ】で待ち、来たら同じ担当に【続けて頼む】（references/answer-deck.md「担当が待って答える」）。"
             "メインは待たない（起動したら「ページにコメントすると、そのまま右に答えが出ます」と一言で終える）。"
-            "サーバーが立たない・ユーザーが「ライブじゃなくて」と言ったときは書き出しの流れ（回答の担当が comments_read.py で書き出しを読む）")
+            "サーバーが立たない・ユーザーが「ライブじゃなくて」と言ったときは `live_server.py <W> --no-live`（ファイルで書ける形。回答の担当が comments_read.py で窓口のコメントを正本へ重ねて読む）")
 
 
 def inline_answer_steps(work: Path):
@@ -278,25 +280,26 @@ def inline_answer_steps(work: Path):
 
     w = _shown(work)
     live = answer_mode(work) == "live"
+    import livelib
+    store = livelib.qa_work(work)   # コメントの置き場（コメント/<ページの名前>/。前の置き場の中身は写す）
     start = (f"回答の担当1人を起動（`brief.py 回答の担当 {w}`）。コメントを読む（comments_read.py）→ 答えの下書き（answers_add.json。"
              "目安2〜5文・要るときだけ図1枚）→ answers_add.py で原稿のページのサイドバーに入れる → つまずき一覧")
     if live:
         start = live_start_text(w)
-    import livelib
     try:
-        data = answers_add.load_comments(work)
-        answers = answers_add.load_answers(work)
+        data = answers_add.load_comments(store)
+        answers = answers_add.load_answers(store)
     except livelib.Unreadable as e:   # 空とみなすと「まだ読んでいない・まだ答えていない」に見え、答え直して前の答えを消しうる
         add(False, "読めないファイル", str(e))
         return out, ("止めてユーザーに伝える：コメントか答えのファイルが、あるのに読めない（壊れた・同期の途中）。"
                      "同期の途中なら終わってから、壊れていれば前の版（同期の履歴・衝突でできた写し）に戻してから next_step をもう一度。"
                      "作り直したり空から答え直したりしない（前の答えが消える）")
-    if not add(bool(data), "コメントを読む（comments/comments.json）", "" if data else "まだ読んでいない"):
+    if not add(bool(data), f"コメントを読む（{_shown(store)}/comments/comments.json）", "" if data else "まだ読んでいない"):
         return out, start
     comments = data.get("comments", [])
     left = answers_add.todo_labels(comments, answers)   # 追加のコメント（#3-1）も数える
     add(not left, "答え（answers.json）", "" if not left else f"まだ {len(left)} 件：" + "・".join(left[:12]))
-    html = answers_add.html_of(work, data)
+    html = answers_add.html_of(store, data)
     missing = set(answers) - (answers_add.page_ids(html) if html else set())
     add(bool(html) and not missing, "原稿のページに入れた（サイドバー）",
         "原稿のページが見つからない" if not html else f"ページに無い答え {len(missing)} 件" if missing else "")
@@ -306,7 +309,7 @@ def inline_answer_steps(work: Path):
     except Exception:
         launched = set()
     if left:
-        if "回答の担当" in launched and (work / answers_add.DRAFT).exists() and (work / answers_add.DRAFT).read_text(encoding="utf-8").strip() not in ("", "{}"):
+        if "回答の担当" in launched and (store / answers_add.DRAFT).exists() and (store / answers_add.DRAFT).read_text(encoding="utf-8").strip() not in ("", "{}"):
             return out, f"回答の担当が書き終えるのを待つ。担当がもう戻っていて残っているなら、回答の担当に【続けて頼む】（`answers_add.py {w}` の ✘ を直して取りこむ）"
         return out, start if "回答の担当" not in launched else (
             f"まだ答えていないコメントが残っている（{'・'.join(left[:12])}）。回答の担当に【続けて頼む】（戻っていれば新しく起動：`brief.py 回答の担当 {w}`）"
@@ -327,7 +330,8 @@ def steps_for(work: Path):
     """[(済んだか, 手順, 説明)] と 次の手順の文。"""
     work = Path(work)
     if work.name == "質問回答" and not (work / "answers.md").exists():
-        if deck_answers_chosen(work) and not (work / "answers.json").exists():
+        import livelib
+        if deck_answers_chosen(work) and not (livelib.qa_work(work) / "answers.json").exists():
             return [(False, "回答の方針（answers.md）", "オプション「コメントへの答え：スライドの回答デッキ」")], (
                 "スライドの回答デッキ（references/answer-deck.md「オプション：スライドの回答デッキ」）：comments_read.py でコメントを読み、"
                 "answers.md（回答の方針）を書いてから next_step をもう一度")
