@@ -1,7 +1,7 @@
 const secs=[...document.querySelectorAll('section')],links=[...document.querySelectorAll('nav a')];
 let cur=0;
 function mark(i){cur=i;secs.forEach((s,k)=>s.classList.toggle('cur',k===i));links.forEach((a,k)=>a.classList.toggle('on',k===i));
- try{follow(i);ctocCur(i)}catch(e){}}   // 右のサイドバーとコメントの目次も、読んでいる枚へ付いていく（初めの1回は、まだ定義の前）
+ try{follow(i)}catch(e){}}   // 右のサイドバーも、読んでいる枚へ付いていく（初めの1回は、まだ定義の前）
 function go(i){i=Math.max(0,Math.min(secs.length-1,i));secs[i].scrollIntoView({block:'start'});mark(i);history.replaceState(null,'','#s'+(i+1));}
 const tgt=e=>e.target instanceof Element?e.target:document.body;
 document.addEventListener('keydown',e=>{if(tgt(e).closest('input,textarea,.jsctl')||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -231,7 +231,7 @@ function render(){
       const [x,y,w,hh]=c.rect;Object.assign(d.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:hh*100+'%'});
       shotOf(i).querySelector('.cm-layer').appendChild(d);}
   });
-  $('#cm-count').textContent=IT.reduce((s,c)=>s+ents(c).length,0);renderList();renderAnswers();renderCtoc();
+  $('#cm-count').textContent=IT.reduce((s,c)=>s+ents(c).length,0);renderList();renderAnswers();
 }
 function kindLabel(c){return c.kind==='text'?'原稿':c.kind==='answer'?c.q+' への答え':'スライドの範囲'}
 function renderAnswers(){document.querySelectorAll('.qa-row').forEach(r=>{
@@ -475,8 +475,7 @@ function items(){const ids=new Set(C.map(c=>c.id)),rids=new Set();C.forEach(c=>(
 function setSeen(id){const a=AM[id];if(a&&seen[id]!==a.at){seen[id]=a.at;try{localStorage.setItem(SEENKEY,JSON.stringify(seen))}catch(e){}}}
 function panelOpen(){return $('#cm-panel').classList.contains('open')}
 function setPanel(v,remember){$('#cm-panel').classList.toggle('open',v);document.body.classList.toggle('panel-open',v);$('#cm-open').setAttribute('aria-expanded',String(v));
-  if(remember)try{localStorage.setItem(PANELKEY,v?'open':'closed')}catch(e){}
-  updateToc()}
+  if(remember)try{localStorage.setItem(PANELKEY,v?'open':'closed')}catch(e){}}
 function selectItem(id){const f=findAny(id);if(!f)return;const c=f.c;selId=id;touched=Date.now();setPanel(true);
   seenThread(c);if(ansOf(f.r||c)){opened.add(id);shut.delete(id)}render();
   const el=f.r?document.querySelector(`.rp[data-rid="${id}"]`):document.querySelector(`.cm-item[data-id="${id}"]`);if(el){el.scrollIntoView({block:'nearest'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1200);}}
@@ -492,32 +491,6 @@ function unzoom(){const z=$('#cm-zoom');z.classList.remove('open');z.querySelect
 $('#cm-zoom').onclick=e=>{if(tgt(e).closest('.jsbig'))return;unzoom()};
 $('#cm-list').addEventListener('scroll',()=>{touched=Date.now()},{passive:true});
 document.addEventListener('click',e=>{const g=tgt(e).closest('.qa-badge');if(g)selectItem(g.dataset.id);});
-/* ---- コメントの目次（上の枚の番号の列の代わり。一覧を開いていてコメントがあるあいだ） ----
-   枚ごとに、枚の番号（押すとその枚へ）と、コメントの番号（押すと一覧と本文がそのコメントへ）を並べる。一覧の絞り込みに合わせる。
-   左の小さなボタンで、枚の番号の列に戻す（どちらにしたかはブラウザが覚える。ほかのデッキのページでも同じ） */
-const TOCKEY='zemi-toc';
-function tocMode(){try{return localStorage.getItem(TOCKEY)||'c'}catch(e){return 'c'}}
-function stWord(c){const s=stOf(c);return s==='ans'?L.answered:s==='unread'?L.unread:L.none}
-function renderCtoc(){let last=0,h='';
-  IT.slice().sort((p,q)=>p.slide-q.slide||p.n-q.n).forEach(c=>{
-    if(c.slide!==last){last=c.slide;h+=`<a class="g${c.slide-1===cur?' cur':''}" data-s="${c.slide}" title="${esc(L.toc_g.replace('{n}',c.slide))}">${c.slide}</a>`}
-    h+=`<a class="c st-${stOf(c)}${c.by==='ai'?' ai':''}${c.id===selId?' sel':''}" data-id="${c.id}" title="${esc('#'+c.n+' · '+stWord(c)+' · '+(c.comment||''))}">#${c.n}</a>`
-      +RS(c).map(r=>`<a class="c r st-${stOf(r)}${r.id===selId?' sel':''}" data-id="${r.id}" title="${esc(keyOf(c,r)+' · '+stWord(r)+' · '+(r.comment||''))}">${keyOf(c,r)}</a>`).join('')});
-  $('#ctoc').innerHTML=h||`<span class="none">${esc(L.empty)}</span>`;updateToc()}
-function updateToc(){const can=panelOpen()&&IT.length>0,on=can&&tocMode()==='c',sw=$('#toc-sw');
-  $('#snav').hidden=on;$('#ctoc').hidden=!on;sw.hidden=!can;sw.textContent=on?L.toc_s:L.toc_c;sw.title=on?L.toc_s_t:L.toc_c_t;if(on)syncCtoc()}
-function ctocCur(i){document.querySelectorAll('#ctoc a.g').forEach(a=>a.classList.toggle('cur',+a.dataset.s===i+1))}
-/* 一覧のいちばん上に見えているコメントに、目次でも印を付け、目次の見える所へ送る（目次の上にマウスがあるあいだは送らない） */
-function syncCtoc(){const ct=$('#ctoc');if(ct.hidden)return;const box=$('#cm-list'),top=box.getBoundingClientRect().top+4;
-  const it=[...box.querySelectorAll('.cm-item')].find(x=>x.getBoundingClientRect().bottom>top);
-  ct.querySelectorAll('a.c.top').forEach(a=>a.classList.remove('top'));if(!it)return;
-  const a=ct.querySelector(`a.c[data-id="${it.dataset.id}"]`);if(!a)return;a.classList.add('top');
-  if(!ct.matches(':hover')&&(a.offsetTop<ct.scrollTop||a.offsetTop+a.offsetHeight>ct.scrollTop+ct.clientHeight))ct.scrollTop=Math.max(0,a.offsetTop-3)}
-$('#cm-list').addEventListener('scroll',syncCtoc,{passive:true});
-$('#toc-sw').onclick=()=>{try{localStorage.setItem(TOCKEY,tocMode()==='c'?'s':'c')}catch(e){}updateToc()};
-$('#ctoc').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();
-  if(a.classList.contains('g')){go(+a.dataset.s-1);return}
-  showItem(a.dataset.id)});
 /* ---- 一覧の幅（左の縁をドラッグ。ダブルクリックで元の幅）と、文字の大きさ（A− A＋ の7段階） ----
    どちらもブラウザが覚える（zemi-listw・zemi-listfs。デッキごとではなく共通）。値は :root の --listw・--ls なので、描き直し（ライブも）では変わらない */
 const LWKEY='zemi-listw',LSKEY='zemi-listfs',FS=[.9,1,1.15,1.3,1.45,1.6,1.8];

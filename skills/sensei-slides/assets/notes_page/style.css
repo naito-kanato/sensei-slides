@@ -7,7 +7,7 @@ header h1{margin:0;font-size:18px;color:var(--band);cursor:pointer}
 /* タイトルを押すと、枚の番号・説明をたたむ・開く（どの幅でも。狭い画面はたたんで始める）。コメントの目次とボタンは残す */
 .hrow{display:flex;align-items:baseline}
 header h1::after{content:" ▴";font-size:12px;color:var(--muted)}header.fold h1::after{content:" ▾"}
-header.fold .sub,header.fold .help,header.fold #snav,header.fold .toc-sw,header.fold .ctoc{display:none!important}
+header.fold .sub,header.fold .help,header.fold #snav{display:none!important}
 /* 広い画面でたたんだとき：題とボタンを1行に（たたむ意味が出るように） */
 @media (min-width:900px){header.fold{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px}header.fold .hrow{flex:1;min-width:0}header.fold .navrow{margin-top:0}header.fold .navbox{display:none}header.fold .cm-banner,header.fold .live-st{flex-basis:100%}}
 /* 長い URL・切れ目の無い語は折り返す（折り返さないと、一覧や本文が画面の横へはみ出す） */
@@ -226,24 +226,6 @@ body.cm-drag .cm-panel{transition:none}
 /* コメントの目次：一覧を開いていてコメントがあるあいだ、上の枚の番号の列の代わりに出す（枚ごとに、枚の番号とコメントの番号を並べる）。
    番号の色は本文の印と同じ：緑＝答えあり・青＝未読の答え・橙＝まだ答えなし。押すと一覧と本文がそのコメントへ移る。左の小さなボタンで枚の目次に戻せる */
 .navbox{flex:1;min-width:0;display:flex;align-items:flex-start;gap:6px}
-#snav[hidden],.ctoc[hidden],.toc-sw[hidden]{display:none}
-.toc-sw{flex:none;font:inherit;font-size:11px;line-height:1.6;margin-top:2px;padding:1px 6px;border:1px dashed #cfd6e0;border-radius:4px;background:#fff;color:var(--band);cursor:pointer;white-space:nowrap}
-.toc-sw:hover{border-color:var(--band)}
-.ctoc{position:relative;flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 3px;max-height:58px;overflow-y:auto;scrollbar-width:thin;line-height:1.5;padding:1px 2px}
-.ctoc a{text-decoration:none;cursor:pointer}
-.ctoc .g{font-size:12px;min-width:28px;text-align:center;padding:1px 6px;margin-left:8px;border:1px solid var(--line);border-radius:4px;color:var(--muted)}
-.ctoc .g:first-child{margin-left:0}
-.ctoc .g.cur{border-color:var(--band);color:var(--band);font-weight:bold}
-.ctoc .c{font-size:12px;font-weight:bold;padding:0 6px;border-radius:9px;border:1px solid transparent}
-.ctoc .c.st-ans{color:var(--ok);background:var(--okbg)}
-.ctoc .c.st-unread{color:#fff;background:var(--accent)}
-.ctoc .c.st-none{color:var(--cm);background:var(--cmbg)}
-.ctoc .c.top{border-color:currentColor}
-.ctoc .c.st-unread.top{border-color:#1f2a36}
-.ctoc .c.sel{box-shadow:0 0 0 2px rgba(33,95,153,.45)}
-.ctoc .none{font-size:12px;color:var(--muted)}
-.ctoc .c.r{font-weight:normal;font-size:11px;padding:0 4px}
-.ctoc .c.ai{border-style:dashed;border-color:currentColor}
 /* コメントへのコメント（追加のコメント #3-1）：もとのコメントと答えの下に、右へ下げて左に線を引く（答えの箱と見分けがつくよう 18px） */
 .cm-item .rp{margin:8px 0 0 18px;padding:4px 6px 4px 10px;border-left:2px solid #cfd6e0;cursor:pointer}
 .cm-item .rp.sel{background:#eef4fb;border-left-color:var(--band);border-radius:0 4px 4px 0}
@@ -262,4 +244,4 @@ body.cm-drag .cm-panel{transition:none}
 .ans-shot .cm-rect{pointer-events:auto}
 body.cm-on .ans-shot,body.cm-on .ans-shot .ans-fig{cursor:crosshair;-webkit-user-select:none;user-select:none}
 @media (max-width:900px){section{grid-template-columns:1fr}.img{position:static}.notes p{font-size:15px}main{padding:12px 12px 40vh}header{padding:8px 12px}}
-@media print{header{position:static}nav,.ctoc,.toc-sw,.help,.tools,.live-st,.cm-banner,.cm-pop,.cm-panel,.cm-layer,.qa-btn,.qa-badge,.cm-zoom,.jsctl{display:none}body.panel-open header,body.panel-open main{margin-right:0}mark.cm-hl{background:none;border:none}mark.cm-hl.last::after{content:none}main{padding:0}section{break-inside:avoid;break-after:page;border:none;box-shadow:none;grid-template-columns:1fr;gap:10px}.img{position:static}.img img{max-height:45vh;width:auto;margin:0 auto}body{background:#fff}}
+@media print{header{position:static}nav,.help,.tools,.live-st,.cm-banner,.cm-pop,.cm-panel,.cm-layer,.qa-btn,.qa-badge,.cm-zoom,.jsctl{display:none}body.panel-open header,body.panel-open main{margin-right:0}mark.cm-hl{background:none;border:none}mark.cm-hl.last::after{content:none}main{padding:0}section{break-inside:avoid;break-after:page;border:none;box-shadow:none;grid-template-columns:1fr;gap:10px}.img{position:static}.img img{max-height:45vh;width:auto;margin:0 auto}body{background:#fff}}

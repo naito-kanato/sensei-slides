@@ -165,8 +165,6 @@ def test_page_reply_parts():
     assert re.search(r"const f=byKey\(rf\.dataset\.ref\);.*?showItem\(\(f\.r\|\|f\.c\)\.id\)\},true\);", js, re.S)
     # 書き出しは今までの形のまま（replies はコメントの中に入る）
     assert "comments:[...(list||C)].sort((p,q)=>p.slide-q.slide||p.n-q.n).map(({lost,...c})=>c)" in js
-    # コメントの目次にも #3-1
-    assert '<a class="c r st-${stOf(r)}' in js
     en, _ = page_js(lang="英語")
     words = json.loads(re.search(r"const L=(\{.*?\});", en).group(1))
     for k in ("reply", "add", "add_t", "of_ans", "of_fig", "of_cm", "added", "del_r", "del_with"):

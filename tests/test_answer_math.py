@@ -1,4 +1,4 @@
-"""答えの式・#番号のリンク・一覧の幅と文字の大きさ・コメントの目次（原稿のページ。references/answer-deck.md「答えの書き方」）。
+"""答えの式・#番号のリンク・一覧の幅と文字の大きさ（原稿のページ。references/answer-deck.md「答えの書き方」）。
 
 答えの文の `[式]` の行と `$…$` は、ページ（assets/notes_page/page.js の ansMath）が MathML に組む（外の部品は読みこまない）。
 answers_add.py は、ページが組めない式（$ や { } が対でない・知らない命令）を ✘ で止め、文字で並べた式を WARN にする。
@@ -94,10 +94,9 @@ def test_page_has_ref_jump_list_size_and_comment_toc(tmp_path):
     assert 'id="cm-grip"' in page and 'id="cm-fs-dn"' in page and 'id="cm-fs-up"' in page
     assert "LWKEY='zemi-listw',LSKEY='zemi-listfs'" in js and "setProperty('--listw'" in js and "setProperty('--ls'" in js
     assert "width:min(var(--listw),92vw)" in page and "margin-right:var(--listw)" in page and "calc(13.5px*var(--ls))" in page
-    # コメントの目次：一覧を開いているあいだ、上の枚の番号の列の代わりに
-    assert 'id="snav"' in page and 'id="ctoc" class="ctoc" hidden' in page and 'id="toc-sw"' in page
-    assert re.search(r"renderList\(\);renderAnswers\(\);renderCtoc\(\);", js)
-    assert re.search(r"function setPanel\(v,remember\)\{.*?updateToc\(\)\}", js, re.S)
+    # 上の列は枚の番号だけ（コメントの目次は外した。コメントは右の一覧で見る。paper-live-diagram と同じ）
+    assert 'id="snav"' in page and 'id="ctoc"' not in page and 'id="toc-sw"' not in page
+    assert "renderCtoc" not in js and "updateToc" not in js and "TOCKEY" not in js
     if shutil.which("node"):   # ページのスクリプトが文として通る
         f = tmp_path / "page.js"
         f.write_text(js, encoding="utf-8")
@@ -108,6 +107,6 @@ def test_page_has_ref_jump_list_size_and_comment_toc(tmp_path):
 def test_english_page_words():
     page, js = page_js(lang="英語")
     words = json.loads(re.search(r"const L=(\{.*?\});", page).group(1))
-    for k in ("ref_t", "ref_none", "answered", "toc_s", "toc_c", "fs_dn", "fs_up", "grip_t"):
+    for k in ("ref_t", "ref_none", "answered", "fs_dn", "fs_up", "grip_t"):
         assert k in words and not re.search(r"[ぁ-んァ-ヶ一-龥]", words[k])
     assert "<b>Comments</b>" in page and '<span class="c">Close list</span></button>' in page
