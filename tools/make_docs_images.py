@@ -131,6 +131,10 @@ def notes_shots(jobs=None):
                 print(f"（{html.name} が無い。先に notes_html.py で作る）")
                 continue
             stem = Path(name).stem          # 1枚ごとに別の名前（同じ名前だと、前の画像を写し違えることがあった）
+            # 見本のページはライブの形で、ファイルで開くと「読むだけ」と出る。使う人が見る書ける形（ファイルで書ける形）の写しを写す
+            copy = Path(td) / f"{stem}.html"
+            copy.write_text(html.read_text(encoding="utf-8").replace('data-mode=""', 'data-mode="file"', 1), encoding="utf-8")
+            html = copy
             im = shoot(html, Path(td) / f"tall_{stem}.png", 2800)
             # 上の帯は 1700 の高さで写す（番号の印は画面のまん中あたりのカードに付く。1700 なら3枚目）
             top_im = shoot(html, Path(td) / f"head_{stem}.png", 1700)

@@ -41,6 +41,29 @@ def shot(page, name):
     print("saved", (OUT / name).relative_to(ROOT))
 
 
+# 見本の原稿のページはライブの形（ファイルで開くと読むだけ）。撮るときは、写しを「ファイルで書ける形」にし、
+# Chrome・Edge の最初の保存の流れ（案内の「OK」→ 専用のフォルダ）を、本物のフォルダの代わりの物で通す
+FAKE_DIR = """(()=>{const files={};window.showDirectoryPicker=async()=>({kind:'directory',name:'sensei-slides-comments',
+  queryPermission:async()=>'granted',requestPermission:async()=>'granted',
+  getFileHandle:async(n,o)=>{if(!(n in files)&&!(o&&o.create))throw new DOMException('x','NotFoundError');
+    return{getFile:async()=>({lastModified:1,text:async()=>files[n]}),createWritable:async()=>{let b='';return{write:async s=>{b+=s},close:async()=>{files[n]=b}}}}}})})()"""
+
+
+def writable(html: Path, tmp: Path) -> Path:
+    """見本のページの写しを、ファイルで書ける形（data-mode="file"）にして返す"""
+    out = tmp / html.name
+    out.write_text(html.read_text(encoding="utf-8").replace('data-mode=""', 'data-mode="file"', 1), encoding="utf-8")
+    return out
+
+
+def pass_guide(page):
+    """最初の保存で出る案内に「OK」（撮る画面に案内を残さない）"""
+    page.wait_for_timeout(300)
+    if page.locator("#fs-guide:not([hidden])").count():
+        page.locator("#fs-guide .ok").click()
+        page.wait_for_timeout(300)
+
+
 def goto(page, html: Path, n: int):
     print("open", html.name, flush=True)
     page.goto(html.as_uri() + f"#s{n}")
@@ -57,13 +80,16 @@ def main():
     PREFIX = "en-" if en else ""
     SLIDE = EN_SLIDE if en else SLIDE
     QA_SLIDE = EN_QA_SLIDE if en else QA_SLIDE
-    zemi = next((ROOT / "examples" / "zemi_en").glob("*_script.html")) if en else ZEMI
-    course = next((ROOT / "examples" / "course_en" / "AI_Literacy").glob("*_script.html")) if en else COURSE
+    import tempfile
+    tmp = Path(tempfile.mkdtemp())
+    zemi = writable(next((ROOT / "examples" / "zemi_en").glob("*_script.html")) if en else ZEMI, tmp)
+    course = writable(next((ROOT / "examples" / "course_en" / "AI_Literacy").glob("*_script.html")) if en else COURSE, tmp)
     t_slide, t_text, t_answer = TEXTS["en" if en else "ja"]
     OUT.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         b = p.chromium.launch(channel="msedge", headless=True)
         page = b.new_page(viewport=VIEW, device_scale_factor=1)
+        page.add_init_script(FAKE_DIR)
         page.set_default_timeout(20000)
 
         # 発表の見本：スライドを囲む → 原稿の文章を選ぶ → 一覧
@@ -84,7 +110,7 @@ def main():
         page.locator("#cm-pop textarea").fill(t_slide)
         shot(page, "comment-slide.jpg")
         page.keyboard.press("Control+Enter")
-        page.wait_for_timeout(300)
+        pass_guide(page)
 
         # 原稿の文章を選ぶ（2段落目の頭の約20字）
         page.evaluate(f"""() => {{
@@ -101,7 +127,7 @@ def main():
         page.locator("#cm-pop textarea").fill(t_text)
         shot(page, "comment-text.jpg")
         page.keyboard.press("Control+Enter")
-        page.wait_for_timeout(300)
+        pass_guide(page)
         page.keyboard.press("Escape")
         page.locator("#cm-open").click()
         page.wait_for_timeout(400)
