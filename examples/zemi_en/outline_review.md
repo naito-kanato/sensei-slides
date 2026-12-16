@@ -1,5 +1,7 @@
 # 構成案のレビュー：Observation of Gravitational Waves from a Binary Black Hole Merger
 
+（前の版の流れで作った結果：今の流れでは、推論距離の節のあとに根の担当が `## 根`・`## AI の問い` を足す（references/inference-distance.md 4節）。推論距離の行の形はこのままでよい）
+
 ## 推論距離
 
 [2] 「Direct search ⇒ bars, then interferometers」｜用語｜語｜補う前提：Weber's resonant bars＝波が通ると鳴る（共振する）大きな金属の棒の検出器｜使う所：2｜架け方：原稿に名前の中身を一言

@@ -95,6 +95,8 @@
 
 ## 引っかかりへの手当て
 
+（この節は前の版の流れのまま：穴ごとに原稿へ一言足す「葉の手当て」。今の流れは根の手当てだけで、根で閉じない穴は AI の問いにする（references/inference-distance.md 5節）。この節の形は写さない）
+
 - [2] Weber's resonant bars の中身 → 2の原稿に「large metal bars meant to ring when a wave passes」
 - [2] 連星パルサーで何が見えたか → 2の原稿に「a neutron star whose radio pulses act as a clock」と「its orbit slowly shrinks」（13で思い出させる）
 - [2] LIGO の略語 → 2の原稿に「the upgraded Laser Interferometer Gravitational-Wave Observatory」

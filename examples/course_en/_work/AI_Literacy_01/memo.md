@@ -150,6 +150,8 @@
 
 ## 9. 引っかかりへの手当て
 
+（この節は前の版の流れのまま：穴ごとに原稿へ一言足す「葉の手当て」。今の流れは根の手当てだけで、根で閉じない穴は AI の問いにする（references/inference-distance.md 5節）。この節の形は写さない）
+
 - [2] 本文の Belief の主がない → 本文を「a lawyer thought it "could not" fabricate」にし、原稿に「One lawyer testified he thought ChatGPT could not possibly make up cases.」（事実2）。経験の問いは3枚目にあるので、2枚目の原稿の同じ問いは外した
 - [5] training の中身・確率の出どころ → 原稿に「Training: the model reads huge amounts of text, and its settings are adjusted until the token that actually came next gets a high probability.」（事実7の言い換え）
 - [6] pick の像（等しく引く） → 原稿に「Likely tokens are picked most often, unlikely ones now and then; it is not an even draw.」（事実8）
