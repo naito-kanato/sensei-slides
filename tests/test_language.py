@@ -121,6 +121,15 @@ def test_notes_page_speaks_the_deck_language():
     assert 'lang="ja"' in ja and "1-1 に答える" in ja
 
 
+def test_every_ui_en_row_still_hits_the_page():
+    """英語の置き換え表（UI_EN）の日本語の側は、どれも今のページ（骨組み・JS・Python が組む部品：確認問題の欄・補足の札・原稿なし）に
+    そのまま出る。ページの文を変えて当たらなくなった行は、英語のページで日本語のまま漏れる（前は使わなくなった7行が残っていた）"""
+    items = [("Title", "Head", "", ""), ("Q", "Head", "", "本文の一文。\n※ 補足の一文。")]
+    page = notes_html.build_html("Deck", items, ["", ""], [[], [("1-1", "問い")]])
+    dead = [ja for ja, _ in notes_html.UI_EN if ja not in page]
+    assert not dead, dead
+
+
 def test_briefs_and_cards_tell_the_language(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     work = tmp_path / "_work" / "X"
