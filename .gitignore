@@ -45,3 +45,8 @@ run_record.json
 
 # 回数の予算（brief.py・make_deck が作業フォルダに足す）
 budget_log.jsonl
+
+# 見本の試し・組んだ見本（tools/try_sample.py は一時のフォルダ、scripts/build_example.py は今のフォルダに作る）
+samples/コメント/
+samples/comments/
+/sensei-slides-example/

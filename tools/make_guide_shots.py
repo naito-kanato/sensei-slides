@@ -1,9 +1,11 @@
-"""使い方のページの、原稿のページのコメント機能の画面（docs/guide/*.jpg）を、今の見本の原稿のページから撮り直す。
-見本を組み直したら（make_deck.py のあと）これを走らせる。Edge（と playwright）を使う。
+"""使い方のページの、原稿のページのコメント機能の画面（docs/guide/*.jpg）を、今の見本の原稿のページ（samples/）から撮り直す。
+見本のページを作り直したら（make_samples.py のあと）これを走らせる。playwright の Chromium を使う。
 
     python tools/make_guide_shots.py
     python tools/make_guide_shots.py --en   # 英語版（docs/guide/en-*.jpg。英語の見本の原稿のページから、コメントも英語で）
 
+ふだんの形（ライブ：「● ライブ」）で撮る。見本の写しを一時のフォルダでライブで開き（try_sample.py。リポジトリの見本は書き換えない）、
+撮り終えたら止める。
 撮るもの：
   comment-text.jpg   原稿の文章を選んでコメントを書いているところ（発表の見本）
   comment-slide.jpg  スライドを点線で囲んでコメントを書いているところ（発表の見本）
@@ -12,16 +14,16 @@
 """
 from __future__ import annotations
 
-import shutil
 import sys
+import urllib.request
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import try_sample  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
-EXAMPLES = ROOT / "skills" / "sensei-slides" / "examples"   # 見本はスキルの中、docs はリポジトリの一番上
-ZEMI = next((EXAMPLES / "zemi").glob("*_原稿.html"))
-COURSE = next((EXAMPLES / "course" / "AI活用講座").glob("*_原稿.html"))
 OUT = ROOT / "docs" / "guide"
 VIEW = {"width": 1360, "height": 600}
 SLIDE = 11          # 発表の見本で写す枚（図があり、原稿が長い枚。論文の Fig. 4 の枚）
@@ -43,35 +45,28 @@ def shot(page, name):
     print("saved", (OUT / name).relative_to(ROOT))
 
 
-# 見本の原稿のページはライブの形（ファイルで開くと読むだけ）。撮るときは、写しを「ファイルで書ける形」にし、
-# Chrome・Edge の最初の保存の流れ（案内の「OK」→ 専用のフォルダ）を、本物のフォルダの代わりの物で通す
-FAKE_DIR = """(()=>{const files={};window.showDirectoryPicker=async()=>({kind:'directory',name:'sensei-slides-comments',
-  queryPermission:async()=>'granted',requestPermission:async()=>'granted',
-  getFileHandle:async(n,o)=>{if(!(n in files)&&!(o&&o.create))throw new DOMException('x','NotFoundError');
-    return{getFile:async()=>({lastModified:1,text:async()=>files[n]}),createWritable:async()=>{let b='';return{write:async s=>{b+=s},close:async()=>{files[n]=b}}}}}})})()"""
+def attend(url: str):
+    """AI がコメントを待っている印をサーバーに送る（撮る画面に「AI はいまコメントを待っていません」を出さない。ふだんは待ち受けが送る）"""
+    try:
+        urllib.request.urlopen(url + "live/hello?wait=1", timeout=3).read()
+    except OSError:
+        pass
 
 
-def writable(html: Path, tmp: Path) -> Path:
-    """見本のページの写しを、ファイルで書ける形（data-mode="file"）にして返す"""
-    out = tmp / html.name
-    out.write_text(html.read_text(encoding="utf-8").replace('data-mode=""', 'data-mode="file"', 1), encoding="utf-8")
-    return out
-
-
-def pass_guide(page):
-    """最初の保存で出る案内に「OK」（撮る画面に案内を残さない）"""
-    page.wait_for_timeout(300)
-    if page.locator("#fs-guide:not([hidden])").count():
-        page.locator("#fs-guide .ok").click()
+def close_panel(page):
+    """ライブのページは広い画面で一覧を開いて始まる。コメントを書くところは、一覧を閉じて撮る"""
+    if page.locator("#cm-panel.open").count():
+        page.locator("#cm-open").click()
         page.wait_for_timeout(300)
 
 
-def goto(page, html: Path, n: int):
-    print("open", html.name, flush=True)
-    page.goto(html.as_uri() + f"#s{n}")
+def goto(page, url: str, n: int):
+    print("open", url, flush=True)
+    page.goto(url + f"#s{n}")
     page.evaluate("localStorage.clear()")
     page.reload()
-    page.wait_for_timeout(400)
+    page.wait_for_timeout(1200)       # ライブにつながるまで（「● ライブ」）
+    close_panel(page)
     page.evaluate(f"document.getElementById('s{n}').scrollIntoView({{block:'start'}})")
     page.wait_for_timeout(300)
 
@@ -82,19 +77,14 @@ def main():
     PREFIX = "en-" if en else ""
     SLIDE = EN_SLIDE if en else SLIDE
     QA_SLIDE = EN_QA_SLIDE if en else QA_SLIDE
-    import tempfile
-    tmp = Path(tempfile.mkdtemp())
-    zemi = writable(next((EXAMPLES / "zemi_en").glob("*_script.html")) if en else ZEMI, tmp)
-    course = writable(next((EXAMPLES / "course_en" / "AI_Literacy").glob("*_script.html")) if en else COURSE, tmp)
-    t_slide, t_text, t_answer = TEXTS["en" if en else "ja"]
+    lang = "en" if en else "ja"
+    try_sample.stop()                 # 前に試したコメントを残さない（写しは毎回、今の見本から）
+    zemi, course = try_sample.start("talk", lang), try_sample.start("course", lang)
+    t_slide, t_text, t_answer = TEXTS[lang]
     OUT.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
-        # ブラウザの一時のプロファイルは、こちらの一時フォルダに置く。playwright に任せると、コメントの一覧を開いたあとに閉じるとき
-        # その片付けが30秒止まって driver との接続が切れ（Browser.close: Connection closed while reading from the driver）、
-        # Python が終わらずに止まっていた（Edge・playwright 1.61 で再現。片付けは最後に自分で、消せない物は残す）
-        b = p.chromium.launch_persistent_context(str(tmp / "profile"), channel="msedge", headless=True, viewport=VIEW, device_scale_factor=1)
-        page = b.pages[0] if b.pages else b.new_page()
-        page.add_init_script(FAKE_DIR)
+        b = p.chromium.launch()
+        page = b.new_page(viewport=VIEW, device_scale_factor=1)
         page.set_default_timeout(20000)
 
         # 発表の見本：スライドを囲む → 原稿の文章を選ぶ → 一覧
@@ -115,7 +105,7 @@ def main():
         page.locator("#cm-pop textarea").fill(t_slide)
         shot(page, "comment-slide.jpg")
         page.keyboard.press("Control+Enter")
-        pass_guide(page)
+        page.wait_for_timeout(300)
 
         # 原稿の文章を選ぶ（2段落目の頭の約20字）
         page.evaluate(f"""() => {{
@@ -132,10 +122,11 @@ def main():
         page.locator("#cm-pop textarea").fill(t_text)
         shot(page, "comment-text.jpg")
         page.keyboard.press("Control+Enter")
-        pass_guide(page)
+        page.wait_for_timeout(300)
         page.keyboard.press("Escape")
+        attend(zemi)
         page.locator("#cm-open").click()
-        page.wait_for_timeout(400)
+        page.wait_for_timeout(1500)       # 待っている印が届いて、帯が消えるまで
         shot(page, "comment-list.jpg")
 
         # 講座の見本：確認問題に答える
@@ -154,7 +145,7 @@ def main():
                         clip={"x": 0, "y": top, "width": 1360, "height": bottom - top})
         print("saved", (OUT / f"{PREFIX}answer.jpg").relative_to(ROOT))
         b.close()
-    shutil.rmtree(tmp, ignore_errors=True)
+    try_sample.stop()
 
 
 if __name__ == "__main__":

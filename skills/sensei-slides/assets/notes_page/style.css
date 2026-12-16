@@ -93,10 +93,10 @@ body.cm-on .notes{cursor:text}
 /* 一覧を開く・閉じるは、同じ所の1つのボタン（開いているあいだは「閉じる」）。押しても指・カーソルの下から動かないよう、
    パソコンの幅では画面の右上に固定して一覧より上に出し、一覧の上の欄の右をあける。スマホの幅は一覧が下から出て、上の欄は動かない */
 #cm-open .c{display:none}body.panel-open #cm-open .o{display:none}body.panel-open #cm-open .c{display:inline}
-@media (min-width:900px){#cm-open{position:fixed;z-index:30;top:10px;right:16px;min-width:6em;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+@media (min-width:900px){#cm-open{position:fixed;z-index:30;top:10px;right:16px;min-width:8em;box-shadow:0 1px 4px rgba(0,0,0,.12)}
   header{z-index:26}      /* ボタンは header の中なので、header ごと一覧より上に（開いているあいだ、header は一覧の左までで重ならない） */
   body:not(.panel-open) header{padding-right:128px}.cm-panel .hd{padding-right:120px}}
-@media (max-width:899px){header{padding-right:104px!important}header h1{font-size:16px}header:not(.fold) .sub{display:block;margin-left:0}.navrow{flex-wrap:wrap;margin-top:0}.tools{position:absolute;top:6px;right:8px;flex-direction:column;gap:3px}.tools button{font-size:11px;line-height:1.5;padding:1px 8px}.tools #live-dot{max-width:96px;font-size:10.5px;line-height:1.3;white-space:normal;text-align:center;padding:0 2px}header:has(#live-dot:not([hidden])){min-height:84px}.cm-panel{top:auto;left:0;width:100%;height:62vh;border-left:none;border-top:1px solid var(--line);border-radius:12px 12px 0 0;transform:translateY(105%)}#cm-grip{display:none}}
+@media (max-width:899px){header{padding-right:104px!important}header h1{font-size:16px}header:not(.fold) .sub{display:block;margin-left:0}.navrow{flex-wrap:wrap;margin-top:0}.tools{position:absolute;top:6px;right:8px;flex-direction:column;gap:3px}.tools button{font-size:11px;line-height:1.5;padding:1px 8px}.tools kbd{display:none}.tools #live-dot{max-width:96px;font-size:10.5px;line-height:1.3;white-space:normal;text-align:center;padding:0 2px}header:has(#live-dot:not([hidden])){min-height:84px}.cm-panel{top:auto;left:0;width:100%;height:62vh;border-left:none;border-top:1px solid var(--line);border-radius:12px 12px 0 0;transform:translateY(105%)}#cm-grip{display:none}}
 /* 一覧の上の「● 未読の答え N 件 →」「未回答 N 件 →」（paper-live-diagram と同じ色：未読は答えの印の色、未回答は未回答の札の色） */
 .cm-panel .hd .st button{border-style:dashed;font-weight:bold}
 #cm-new{color:var(--accent)}
@@ -180,6 +180,10 @@ body.fmode #cm-export,body.fmode #cm-more,body.fmode #cm-extra,body.fmode.fsa #c
 /* 読むだけのページ（ファイルで開いた・人に渡した）：書く・保存するボタンは出さない（書こうとすると「ライブで開いて」の案内）。直すも出さない */
 body.ro #cm-export2,body.ro #cm-export,body.ro #cm-more,body.ro #cm-extra,body.ro .cm-item .acts{display:none!important}
 body.ro #live-dot{color:var(--muted);font-weight:normal}
+/* 読むだけのページでは、見出しの「C でコメント」の案内を出さない（書けないので）。案内は一覧の上の1行だけ（押したときは、一覧が開いていればその1行を光らせ、閉じていれば下の知らせ） */
+body.ro .help .hc{display:none}
+#cm-msg.flash{animation:msgflash 1.2s ease-out}@keyframes msgflash{0%{background:var(--hl,#fff3b0)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){#cm-msg.flash{animation:none}}
 .live-st a{font-size:12px;margin-left:8px;color:inherit}
 .cm-item .tagn.work{color:var(--ok)}
 .cm-item .tagn.wait{color:var(--muted)}

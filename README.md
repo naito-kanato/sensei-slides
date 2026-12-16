@@ -4,7 +4,7 @@
 
 **An agent skill that makes lecture and seminar slides people can actually follow: an AI-taught course built one session at a time, or a single talk from a paper or textbook.**
 
-![From one request: the AI plans the storyline and links, inference-distance and checks fix the gaps, slides and a script are built, a comment written on the script page is answered by the AI on that same page, and the next lecture follows (the course example, animated)](docs/flow-en.gif)
+![From one request: the AI plans the storyline and links, checks find and fill where the listener would get stuck, slides and a script are built, a comment written on the script page is answered by the AI on that same page, and the next lecture follows (the course example, animated)](docs/flow-en.gif)
 
 Version 0.12.2 (2026-12-15). **[Download the latest release](https://github.com/naito-kanato/sensei-slides/releases/latest/download/sensei-slides.zip)** (a ready-to-use work folder with the skill inside). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
 
@@ -18,7 +18,17 @@ You ask an AI coding agent (Codex, Claude Code; Antigravity and GitHub Copilot c
 | ![Course example: script page](docs/en-course-notes.jpg) | ![Talk example: script page](docs/en-zemi-notes.jpg) |
 | Sample: AI literacy course, lecture 1, "What Generative AI Actually Computes" (18 slides) | Sample: paper review, "Observation of Gravitational Waves from a Binary Black Hole Merger" (Abbott et al., PRL 2016, CC BY 3.0; 18 slides) |
 
-The samples were not picked for quality: we chose a topic, asked once in English, and show what the current version made. We only changed where the scripts look for the skill and the paper pages and where they write the deck, so that they build inside this repository. The course samples (English and Japanese) were made with an earlier version: after later rule changes, we edited a few key points in their design memos, and one sentence of the Japanese script (how it points at the flow chart), by hand. Their slides were not rebuilt. The next version will replace them with samples made by the current version. All samples (talk and course, both languages) were also made before the inference-distance fixes moved to roots: their plans still fix each gap with a sentence in the script, and their reviews have no `## 根` (roots) or `## AI の問い` (AI questions) sections (a one-line note at the top of those sections says so). The same topics made in Japanese are in [examples/course](skills/sensei-slides/examples/course) and [examples/zemi](skills/sensei-slides/examples/zemi).
+The samples were not picked for quality: we chose a topic, asked once in English, and show what the current version made. We only changed where the scripts look for the skill and the paper pages and where they write the deck, so that they build inside this repository. The course samples (English and Japanese) were made with an earlier version: after later rule changes, we edited a few key points in their design memos, and one sentence of the Japanese script (how it points at the flow chart), by hand. Their slides were not rebuilt. The next version will replace them with samples made by the current version. The same topics made in Japanese are in [examples/course](skills/sensei-slides/examples/course) and [examples/zemi](skills/sensei-slides/examples/zemi).
+
+The finished script pages (HTML) of the samples are in [samples/](samples). Download the repository (Code → Download ZIP, or clone) and open one in your browser to read it.
+
+**Try a sample live** (from the top folder of the downloaded repository; needs only Python 3.10 or later):
+
+```bash
+python tools/try_sample.py --en   # copies the sample to a temporary folder and opens it live (your browser opens)
+```
+
+To stop, press Ctrl+C in that window.
 
 **Course sample** (slides 1–4)
 

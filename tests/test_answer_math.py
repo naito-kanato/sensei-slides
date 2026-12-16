@@ -110,4 +110,4 @@ def test_english_page_words():
     words = json.loads(re.search(r"const L=(\{.*?\});", page).group(1))
     for k in ("ref_t", "ref_none", "answered", "toc_s", "toc_c", "fs_dn", "fs_up", "grip_t"):
         assert k in words and not re.search(r"[ぁ-んァ-ヶ一-龥]", words[k])
-    assert "<b>Comments</b>" in page and '<span class="c">Close</span></button>' in page
+    assert "<b>Comments</b>" in page and '<span class="c">Close list</span></button>' in page

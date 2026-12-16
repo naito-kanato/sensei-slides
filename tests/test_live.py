@@ -302,7 +302,7 @@ def test_detach_and_stop(tmp_path, capsys):
 
 
 def test_live_wait_picks_an_export_first(tmp_path, capfd, monkeypatch):
-    """「コメントの回答を再開して」でライブを始めたとき、ファイルのページで書き出した分にまだ答えていないコメントがあれば、先に拾う"""
+    """「コメントに答えて」でライブを始めたとき、ファイルのページで書き出した分にまだ答えていないコメントがあれば、先に拾う"""
     import comments_read
     w, html = setup(tmp_path, [comment(1)])
     livelib.write_atomic(livelib.live_path(w), json.dumps(export(html, [comment(1)]), ensure_ascii=False))
@@ -328,20 +328,20 @@ def test_live_wait_picks_an_export_first(tmp_path, capfd, monkeypatch):
 
 
 def test_handoff_and_answer_start_default_to_live(tmp_path, monkeypatch, capsys):
-    """1回を渡すとき・「コメントの回答を再開して」のときの案内は、既定でライブ。設定「コメントへの答え：書き出し」ならライブを使わず、ファイルで書ける形（--no-live）"""
+    """1回を渡すとき・「コメントに答えて」のときの案内は、既定でライブ。設定「コメントへの答え：書き出し」ならライブを使わず、ファイルで書ける形（--no-live）"""
     import next_step
     monkeypatch.chdir(tmp_path)
     work = tmp_path / "_work" / "X講座_01"
     work.mkdir(parents=True)
     h = next_step.handoff_text(work)
-    assert "live_server.py _work/X講座_01 --detach" in h and "『コメントの回答を再開して』" in h and "ファイルで開いたページは読むだけ" in h
+    assert "live_server.py _work/X講座_01 --detach" in h and "『コメントに答えて』" in h and "ファイルで開いたページは読むだけ" in h
     assert "新しい会話で『次の回を作って』" in h and "ライブにできないとき" in h
     assert next_step.main([str(work / "質問回答")]) == 0
     out = capsys.readouterr().out
     assert "live_server.py" in out and "live_wait.py" in out and "回答の担当1人を起動" in out
     (work / "memo.md").write_text("# 設計メモ\n\n## オプション\n\n| オプション | 今の値 |\n|---|---|\n| コメントへの答え | 書き出し |\n", encoding="utf-8")
     h = next_step.handoff_text(work)
-    assert "live_server.py _work/X講座_01 --no-live" in h and "--detach" not in h and "新しい会話で『コメントの回答を再開して』" in h
+    assert "live_server.py _work/X講座_01 --no-live" in h and "--detach" not in h and "新しい会話で『コメントに答えて』" in h
     assert next_step.main([str(work / "質問回答")]) == 0
     assert "--detach" not in capsys.readouterr().out
 
@@ -997,9 +997,9 @@ LIST_JS = """<script>setTimeout(async()=>{const sleep=t=>new Promise(r=>setTimeo
 
 @pytest.mark.parametrize("size", ["375,800", "1280,800"])
 def test_list_opens_and_closes_with_one_button_in_the_same_place(tmp_path, size):
-    """一覧を開くボタンと閉じるボタンは、同じ所の1つ（押すたびに開く⇄閉じる。開いているあいだは「閉じる」）。
+    """一覧を開くボタンと閉じるボタンは、同じ所の1つ（押すたびに開く⇄閉じる。開いているあいだは「一覧を閉じる」。paper-live-diagram と同じ文言）。
     開いても閉じてもボタンは指・カーソルの下から動かず、一覧より上に出ている（スマホの幅・パソコンの幅の両方）"""
     html = tmp_path / "01_題_原稿.html"
     html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id="00ff00ff12345678", mode="file"), encoding="utf-8")
     log = run_tap_page(html, LIST_JS % {"steps": LIST_STEPS}, size)
-    assert log == {"closed0": True, "opened": True, "same_place": True, "label": "閉じる", "on_top": True, "closed": True}
+    assert log == {"closed0": True, "opened": True, "same_place": True, "label": "一覧を閉じる", "on_top": True, "closed": True}

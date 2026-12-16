@@ -1,6 +1,6 @@
 """README と使い方のページに載せる見本の縮小画像（docs/*-slides-*.jpg と、型の見本帳の docs/structures.jpg）を、見本の描画結果（render/slide-NN.png）から作り直す。
-原稿のページの画面（docs/*-notes.jpg）は、Edge が入っていればヘッドレスで写して、見出しの帯と3枚目を切り出す。
-見本を組み直したら（make_deck.py のあと）これを走らせる。
+原稿のページの画面（docs/*-notes.jpg）は、見本のページ（samples/）をライブで開いて playwright の Chromium で写し、見出しの帯と3枚目を切り出す。
+見本を組み直したら（make_deck.py と tools/make_samples.py のあと）これを走らせる。
 
     python tools/make_docs_images.py
     python tools/make_docs_images.py --en   # 英語の README と使い方のページの画像だけ（英語版の見本 examples/zemi_en・course_en の描画と原稿のページから）
@@ -83,12 +83,9 @@ def labeled(folder: Path, tiles, cols: int = 3, width: int = 1654, label_h: int 
     return im
 
 
-EDGE = [Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"), Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe")]
-NOTES = [("course-notes.jpg", EXAMPLES / "course" / "AI活用講座" / "01_生成AIは何をしているか_原稿.html"),
-         ("zemi-notes.jpg", EXAMPLES / "zemi" / "Abbott2016_PRL116_061102_原稿.html")]
-# 英語版の見本の原稿のページ（notes_html.py で作る。画面の言葉も英語）。使い方のページの英語版で使う
-EN_NOTES = [("en-course-notes.jpg", EXAMPLES / "course_en" / "AI_Literacy" / "01_What Generative AI Actually Computes_script.html"),
-            ("en-zemi-notes.jpg", EXAMPLES / "zemi_en" / "Gravitational_Waves_script.html")]
+# 原稿のページの画面（README の一番上の表）：(出力, 見本の種類, 言語)。見本のページは samples/（tools/make_samples.py が作る）
+NOTES = [("course-notes.jpg", "course", "ja"), ("zemi-notes.jpg", "talk", "ja")]
+EN_NOTES = [("en-course-notes.jpg", "course", "en"), ("en-zemi-notes.jpg", "talk", "en")]
 
 
 def card_spans(im, x: int = 16, head: int = 100):
@@ -106,53 +103,52 @@ def card_spans(im, x: int = 16, head: int = 100):
 
 
 def notes_shots(jobs=None):
-    """原稿のページを 1360×2800 で写し、上の帯と3枚目のカードをつなぐ。カードの上下は、左の縁の色から探す
-    （決め打ちの位置だと、ページの作りが変わったときに前の枚の残りが入り、3枚目の下が切れた）。Edge が無ければ飛ばす。"""
-    import subprocess
-    import tempfile
-    edge = next((e for e in EDGE if e.exists()), None)
-    if edge is None:
-        print("（Edge が無いので原稿のページの画面は作らない）")
-        return
-    import time
+    """原稿のページを、ふだんの形（ライブ：「● ライブ」）で 1360×2800 に写し、上の帯と3枚目のカードをつなぐ。
+    見本の写しを一時のフォルダでライブで開いて（tools/try_sample.py。リポジトリの見本は書き換えない）、playwright の Chromium で写す。
+    一覧は閉じて写す（ライブのページは広い画面で一覧を開いて始まる）。カードの上下は、左の縁の色から探す
+    （決め打ちの位置だと、ページの作りが変わったときに前の枚の残りが入り、3枚目の下が切れた）。"""
+    import io
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import try_sample
+    from playwright.sync_api import sync_playwright
 
-    def shoot(html: Path, shot: Path, height: int):
-        subprocess.run([str(edge), "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--window-size=1360,{height}",
-                        "--virtual-time-budget=3000", f"--screenshot={shot}", html.as_uri()], capture_output=True, timeout=120)
-        for _ in range(40):           # Edge は起動役のプロセスがすぐ戻ることがあるので、画像ができるまで待つ
-            if shot.exists() and shot.stat().st_size > 0:
-                time.sleep(0.5)
-                break
-            time.sleep(0.5)
-        return Image.open(shot).convert("RGB") if shot.exists() else None
-
-    with tempfile.TemporaryDirectory() as td:
-        for name, html in jobs or NOTES:
-            if not html.exists():
-                print(f"（{html.name} が無い。先に notes_html.py で作る）")
-                continue
-            stem = Path(name).stem          # 1枚ごとに別の名前（同じ名前だと、前の画像を写し違えることがあった）
-            # 見本のページはライブの形で、ファイルで開くと「読むだけ」と出る。使う人が見る書ける形（ファイルで書ける形）の写しを写す
-            copy = Path(td) / f"{stem}.html"
-            copy.write_text(html.read_text(encoding="utf-8").replace('data-mode=""', 'data-mode="file"', 1), encoding="utf-8")
-            html = copy
-            im = shoot(html, Path(td) / f"tall_{stem}.png", 2800)
-            # 上の帯は 1700 の高さで写す（番号の印は画面のまん中あたりのカードに付く。1700 なら3枚目）
-            top_im = shoot(html, Path(td) / f"head_{stem}.png", 1700)
-            if im is None or top_im is None:
-                print(f"（{html.name} を写せなかった）")
-                continue
-            cards = card_spans(im)
-            if len(cards) < 3:
-                print(f"（{html.name} の3枚目のカードが見つからなかった）")
-                continue
-            (y0, y1), top = cards[2], cards[0][0]
-            head, card = top_im.crop((0, 0, im.width, top - 12)), im.crop((0, y0 - 12, im.width, min(im.height, y1 + 14)))
-            out = Image.new("RGB", (im.width, head.height + card.height), "white")
-            out.paste(head, (0, 0))
-            out.paste(card, (0, head.height))
-            out.save(ROOT / "docs" / name, quality=88)
-            print(Path("docs") / name)
+    try_sample.stop()
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            for name, kind, lang in jobs or NOTES:
+                if not try_sample.sample_page(kind, lang).exists():
+                    print(f"（{try_sample.sample_page(kind, lang).name} が無い。先に tools/make_samples.py で作る）")
+                    continue
+                url = try_sample.start(kind, lang)
+                shots = []
+                for height in (2800, 1700):     # 上の帯は 1700 の高さで写す（番号の印は画面のまん中あたりのカードに付く。1700 なら3枚目）
+                    page = b.new_page(viewport={"width": 1360, "height": height}, device_scale_factor=1)
+                    page.goto(url)
+                    page.evaluate("localStorage.clear()")
+                    page.reload()
+                    page.wait_for_timeout(1500)
+                    if page.locator("#cm-panel.open").count():
+                        page.locator("#cm-open").click()
+                        page.wait_for_timeout(600)
+                    page.mouse.move(0, height - 1)
+                    shots.append(Image.open(io.BytesIO(page.screenshot())).convert("RGB"))
+                    page.close()
+                im, top_im = shots
+                cards = card_spans(im)
+                if len(cards) < 3:
+                    print(f"（{name} の3枚目のカードが見つからなかった）")
+                    continue
+                (y0, y1), top = cards[2], cards[0][0]
+                head, card = top_im.crop((0, 0, im.width, top - 12)), im.crop((0, y0 - 12, im.width, min(im.height, y1 + 14)))
+                out = Image.new("RGB", (im.width, head.height + card.height), "white")
+                out.paste(head, (0, 0))
+                out.paste(card, (0, head.height))
+                out.save(ROOT / "docs" / name, quality=88)
+                print(Path("docs") / name)
+            b.close()
+    finally:
+        try_sample.stop()
 
 
 def english():

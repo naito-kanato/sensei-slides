@@ -39,10 +39,10 @@
 | | A. 知らせが来る道具 | B. 知らせが来ない道具 |
 |---|---|---|
 | サーバー | `live_server.py W --detach`（切り離して起動し、番地を出してすぐ戻る。会話を閉じても動く） | 同じ |
-| 待ち受け | 回答の担当が `live_wait.py W --timeout 570` を前景でくり返す（メインは待たない）。担当が30分コメントなしで戻ったら、メインが `live_wait.py W` を【知らせを待つ】で待ち、来たら同じ担当に【続けて頼む】 | 担当が同じくり返しで2時間まで待つ（時間制限が分からなければ `--timeout 100`）。戻ったら終わり（次は「コメントの回答を再開して」） |
+| 待ち受け | 回答の担当が `live_wait.py W --timeout 570` を前景でくり返す（メインは待たない）。担当が30分コメントなしで戻ったら、メインが `live_wait.py W` を【知らせを待つ】で待ち、来たら同じ担当に【続けて頼む】 | 担当が同じくり返しで2時間まで待つ（時間制限が分からなければ `--timeout 100`）。戻ったら終わり（次は「コメントに答えて」） |
 | 終わり | `live_wait.py W --off`（サーバーは動かしたままでよい。止めるなら `live_server.py W --stop`） | 同じ |
 
-サーバーはどちらでも `--detach`（1回を渡したあと、別の会話で「コメントの回答を再開して」と言われても同じサーバーを使うため）。
+サーバーはどちらでも `--detach`（1回を渡したあと、別の会話で「コメントに答えて」と言われても同じサーバーを使うため）。
 1回の待ちは、道具のコマンドの時間制限より短くする。制限を指定できるなら 10 分（600000 ms など）にして `--timeout 570`、分からなければ `--timeout 100`（担当の中では、終わりの知らせを待つと担当が終わってしまうので、どの道具でも前景でくり返す）。`--timeout` で終わったときの終わりの番号は 0（失敗ではない）。2 はサーバーが動いていないとき。3 は live.json か answers.json があるのに読めないとき（止めてユーザーに伝える。空から答え直さない）。
 `--detach` のサーバーの出力は `W/live_server.log`、ポート・プロセスの番号は同じ所の `live_server.json` に残る。
 
@@ -81,7 +81,7 @@ Codex の Web 検索（web__run）は、`response_length` を短くして、要�
 エージェントはスキルの部品を書き換えない決まり（SKILL.md）で、渡す前の確認（`check_done.py`）が部品の指紋（`scripts/MANIFEST.txt`）と照合する。書き換えをはじめから止めたいときは、次のどちらかをする。
 
 - **ファイルを読み取り専用にする**（どのエージェントでも効く）：Windows なら、スキルのフォルダで `attrib +R /S *`。スキルを入れ替えるときは `attrib -R /S *` で戻してから入れ替える
-- **Claude Code**：`.claude/settings.json` の `permissions.deny` に `"Edit(.claude/skills/sensei-slides/**)"` と `"Write(.claude/skills/sensei-slides/**)"` を足す
+- **Claude Code**：`.claude/settings.json` の `permissions.deny` に `"Edit(.claude/skills/sensei-slides/**)"` と `"Write(.claude/skills/sensei-slides/**)"` を足す。`npx skills add` で入れたときは、本体が `.agents/skills/sensei-slides/` にある（`.claude/skills/` はそこへのリンク）ので、`"Edit(.agents/skills/sensei-slides/**)"` と `"Write(.agents/skills/sensei-slides/**)"` も足す
 
 ## 許可リスト（コマンドを確認なしで動かしたいとき）
 

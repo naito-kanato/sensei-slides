@@ -382,11 +382,11 @@ function repHtml(c,r,pick){const k=keyOf(c,r);
    ${r.quote?`<div class="q">${L.oq}${esc(r.quote.length>60?r.quote.slice(0,60)+'…':r.quote)}${L.cq}</div>`:''}${rgnHtml(r)}${r.knobs?`<div class="q">${esc(L.knobs)}${esc(r.knobs)}</div>`:''}
    <div class="t">${esc(r.comment)}</div>${stale(r)?`<div class="lost">${L.stale}</div>`:''}${loadOf(r,pick)}${ansHtml(r,k)}
    ${r.page?`<div class="pg">${L.page}</div>`:`<div class="acts"><button class="ed">${L.edit}</button></div>`}</div>`}
-/* AI の問い（根の担当が先に入れた事前のコメント。"by":"ai"、根の問いは "root":true）の印。paper-live-diagram の一覧と同じ言葉。読む人の文ではないので「直す」は出さない */
-const aiTag=c=>c.by==='ai'?`<span class="tag ai" title="${esc(L.ai_t)}">${esc(c.root?L.ai_root:L.ai_q)}</span>`:'';
+/* AI の問い（根の担当が先に入れた事前のコメント。"by":"ai"、根の問いは "root":true で札は「AI の問い（土台）」、マウスを乗せると1行の説明）の印。paper-live-diagram の一覧と同じ言葉。読む人の文ではないので「直す」は出さない */
+const aiTag=c=>c.by==='ai'?`<span class="tag ai" title="${esc(c.root?L.ai_root_t:L.ai_t)}">${esc(c.root?L.ai_root:L.ai_q)}</span>`:'';
 function renderList(){
   const L2=$('#cm-list'),all=IT,E=all.flatMap(ents);counts(E);
-  if(!all.length){L2.innerHTML=RO?`<p class="note">${esc(L.none_yet+L.ro_write)}</p>`:'<p class="note">まだコメントはありません。「コメント」ボタン（C キー）でコメントモードにして、原稿の文章を選ぶか、スライドをドラッグで囲んでください。</p>';return;}
+  if(!all.length){L2.innerHTML=RO?`<p class="note">${esc(L.none_yet)}</p>`:'<p class="note">まだコメントはありません。「コメント」ボタン（C キー）でコメントモードにして、原稿の文章を選ぶか、スライドをドラッグで囲んでください。</p>';return;}
   const pick=LIVE.on&&E.some(x=>todoOf(x)&&LIVE.working.has(x.id));   // AI がいま答えているコメント（追加のコメントも）がある
   L2.innerHTML=all.slice().sort((p,q)=>p.slide-q.slide||p.n-q.n).map(c=>`<div class="cm-item st-${stOf(c)}${c.id===selId?' sel':''}${RS(c).some(r=>r.id===selId)?' sub':''}${c.page?' page':''}" data-id="${c.id}" data-slide="${c.slide}">
    <div class="k">${aiTag(c)}<b>#${c.n}</b>　スライド ${c.slide}・${kindLabel(c)}${tagOf(c,pick)}</div>
@@ -655,7 +655,7 @@ async function doExport(){
   const name=FILEMODE?dlName():exportName(),body=JSON.stringify(exportData(),null,1);   // ファイルで書ける形は、AI の道具が探す決まった名前
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'application/json'}));
   a.download=name;document.body.appendChild(a);a.click();a.remove();
-  toast('「'+name+'」を保存しました（'+C.length+'件、ダウンロードフォルダ）。AI に「コメントの回答を再開して」と伝えれば、'
+  toast('「'+name+'」を保存しました（'+C.length+'件、ダウンロードフォルダ）。AI に「コメントに答えて」と伝えれば、'
     +(SAVE_NAME?'README の保存先「'+SAVE_NAME+'」へ移してから読みます。':'そこから読みます。'));
 }
 $('#cm-export').onclick=doExport;
@@ -794,7 +794,8 @@ async function liveStart(){if(!LIVE_OK)return;let s=null;
 
 jsLib(D0.jsfig);jsReg();
 /* ---- 読むだけのページ（RO）：案内・前のコメント・ライブへ移る ---- */
-function roTell(){toast(L.ro_write)}
+/* 書こうとしたとき：案内は1か所だけ。一覧が開いていれば、上の1行（msgBase と同じ文）を光らせる。閉じていれば下の知らせ */
+function roTell(){if(!panelOpen()){toast(L.ro_write);return}const m=$('#cm-msg');m.textContent=msgBase();m.classList.remove('flash');void m.offsetWidth;m.classList.add('flash')}
 /* 前の版のページ（ファイルで開いて書けた）で書いて、このブラウザにだけ残っているコメント（LEG）。ページの中に無い（ライブに届いていない）ものだけ。
    失わないよう、件数と「書き出し」「文章でコピー」を出す（書き出しは、AI が次にコメントを読むときに拾う。live_wait.py の始め）。
    ライブの番地へは自動では移らない（ライブのページはブラウザの保存の置き場が別で、このコメントは付いていかない） */
