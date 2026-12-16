@@ -12,6 +12,9 @@
   オプション「トークンの上限」（既定 Codex 250万・Antigravity 200万・Claude Code 700万）で止める。brief.py・make_deck.py が上限で ✘ を出す。
   ユーザーが続けてよいと言ったら --allow-tokens で記録し、上限を同じ量だけ足して再開する。
 使用量の％（オプション「使用量の上限」、既定 月20%・週40%）は別に next_step が見る（枠の％が記録に残る道具だけ）。
+数える会話は run_record.counted_of の物だけ（この回の担当と、それを起動したメイン。作業フォルダを読んだだけの会話は入れない）。
+コメントへの答え（ANSWER_ROLES）は上限で止めない：上限は作る段の暴走止めで、答えは読み手が書いたコメントの数だけ要る。
+使った量は token_line に別の行で出す。
 """
 from __future__ import annotations
 
@@ -30,6 +33,9 @@ ROLE_CAPS = {   # 1回の講座・1つの発表で、担当を起動してよい
     "根の担当": 1,   # 推論距離の穴の行だけを本文を読まずに眺めて根をまとめ、根の手当てを入れる
     "制作役": 2, "図の担当": 2, "仕上げ役": 1, "完成後のレビュー担当": 1, "仕上げの直しの担当": 2,   # 質問回答のデッキ（references/answer-deck.md）
 }
+# コメントへの答えの担当：回数・トークンの上限（全体・担当ごと）で止めず、全体の量にも足さない（使った量は別の行で出す）。
+# 上限は作る段（設計・制作・図・仕上げ）の暴走止め。答えは読み手のコメントの数だけ要り、止めるとページに答えが出ないまま残る
+ANSWER_ROLES = ("回答の担当",)
 # 前の版の担当の名前 → 今の名前。前の版の記録（budget_log.jsonl・会話の記録）を読む所は、どれも role_name を通す（旧名はここだけ）
 RENAMED_ROLES = {"軽量の設計の担当": "設計の担当", "軽量の制作の担当": "制作の担当"}
 STANDARD_MAKE_DECK = 3  # 担当2人の回の make_deck の上限（中身が前の回と同じ回は数えない）。制作の担当は scaffold --try で組む前に直すので、仕上げ役の4回より1回少なく（入れたときの理由）
@@ -270,19 +276,23 @@ def set_tokens(work: Path, value: str):
                            ensure_ascii=False) + "\n")
 
 
-def window_rows(work: Path) -> list:
-    """この作業フォルダを扱った会話（run_record の行）のうち、作業フォルダに書いていた間と重なるもの。"""
+def window_rows(work: Path, answers: bool = False) -> list:
+    """この回の会話（run_record の数える行）のうち、作業フォルダに書いていた間と重なるもの。
+    answers：コメントへの答えの担当の行だけを返す（上限の外。別の行で出す）。偽ならそれを除いた行（上限に入る物）。"""
     import run_record
     lo_t, hi_t = active_window(work)
-    return [r for r in run_record.collect(Path(work))
-            if not (r.get("start") is not None and (r["start"] > hi_t or (r.get("end") or r["start"]) < lo_t))]
+    return [r for r in run_record.counted_of(run_record.collect(Path(work)))
+            if not (r.get("start") is not None and (r["start"] > hi_t or (r.get("end") or r["start"]) < lo_t))
+            and (r.get("role") in ANSWER_ROLES) == answers]
     # 重ならない会話（あとで別の回が読んだだけ、など）は数えない
 
 
 def token_usage(work: Path, rows: list | None = None) -> dict:
-    """{道具: この作業フォルダを扱った会話のトークン（重み付き）}。"""
+    """{道具: この回の会話のトークン（重み付き）}（コメントへの答えの担当は除く）。"""
     used = {}
     for r in window_rows(work) if rows is None else rows:
+        if r.get("role") in ANSWER_ROLES:
+            continue
         used[r["tool"]] = used.get(r["tool"], 0) + weighted(r)
     return used
 
@@ -290,7 +300,7 @@ def token_usage(work: Path, rows: list | None = None) -> dict:
 # 役ごとの上限：道具ごとの全体の上限（TOKEN_CAPS）に対する割合。3段（大・中・小）。担当1人（会話1本）ごとに見る。
 # 試しの回の記録から：ふつうの回はどの役も届かず、暴走した担当（Codex の仕上げ役が make_deck を21回）だけが届く大きさ
 ROLE_TIERS = {"大": ("仕上げ役", "制作役", "制作の担当", "設計の担当"),
-              "中": ("図の担当", "仕上げの直しの担当", "完成後のレビュー担当", "回答の担当"),
+              "中": ("図の担当", "仕上げの直しの担当", "完成後のレビュー担当"),   # 回答の担当は上限の外（ANSWER_ROLES）
               "小": ("地図の担当", "推論距離の担当", "根の担当")}
 # Web を読む担当（設計の担当の数字と事実の確かめ）は、読んだページの分だけ重い。道具によって数倍ちがう。
 # 暴走した担当（仕上げ役が make_deck を回し続けた・制作役が1人で全部を書いた）は大で止まる大きさ
@@ -435,8 +445,15 @@ def token_line(work: Path) -> str | None:
         over_roles = role_over(work, rows)
     except Exception:
         return None
+    ans = {}
+    try:
+        for r in window_rows(work, answers=True):
+            ans[r["tool"]] = ans.get(r["tool"], 0) + weighted(r)
+    except Exception:
+        pass
+    ans_line = ("・ コメントへの答え（上限の外。キャッシュの読みは1/10）：" + "・".join(f"{t} 約{u / 10_000:.0f}万" for t, u in ans.items())) if ans else None
     if not used:
-        return None
+        return ans_line
     caps, al = token_caps(work), allowances(work)
     parts, over = [], False
     for tool, u in used.items():
@@ -447,7 +464,7 @@ def token_line(work: Path) -> str | None:
     line = f"{'△' if over or over_roles else '・'} トークン（キャッシュの読みは1/10）：" + "・".join(parts)
     if over_roles:
         line += "。担当ごとの上限を超えた担当：" + "・".join(f"{r}（約{u / 10_000:.0f}万／{lim / 10_000:.0f}万）" for r, _, _, _, u, lim in over_roles)
-    return line
+    return line + ("\n" + ans_line if ans_line else "")
 
 
 def summary(work: Path) -> str:

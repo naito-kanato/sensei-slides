@@ -141,7 +141,7 @@ def test_run_record_reads_codex_tokens(tmp_path, monkeypatch):
     def log(name, cwd):
         rows = [{"timestamp": "2026-11-08T01:00:00Z", "type": "session_meta", "payload": {"cwd": str(cwd), "timestamp": "2026-11-08T01:00:00Z"}},
                 {"timestamp": "2026-11-08T01:00:01Z", "type": "turn_context", "payload": {"model": "m-1", "effort": "medium"}},
-                {"timestamp": "2026-11-08T01:00:02Z", "type": "response_item", "payload": {"type": "function_call", "arguments": "cat _work/講座_01/memo.md"}},
+                {"timestamp": "2026-11-08T01:00:02Z", "type": "response_item", "payload": {"type": "function_call", "arguments": "python brief.py 設計の担当 _work/講座_01"}},
                 {"timestamp": "2026-11-08T01:05:00Z", "type": "event_msg", "payload": {"type": "token_count", "info": {
                     "total_token_usage": {"input_tokens": 1000, "cached_input_tokens": 800, "output_tokens": 50, "reasoning_output_tokens": 20},
                     "last_token_usage": {"input_tokens": 1000}}, "rate_limits": {"primary": {"used_percent": 10}}}}]

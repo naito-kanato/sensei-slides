@@ -155,12 +155,15 @@ def build(role: str, target: str, kind: str | None = None, n: str = "1", note: s
             work.mkdir(parents=True, exist_ok=True)   # 回の最初に動く担当（作業フォルダはまだ無い。地図の担当は作らない）
         if count:   # 回数の予算（budget.py）：上限なら依頼文を出さずに止める
             import budget
-            msg, note = budget.tokens_guard(work, over)
-            if note:   # 会話の記録が読めなかった：上限に達していないのとは別に、そう出す
-                print(note)
-            msg = msg or budget.check_role(work, role, part, over)
-            if msg:
-                raise SystemExit(msg)
+            if role in budget.ANSWER_ROLES:   # コメントへの答えは上限で止めない（起動の記録だけ残す。使った量は budget.token_line の別の行）
+                budget.record(work, role, part)
+            else:
+                msg, note = budget.tokens_guard(work, over)
+                if note:   # 会話の記録が読めなかった：上限に達していないのとは別に、そう出す
+                    print(note)
+                msg = msg or budget.check_role(work, role, part, over)
+                if msg:
+                    raise SystemExit(msg)
         if role == "回答の担当":   # 回答の担当の {work} はコメントの置き場（コメント/<ページの名前>/。livelib.qa_work。回数の記録は 質問回答/ のまま）
             import livelib
             work = livelib.qa_work(work)

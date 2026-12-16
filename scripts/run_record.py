@@ -9,7 +9,11 @@
   - トークン：入力（キャッシュに無い分）・キャッシュの読み・キャッシュの書き・出力、呼び出しの回数
   - 始めと終わりの時刻、道具が記録していれば使用枠の％（会話の始めと終わり）
 あわせて build_log.py の行（make_deck の回数と作り直した枚）も載せる。
-数えるのは、会話を始めたフォルダが作業フォルダの一式（_work の1つ上）の中か、その1つ上のものだけ。
+見るのは、会話を始めたフォルダが作業フォルダの一式（_work の1つ上）の中か、その1つ上のものだけ。
+数える（使用量の上限にも入る）のは、この回の会話だけ（counted_of）：
+  - 担当：スキルが起動した担当（依頼文の頭「あなたは sensei-slides スキルの「〇〇」です」がある＝brief.py の依頼文で動いた）
+  - メイン：その担当を起動した会話か、この作業フォルダで brief.py を走らせた会話（1人で回すとき。依頼の1行にも brief.py が入る）
+  作業フォルダを読んだだけの会話（別の開発の担当が試しに読んだなど）は数えず、表の下に「数えていない会話」として出す（黙って外さない）。
 メインの会話は、この作業フォルダに初めて触れた応答から先を数える（そのあとほかの回や別の作業もしていれば、その分も入る）。数え方は道具ごとに違うので、道具をまたいで足さない。
 渡す前の確認（check_done.py）の最後にも1行で出す。合否には使わない。
 """
@@ -80,7 +84,27 @@ def _row(tool, kind, name, path):
     return {"tool": tool, "kind": kind, "name": name, "file": str(path), "role": role_of(path) if kind == "担当" else None,
             "models": [], "effort": [],
             "input": 0, "cache_read": 0, "cache_write": 0, "output": 0, "reasoning": 0, "thinking_blocks": 0,
-            "calls": 0, "web": 0, "start": None, "end": None, "limit_start": None, "limit_end": None, "limits": []}
+            "calls": 0, "web": 0, "start": None, "end": None, "limit_start": None, "limit_end": None, "limits": [],
+            "counted": True, "why": ""}
+
+
+# この作業フォルダに brief.py を走らせた跡（「brief.py <担当> <作業フォルダ>」。メインの依頼の1行・Codex の担当を起こす文・1人で回すメインのコマンド）。
+# 文は rr._norm した形（区切りは /、小文字。JSON の \" は /" になる）。作業フォルダは絶対パスでも、会話を始めたフォルダからの相対でもよい
+BRIEF_RUN = re.compile(r"brief\.py[/\"']*\s+[^\s/\"']+\s+[/\"']*(?:[a-z]:|/[a-z](?=/))?(?:\./)?")
+
+
+def ran_brief(texts, needles) -> bool:
+    """道具に渡した入力（rr._norm した文）のどれかで、この作業フォルダに brief.py を走らせた・走らせるよう頼んだか。"""
+    return any(s[m.end():].startswith(n) for s in texts for m in BRIEF_RUN.finditer(s) for n in needles)
+
+
+def counted_of(rows) -> list:
+    """数える会話だけ（上限・合計に入れる物）。"""
+    return [r for r in rows if r.get("counted", True)]
+
+
+def _skip(r, why):
+    r["counted"], r["why"] = False, why
 
 
 # Web・ブラウザを使った呼び出し（メインが自分で調べていないかを見る。Codex は道具を1つのコードの中で呼ぶので、名前と中身の両方で見る）
@@ -152,6 +176,7 @@ def claude_rows(work: Path, since: float, root_dir: Path | None = None):
             hit = [i for i, st in enumerate(steps) if any(any(n in s for n in needles) for s in st[2])]
             if not _inside(cwd, root_dir) or not hit:
                 continue
+            r["_brief"] = kind == "メイン" and ran_brief([s for st in steps for s in st[2]], needles)
             # メインは、この作業フォルダに初めて触れた応答から先だけ数える。担当を起動した長い会話（スキルを直していた会話など）が
             # 前の分まで数えられ、担当を1人も起動しないうちにトークンの上限で止まった（12-03）。担当の会話は全部数える
             if kind == "メイン":
@@ -168,12 +193,18 @@ def claude_rows(work: Path, since: float, root_dir: Path | None = None):
                 r["output"] += u.get("output_tokens") or 0
             r["calls"] = len(usage)
             out.append(r)
-    # 担当がいれば、メインはその担当を起動した会話だけ（担当の記録は <メインの会話>/subagents/ にある）。
-    # 同じフォルダで開いていた別の会話（スキルの保守など）が、あとでこの作業フォルダを読んだだけでメインに数えられ、
-    # 試しの回で、トークンの上限が実際の量の数倍に数えられて止まった
-    owners = {Path(r["file"]).parent.parent.name for r in out if r["kind"] == "担当"}
-    if owners:
-        out = [r for r in out if r["kind"] != "メイン" or Path(r["file"]).stem in owners]
+    # 数えるのは、スキルが起動した担当（依頼文の頭がある）と、それを起動したメイン・この作業フォルダで brief.py を走らせたメインだけ
+    # （担当の記録は <メインの会話>/subagents/ にある）。前は「作業フォルダのパスが出てきた会話」を全部足していたので、作業フォルダを
+    # 読んだだけの会話（スキルの保守・別の開発の担当が試しに読んだ）まで入り、試しの回で実際の量の数倍に数えられて上限で止まった
+    # （12-16：本当は約300万の回に、無関係な担当の約980万が入った）。外した会話は消さずに「数えていない」として残す
+    for r in out:
+        if r["kind"] == "担当" and not r["role"]:
+            _skip(r, "スキルが起動した担当ではない（brief.py の依頼文が無い）")
+    owners = {Path(r["file"]).parent.parent.name for r in out if r["kind"] == "担当" and r["counted"]}
+    for r in out:
+        if r["kind"] == "メイン" and Path(r["file"]).stem not in owners and not r.pop("_brief", False):
+            _skip(r, "この回の担当を起動していない・この作業フォルダで brief.py を走らせていない")
+        r.pop("_brief", None)
     return out
 
 
@@ -245,6 +276,10 @@ def codex_rows(work: Path, since: float, root_dir: Path | None = None):
                 r["web"] += 1
         if not any(any(n in s for n in needles) for s in texts):   # 同じ一式のほかの回の会話は数えない
             continue
+        if kind == "担当" and not r["role"]:
+            _skip(r, "スキルが起動した担当ではない（brief.py の依頼文が無い）")
+        elif kind == "メイン" and not ran_brief(texts, needles):
+            _skip(r, "この回の担当を起動していない・この作業フォルダで brief.py を走らせていない")
         if total:
             cached = total.get("cached_input_tokens") or 0
             r["input"] = max(0, (total.get("input_tokens") or 0) - cached)   # Codex の入力はキャッシュの分を含む
@@ -330,9 +365,12 @@ def antigravity_rows(work: Path, since: float, root_dir: Path | None = None):
             con.close()
         except Exception:
             continue
-        roles = {budget.role_name(r) for r in ROLE_HEAD.findall(f.read_bytes().decode("utf-8", "replace"))}
+        text = f.read_bytes().decode("utf-8", "replace")
+        roles = {budget.role_name(r) for r in ROLE_HEAD.findall(text)}
         solo = len(roles) == 1
         r = _row("Antigravity", "担当" if solo else "会話", f.stem, f)
+        if not roles and not ran_brief([rr._norm(text)], rr._needles(work)):
+            _skip(r, "スキルの依頼文も、この作業フォルダの brief.py も無い")
         for g in gens:
             u = (_pb_get(g, [1, 4]) or [None])[0]
             if u is None:
@@ -382,6 +420,15 @@ def table(work: Path, rows) -> str:
         lines.append(f"| {r['tool']} | {r['kind']} | {str(r['name'])[:30]} | {'・'.join(r['models']) or '—'} | "
                      f"{'・'.join(r['effort']) or '—'} | {think} | {_k(r['input'])} | {_k(r['cache_read'])} | "
                      f"{_k(r['cache_write'])} | {_k(r['output'])} | {r['calls']} | {mins} | {lim} |")
+    skipped = [r for r in rows if not r.get("counted", True)]
+    if skipped:   # 外した会話：表から消さず、数えていないと出す（黙って外さない）
+        lines = [x for x, r in zip(lines[2:], rows) if r.get("counted", True)]
+        lines = ["| 道具 | 種類 | 名前 | モデル | 思考の強さ | 思考 | 入力 | キャッシュ読み | キャッシュ書き | 出力 | 呼び出し | 時間 | 枠の％ |",
+                 "|---|---|---|---|---|---|---|---|---|---|---|---|---|"] + lines
+        lines += ["", "数えていない会話（この作業フォルダに触れたが、この回の会話ではない。合計にも上限にも入れない）"]
+        lines += [f"- {r['tool']}・{r['kind']}「{str(r['name'])[:40]}」：約{budget.weighted(r) / 10_000:.0f}万（キャッシュの読みは1/10）。{r['why']}"
+                  for r in skipped]
+    rows = counted_of(rows)
     sums = []
     for tool in sorted({r["tool"] for r in rows}):
         rs = [r for r in rows if r["tool"] == tool]
@@ -392,11 +439,14 @@ def table(work: Path, rows) -> str:
 
 
 def short(rows) -> str:
+    n_skip = len(rows) - len(counted_of(rows))
+    rows = counted_of(rows)
+    skip = f"。数えていない会話 {n_skip}（run_record.md の表の下）" if n_skip else ""
     if not rows:
-        return "会話の記録なし（読めない道具か、記録の場所が違う）"
+        return "会話の記録なし（読めない道具か、記録の場所が違う）" + skip
     ms = sorted({f"{m}{'(' + '・'.join(r['effort']) + ')' if r['effort'] else ''}" for r in rows for m in r["models"]})
     return (f"会話 {len(rows)}（担当 {sum(r['kind'] == '担当' for r in rows)}）、{'・'.join(ms) or 'モデル不明'}、"
-            f"出力 {_k(sum(r['output'] for r in rows))}・キャッシュ読み {_k(sum(r['cache_read'] for r in rows))}")
+            f"出力 {_k(sum(r['output'] for r in rows))}・キャッシュ読み {_k(sum(r['cache_read'] for r in rows))}" + skip)
 
 
 def save(work: Path, rows=None) -> list:
