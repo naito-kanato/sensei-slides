@@ -149,7 +149,8 @@ def test_rebuilding_the_page_keeps_the_answers(tmp_path, monkeypatch):
 def test_page_has_the_sidebar_parts_and_english_words():
     ja = nh.build_html("Deck", ITEMS, ["", "", ""])
     assert '<script id="cm-answers" type="application/json">{"answers":[]}</script>' in ja
-    assert 'id="cm-filt"' in ja and 'id="cm-zoom"' in ja and '"badge": "添削あり"' in ja
+    assert 'id="cm-zoom"' in ja and 'id="cm-filt"' not in ja           # 一覧は paper-live-diagram の形（タブは無い）
+    assert all(f'id="{k}"' in ja for k in ("cm-fold", "cm-unfold", "cm-new", "cm-todo", "cm-fs-dn", "cm-fs-up")) and '"badge": "添削あり"' in ja
     en = nh.build_html("Deck", ITEMS, ["", "", ""], lang="英語")
     assert '"answer": "Answer"' in en and "添削" not in en
     # 答えの JSON に </script> が入っても、ページの script を閉じない

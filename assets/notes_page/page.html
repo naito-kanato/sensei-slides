@@ -12,10 +12,13 @@
 <main>%%SECTIONS%%</main>
 <div id="cm-pop" class="cm-pop"><div class="k"></div><div class="q"></div><textarea placeholder="疑問点・コメント"></textarea>
 <div class="row"><button class="del">削除</button><span class="hint">Ctrl+Enter で保存</span><button class="cancel">取消</button><button class="ok">保存</button></div></div>
-<aside id="cm-panel" class="cm-panel"><div id="cm-grip"></div><div class="hd"><span class="fs"><button id="cm-fs-dn" type="button">A−</button><button id="cm-fs-up" type="button">A＋</button></span><b>コメント一覧</b>
-<div class="row"><button id="cm-export" title="JSON ファイルに書き出す（AI に渡す用）">書き出し</button><button id="cm-more" type="button" title="そのほか（文章でコピー・読み込み）" aria-expanded="false" aria-controls="cm-extra">⋯</button></div>
+<aside id="cm-panel" class="cm-panel"><div id="cm-grip"></div><div class="hd"><b>コメント一覧</b>
+<!-- 一覧の上の欄（paper-live-diagram の一覧と同じ形）：書き出し（要るときだけ）・全部たたむ・全部開く・A− A＋・「⋯」（文章でコピー・読み込み）。
+     その下に、届いた答えと答えのないコメントへ順に飛ぶ「● 未読の答え N 件 →」「未回答 N 件 →」（0 件の方は出さない） -->
+<div class="row"><button id="cm-export" title="JSON ファイルに書き出す（AI に渡す用）">書き出し</button><button id="cm-fold" type="button" title="AI の答えを、全部たたむ">全部たたむ</button><button id="cm-unfold" type="button" title="AI の答えを、全部開く">全部開く</button><span class="fs"><button id="cm-fs-dn" type="button">A−</button><button id="cm-fs-up" type="button">A＋</button></span><button id="cm-more" type="button" title="そのほか（文章でコピー・読み込み）" aria-expanded="false" aria-controls="cm-extra">⋯</button></div>
 <div class="row" id="cm-extra" hidden><button id="cm-copy">文章でコピー</button><button id="cm-import">読み込み</button><input id="cm-file" type="file" accept=".json,application/json" hidden></div>
-<p class="note" id="cm-msg" style="margin:6px 0 0">コメントはこのブラウザに自動で保存されます。全部書いたら「書き出し」で AI に渡します。</p><div class="cm-filt" id="cm-filt"></div></div>
+<div class="row st" id="cm-st" hidden><button id="cm-new" type="button" title="未読の答えのあるコメントへ、順に移る">● 未読の答え <span></span> 件 →</button><button id="cm-todo" type="button" title="まだ答えのないコメントへ、順に移る">未回答 <span></span> 件 →</button></div>
+<p class="note" id="cm-msg" style="margin:6px 0 0"></p></div>
 <div class="list" id="cm-list"></div></aside>
 <div id="cm-toast" class="cm-toast"></div><div id="cm-zoom" class="cm-zoom"><img alt=""><div class="jsbig"></div></div>
 <script id="cm-answers" type="application/json">%%ANSWERS%%</script>

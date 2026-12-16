@@ -775,7 +775,7 @@ def test_no_live_makes_a_file_page_and_starting_live_turns_it_back(tmp_path, mon
 
 
 def test_file_page_saves_into_the_window_folder():
-    """ファイルで書ける形：ページは決まった名前の頭（data-dl）を持ち、最初の保存で案内の小窓を出してから、ダウンロードのフォルダで窓を開き
+    """ファイルで書ける形：ページは決まった名前の頭（data-dl）を持ち、最初の保存で案内を出してから、ダウンロードのフォルダでウィンドウを開き
     （startIn）、専用のフォルダ（sensei-slides-comments）にだけ <頭>.comments.json を書く。ダウンロードのフォルダそのもの・ほかのフォルダは断る。
     スクリプトが書く <頭>.answers.json を数秒おきに読む。File System Access の無いブラウザは「書き出し」だけ（同じ名前）"""
     base = livelib.make_dl_base("01_題_原稿.html", "00ff00ff12345678")
@@ -792,9 +792,14 @@ def test_file_page_saves_into_the_window_folder():
     assert "body.fmode #cm-export,body.fmode #cm-more,body.fmode #cm-extra,body.fmode.fsa #cm-export2{display:none!important}" in page
     for lang in ("日本語", "英語"):
         words = json.loads(re.search(r"const L=(\{.*?\});", nh.build_html("Deck", ITEMS, ["", "", ""], lang=lang, mode="file")).group(1))
-        assert "{d}" in words["fg_head"] and "{d}" in words["fg_steps"] and words["fg_steps"].count("|") == 3
+        # 案内は押す物の名前と順だけの3つ（本人「窓って言わない、ウィンドウってして」「文章ももうちょいわかりやすくして」。paper-live-diagram と同じ文）
+        assert "{d}" in words["fg_steps"] and words["fg_steps"].count("|") == 2 and words["fg_pick"] == "OK"
         assert "毎回" not in words["fg_steps"] and "every visit" not in words["fg_steps"]     # 「毎回許可」を勧めない（ブラウザの選択は使い手に任せる）
+        assert not any("窓" in v and "窓口" not in v for v in words.values())                 # 画面の言葉は「ウィンドウ」
         assert "{d}" in words["fs_lapsed"]
+    ja = json.loads(re.search(r"const L=(\{.*?\});", nh.build_html("Deck", ITEMS, ["", "", ""], mode="file")).group(1))
+    assert ja["fg_head"] == "コメントの保存先を選びます" and ja["fg_cancel"] == "やめる"
+    assert ja["fg_steps"].split("|")[0] == "「OK」を押すと、ダウンロードのフォルダがウィンドウで開きます。"
 
 
 def _page_merge_js():
@@ -867,8 +872,8 @@ def test_window_sync_merges_only_this_page_and_writes_answers(tmp_path, monkeypa
 
 
 def test_first_save_shows_the_guide_then_opens_the_picker_in_downloads(tmp_path):
-    """本物のブラウザ（Edge か Chrome。画面なし）：案内の小窓は開いたときには出ず、最初にコメントを保存したときに出る。「OK」を押すと、
-    ダウンロードのフォルダで窓を開く（startIn: 'downloads'。窓は差し替え）。2回目の保存では出ない（黙って上書き）"""
+    """本物のブラウザ（Edge か Chrome。画面なし）：案内は開いたときには出ず、最初にコメントを保存したときに出る。「OK」を押すと、
+    ダウンロードのフォルダでウィンドウを開く（startIn: 'downloads'。ウィンドウは差し替え）。2回目の保存では出ない（黙って上書き）"""
     import jsfig_check as jc
     exes = jc.find_browsers()
     if not exes:

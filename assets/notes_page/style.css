@@ -95,9 +95,12 @@ body.cm-on .notes{cursor:text}
 @media (min-width:900px){#cm-open{position:fixed;z-index:30;top:10px;right:16px;min-width:6em;box-shadow:0 1px 4px rgba(0,0,0,.12)}
   header{z-index:26}      /* ボタンは header の中なので、header ごと一覧より上に（開いているあいだ、header は一覧の左までで重ならない） */
   body:not(.panel-open) header{padding-right:128px}.cm-panel .hd{padding-right:120px}}
-@media (max-width:899px){header{padding-right:104px!important}header h1{font-size:16px}header:not(.fold) .sub{display:block;margin-left:0}.navrow{flex-wrap:wrap;margin-top:0}.tools{position:absolute;top:6px;right:8px;flex-direction:column;gap:3px}.tools button{font-size:11px;line-height:1.5;padding:1px 8px}.cm-panel{top:auto;left:0;width:100%;height:62vh;border-left:none;border-top:1px solid var(--line);border-radius:12px 12px 0 0;transform:translateY(105%)}#cm-grip{display:none}}
-.cm-filt{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
-.cm-panel .cm-filt button.on{background:var(--band);border-color:var(--band);color:#fff}
+@media (max-width:899px){header{padding-right:104px!important}header h1{font-size:16px}header:not(.fold) .sub{display:block;margin-left:0}.navrow{flex-wrap:wrap;margin-top:0}.tools{position:absolute;top:6px;right:8px;flex-direction:column;gap:3px}.tools button{font-size:11px;line-height:1.5;padding:1px 8px}.tools #live-dot{max-width:96px;font-size:10.5px;line-height:1.3;white-space:normal;text-align:center;padding:0 2px}header:has(#live-dot:not([hidden])){min-height:84px}.cm-panel{top:auto;left:0;width:100%;height:62vh;border-left:none;border-top:1px solid var(--line);border-radius:12px 12px 0 0;transform:translateY(105%)}#cm-grip{display:none}}
+/* 一覧の上の「● 未読の答え N 件 →」「未回答 N 件 →」（paper-live-diagram と同じ色：未読は答えの印の色、未回答は未回答の札の色） */
+.cm-panel .hd .st button{border-style:dashed;font-weight:bold}
+#cm-new{color:var(--accent)}
+#cm-todo{color:var(--cm)}
+.cm-panel .hd .st button[hidden]{display:none}
 .cm-item.sel{border-color:var(--band);box-shadow:0 0 0 2px rgba(33,95,153,.15)}
 .cm-item.page{background:#fafafa}
 .cm-item.st-ans .k b,.cm-item.st-unread .k b{color:var(--ok)}
@@ -203,7 +206,7 @@ body.ro #live-dot{color:var(--muted);font-weight:normal}
 .cm-panel:not(.open) #cm-grip{display:none}
 body.cm-drag{cursor:ew-resize;-webkit-user-select:none;user-select:none}
 body.cm-drag .cm-panel{transition:none}
-.cm-panel .hd .fs{float:right;display:flex;gap:4px;margin-right:6px}
+.cm-panel .hd .fs{display:inline-flex;gap:4px}
 .cm-panel .hd .fs button{font-weight:bold;padding:2px 8px}
 .cm-panel .hd .fs button:disabled{opacity:.35;cursor:default}
 .cm-item{font-size:calc(13px*var(--ls))}

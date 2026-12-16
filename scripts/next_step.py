@@ -252,7 +252,7 @@ def handoff_text(work: Path) -> str:
     if answer_mode(work) != "live":
         return (f"渡す前に、ページをファイルで書ける形にする：`python {SKILL}/scripts/live_server.py {w} --no-live`。"
                 "渡すときは原稿のページのファイルの場所を伝え、「コメントを書いたら、新しい会話で『コメントの回答を再開して』と頼んでください"
-                "（Chrome・Edge は最初の保存で出る窓でダウンロードの中の専用フォルダを選ぶ。Firefox・Safari は『書き出し』）」と一言添える"
+                "（Chrome・Edge は最初の保存で出る案内の「OK」から、ダウンロードの中の専用フォルダを選ぶ。Firefox・Safari は『書き出し』）」と一言添える"
                 + (f"（{nxt_round[:-1]}）" if course else ""))
     return (f"渡す前に、ライブのサーバーを切り離して起動：`python {SKILL}/scripts/live_server.py {w} --detach`（番地 http://localhost:… が出る）。"
             "渡すときは番地と原稿のページのファイルの場所を並べ、「番地を開いてコメントを書いたら『コメントの回答を再開して』と言ってください（新しい会話でも、この会話でも。"

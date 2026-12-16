@@ -289,14 +289,16 @@ UI_EN = [
     ("</span><b>コメント一覧</b>", "</span><b>Comments</b>"),
     ("title=\"JSON ファイルに書き出す（AI に渡す用）\"", "title=\"Export to a JSON file (to give to the AI)\""),
     (">文章でコピー</button>", ">Copy as text</button>"),
+    ('title="AI の答えを、全部たたむ">全部たたむ</button>', 'title="Fold all AI answers">Fold all</button>'),
+    ('title="AI の答えを、全部開く">全部開く</button>', 'title="Unfold all AI answers">Unfold all</button>'),
+    ('title="未読の答えのあるコメントへ、順に移る">● 未読の答え <span></span> 件 →</button>', 'title="Go to the next comment with a new answer">● New answers: <span></span> →</button>'),
+    ('title="まだ答えのないコメントへ、順に移る">未回答 <span></span> 件 →</button>', 'title="Go to the next comment without an answer">Unanswered: <span></span> →</button>'),
     ("title=\"押すと、枚の番号と説明をたたむ・開く\"", "title=\"Click to fold or unfold the slide numbers and notes\""),
     ("title=\"そのほか（文章でコピー・読み込み）\"", "title=\"More (copy as text, import)\""),
     # 英字の字体を先に（日本語の字体のままだと、" が全角の ” のように見えた）
     ('font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif', 'font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,"Yu Gothic UI","Meiryo",sans-serif'),
     ('font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif', 'font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,"Yu Gothic UI","Meiryo",sans-serif'),
     (">読み込み</button>", ">Import</button>"),
-    ("コメントはこのブラウザに自動で保存されます。全部書いたら「書き出し」で AI に渡します。",
-     "Comments are saved in this browser automatically. When you are done, Export them for the AI."),
     ("あなたの答え（書き出すと、まとめて添削します）", "Your answers (export them, and they are marked together)"),
     # 「1-1 に答える」ボタンは localize の中で「Answer 1-1」に（語順が変わるので置き換えでは書けない）
     ("<span class=tag>補足</span>", "<span class=tag>Note</span>"),
@@ -360,15 +362,15 @@ WORDS_JA = {"answer": "答え", "unread": "未読", "none": "未回答", "all": 
             "fs_msg_exp": "コメントはこのブラウザに保存されます。書き終えたら「書き出し」を押して、AI に「コメントの回答を再開して」と伝えてください。",
             "draft_kept": "書きかけを残しました（同じ所をもう一度選ぶと戻ります）", "draft_back": "書きかけを戻しました",
             "fs_lapsed": "保存先（{d}）の許可が切れています。コメントはこのブラウザにだけ保存され、AI の答えは開き直すまで出ません。",
-            "fg_head": "コメントの保存先を選びます。次に開く窓で「{d}」を選んで、「フォルダーの選択」を押してください。",
+            "fg_head": "コメントの保存先を選びます",
             "fg_wrong": "選んだフォルダは「{d}」ではありませんでした。ダウンロードのフォルダそのものも選べません。もう一度選んでください。",
             "fg_again": "「{d}」への保存を、もう一度許可してください（ページを開き直すと、許可が切れることがあります）。",
-            "fg_steps": "窓はダウンロードのフォルダで開きます（「{d}」は AI が作っておきました。ダウンロードのフォルダそのものは選べません）"
-                        "|ボタンの言葉は、ブラウザや版で少し違います"
-                        "|見当たらないとき（別の PC で開いたときなど）は、窓の「新しいフォルダー」で「{d}」を作って選ぶ"
-                        "|そのあとの確認で、ファイルの編集（変更の保存）を許可する",
-            "fg_note": "このページが書くのは {f} の1つだけです（書くたびに上書き）。ほかのファイルには触りません。",
-            "fg_pick": "OK（窓を開く）", "fg_allow": "許可する", "fg_cancel": "やめる（コメントはこのブラウザに残る）"}
+            # 最初の保存の案内：押す物の名前と順だけ（本人「窓って言わない、ウィンドウってして」「文章ももうちょいわかりやすくして」。paper-live-diagram と同じ文）
+            "fg_steps": "「OK」を押すと、ダウンロードのフォルダがウィンドウで開きます。"
+                        "|「{d}」を選んで、「フォルダーの選択」を押します。"
+                        "|ブラウザに聞かれたら、「変更を保存」（または「編集を許可」）を押します。",
+            "fg_note": "見つからないときは、ウィンドウの「新しいフォルダー」で同じ名前のフォルダを作って選んでください。このページが書くのは、そのフォルダの中の1つのファイルだけです。",
+            "fg_pick": "OK", "fg_allow": "許可する", "fg_cancel": "やめる"}
 WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "All", "fig": "Figure", "edit": "Edit", "badge": "Feedback",
             "stale": "You edited this comment after it was answered (it is answered again next time)",
             "page": "Answer saved in the page (this browser has no copy of the comment)", "empty": "No matching comments",
@@ -412,15 +414,14 @@ WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "A
             "fs_msg_exp": "Comments are saved in this browser. When you finish, press \"Export\" and tell the AI \"Resume answering comments\".",
             "draft_kept": "Your unfinished comment was kept (select the same place again to get it back)", "draft_back": "Your unfinished comment is back",
             "fs_lapsed": "The permission for the save folder ({d}) has ended. Comments are saved only in this browser, and the AI's answers will not appear until you reopen the page.",
-            "fg_head": "Choose where comments are saved. In the window that opens next, choose \"{d}\" and press \"Select Folder\".",
+            "fg_head": "Choose where to save comments",
             "fg_wrong": "The chosen folder is not \"{d}\". The Downloads folder itself cannot be chosen either. Please choose again.",
             "fg_again": "Please allow saving to \"{d}\" again (the permission may end when the page is reopened).",
-            "fg_steps": "The window opens in your Downloads folder (the AI has made \"{d}\" there; the Downloads folder itself cannot be chosen)"
-                        "|The button wording differs a little between browsers and versions"
-                        "|If it is not there (for example on another PC), make \"{d}\" with \"New folder\" in the window and choose it"
-                        "|In the prompt after that, allow editing files (saving changes)",
-            "fg_note": "This page writes only {f} (overwritten on each save). No other file is touched.",
-            "fg_pick": "OK (open the window)", "fg_allow": "Allow", "fg_cancel": "Cancel (comments stay in this browser)"}
+            "fg_steps": "Press \"OK\" to open your Downloads folder in a window."
+                        "|Select \"{d}\" and press \"Select Folder\"."
+                        "|If the browser asks, press \"Save changes\" (or \"Allow edit\").",
+            "fg_note": "If you can't find it, create a folder with that name using \"New folder\" in the window and select it. This page writes only one file in that folder.",
+            "fg_pick": "OK", "fg_allow": "Allow", "fg_cancel": "Cancel"}
 
 
 def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None, answers=None, page_id="", store="", mode="", dl=""):
