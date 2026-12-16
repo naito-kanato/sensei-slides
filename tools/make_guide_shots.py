@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -87,8 +88,11 @@ def main():
     t_slide, t_text, t_answer = TEXTS["en" if en else "ja"]
     OUT.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
-        b = p.chromium.launch(channel="msedge", headless=True)
-        page = b.new_page(viewport=VIEW, device_scale_factor=1)
+        # ブラウザの一時のプロファイルは、こちらの一時フォルダに置く。playwright に任せると、コメントの一覧を開いたあとに閉じるとき
+        # その片付けが30秒止まって driver との接続が切れ（Browser.close: Connection closed while reading from the driver）、
+        # Python が終わらずに止まっていた（Edge・playwright 1.61 で再現。片付けは最後に自分で、消せない物は残す）
+        b = p.chromium.launch_persistent_context(str(tmp / "profile"), channel="msedge", headless=True, viewport=VIEW, device_scale_factor=1)
+        page = b.pages[0] if b.pages else b.new_page()
         page.add_init_script(FAKE_DIR)
         page.set_default_timeout(20000)
 
@@ -148,10 +152,8 @@ def main():
         page.screenshot(path=str(OUT / f"{PREFIX}answer.jpg"), type="jpeg", quality=88,
                         clip={"x": 0, "y": top, "width": 1360, "height": bottom - top})
         print("saved", (OUT / f"{PREFIX}answer.jpg").relative_to(ROOT))
-        try:
-            b.close()
-        except Exception:
-            pass
+        b.close()
+    shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":
