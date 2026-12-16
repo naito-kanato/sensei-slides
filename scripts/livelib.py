@@ -12,11 +12,11 @@ live_server.py・live_wait.py・answers_add.py が読む。置き場所の約束
 """
 from __future__ import annotations
 
-import hashlib
 import html as htmllib
 import json
 import os
 import re
+import secrets
 import time
 import zlib
 from pathlib import Path
@@ -75,11 +75,42 @@ def default_port(html) -> int:
     return PORT0 + zlib.crc32(Path(html).name.encode("utf-8")) % PORTS
 
 
-def page_id(html) -> str:
-    """原稿のページの印（ページの場所から作る）。notes_html.py がページに入れ（body の data-page-id）、ページがライブのサーバーに送り、
-    サーバーが自分の出しているページの印と照らす。違うページ（同じ番地で前に動いていた、別の作業フォルダのライブのタブ）からの
-    保存・読み出しは断る。題と名前が同じデッキの写し（試しの作業フォルダ）とも分かれる。ライブのページのブラウザの保存の鍵にも入れる"""
-    return hashlib.md5(str(Path(html).resolve()).lower().encode("utf-8")).hexdigest()[:10]
+ID_NAME = "live_id"
+ID_RE = re.compile(r"[0-9a-f]{16}")
+
+
+def page_id(work, make=True):
+    """ページの印：回の作業フォルダ（<回の作業フォルダ>。その下の 質問回答 を渡してもよい）の live_id に置いた乱数
+    （はじめて要るときに1回だけ作る。make=False なら、無ければ None）。場所からは作らない（原稿HTMLは公開されうる。
+    場所にはユーザー名や所属が入り、場所から作った値は、場所の候補を当てれば確かめられる）。
+    notes_html.py がページに入れ（body の data-page-id）、ページがライブのサーバーに送り、サーバーが自分の作業フォルダの印と照らす。
+    違うページ（同じ番地で前に動いていた、別の作業フォルダのライブのタブ）からの保存・読み出しは断る。題と名前が同じデッキの
+    別の作業フォルダ（試しの回）とも分かれる。ライブのページのブラウザの保存の鍵にも入れる。作業フォルダを丸ごと写すと、印も写る"""
+    w = Path(work)
+    if w.name == QA_DIR:
+        w = w.parent
+    p = w / ID_NAME
+    for _ in range(2):
+        try:
+            v = p.read_text(encoding="ascii").strip()
+            if ID_RE.fullmatch(v):
+                return v
+        except (OSError, UnicodeDecodeError):
+            pass
+        if not make or not w.is_dir():
+            return None
+        try:
+            with open(p, "x", encoding="ascii", newline="\n") as f:    # 2つが同時に作っても、先に作ったほうの印になる
+                f.write(secrets.token_hex(8) + "\n")
+        except FileExistsError:
+            continue
+        except OSError:
+            return None
+    try:
+        v = p.read_text(encoding="ascii").strip()
+    except (OSError, UnicodeDecodeError):
+        return None
+    return v if ID_RE.fullmatch(v) else None
 
 
 def page_path(html) -> str:

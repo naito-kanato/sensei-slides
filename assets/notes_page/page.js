@@ -17,7 +17,7 @@ const h=location.hash.match(/^#s(\d+)$/);if(h)go(+h[1]-1);else mark(0);
    保存はこのブラウザの localStorage。「一覧」→「書き出し」で JSON にして AI に渡す */
 /* ライブ：live_server.py が出しているページ（http://localhost:…）のときだけ on になる（ファイルをじかに開いたときは偽） */
 const LIVE_OK=/^https?:$/.test(location.protocol)&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-/* 保存の鍵：ページの題。ライブのページは、ページの印（data-page-id）も足す（題と名前が同じ別の作業フォルダのページが、前に同じ番地を
+/* 保存の鍵：ページの題。ライブのページは、ページの印（data-page-id。回の作業フォルダの live_id の乱数）も足す（題と名前が同じ別の作業フォルダのページが、前に同じ番地を
    使っていても、その保存を読まない）。DKEY：消した印（下の mergeC） */
 const PAGE_ID=document.body.dataset.pageId||'';
 const KEY='zemi-comments:'+document.title+(LIVE_OK&&PAGE_ID?'@'+PAGE_ID:''),DKEY=KEY+':deleted';

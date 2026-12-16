@@ -67,7 +67,7 @@ class Live:
         self._snap = (None, None)
         self.wait_t = 0.0         # 待ち受け（live_wait.py）が最後に知らせてきた時刻
         self.bad = set()          # あるのに読めないファイルの名前（サーバーの出力と、ページの「ライブ」の行に出す）
-        self.pid = livelib.page_id(self.html)
+        self.pid = livelib.page_id(self.work)
         self._hp = (None, None)   # 出しているページの時刻と大きさ → そのページに入っている印
 
     def attend(self) -> bool:
@@ -142,8 +142,8 @@ class Live:
         return self._hp[1]
 
     def mine(self, q) -> bool:
-        """求めが、このサーバーのページからか（?page= の印で照らす）。印は、いまの場所から作ったものか、出しているページに入っている
-        もの（作ったあとでフォルダを動かした）。印の無い求め（前の版で作ったページ）は、出しているページにも印が無いときだけ受ける"""
+        """求めが、このサーバーのページからか（?page= の印で照らす）。印は、回の作業フォルダの live_id か、出しているページに入っている
+        もの（--html で渡したページなど）。印の無い求め（前の版で作ったページ）は、出しているページにも印が無いときだけ受ける"""
         p = (q.get("page") or [None])[0]
         hp = self.html_pid()
         if p is None:

@@ -507,17 +507,17 @@ def test_two_tabs_never_overwrite_each_other(tmp_path):
 
 
 def test_page_of_another_work_folder_is_refused(tmp_path):
-    """題が同じ、別の作業フォルダのページ（写し・試し）：状態は live 0・other 1、コメントの読み書きは 421 で、書かない。
-    印の無い求め（前の版のページ）は、出しているページに印があれば断る。ページの印は場所から作り、notes_html.py が入れる"""
+    """題が同じ、別の作業フォルダのページ（試しの回など）：状態は live 0・other 1、コメントの読み書きは 421 で、書かない。
+    印の無い求め（前の版のページ）は、出しているページに印があれば断る。ページの印は回の作業フォルダの live_id で、notes_html.py が入れる"""
     w, html = setup(tmp_path, [comment(1)])
-    html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id=livelib.page_id(html)), encoding="utf-8")
+    html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id=livelib.page_id(w)), encoding="utf-8")
     lv = ls.Live(w, html)
     servers = ls.make_servers(lv, 0)
     for s in servers:
         threading.Thread(target=s.serve_forever, daemon=True).start()
     try:
         port = servers[0].server_address[1]
-        me, other = "page=" + livelib.page_id(html), "page=0123456789"
+        me, other = "page=" + livelib.page_id(w), "page=0123456789abcdef"
         assert call(port, "/live/state?" + other)[1]["other"] == 1
         assert call(port, "/live/state?" + me)[1]["live"] == 1
         assert call(port, "/live/comments?" + other)[0] == 421
@@ -532,7 +532,7 @@ def test_page_of_another_work_folder_is_refused(tmp_path):
         for s in servers:
             s.shutdown()
             s.server_close()
-    assert f'data-page-id="{livelib.page_id(html)}"' in html.read_text(encoding="utf-8")
+    assert f'data-page-id="{livelib.page_id(w)}"' in html.read_text(encoding="utf-8")
 
 
 def test_live_wait_stops_on_an_unreadable_file(tmp_path, capfd, monkeypatch):
@@ -553,3 +553,42 @@ def test_no_delete_all_button():
     for page in (nh.build_html(DECK, ITEMS, ["", "", ""]), nh.build_html("Deck", ITEMS, ["", "", ""], lang="英語")):
         assert "cm-clear" not in page and ">全部消す<" not in page and "Delete all" not in page
         assert '<button class="del">' in page and "function delC(id){const f=findAny(id);DEL.add(id);" in page
+
+
+def test_page_id_is_a_stored_random_mark_not_the_place(tmp_path):
+    """ページの印は、回の作業フォルダの live_id から読む乱数で、場所の文字列から計算しない（原稿HTMLは公開されうる。場所には
+    ユーザー名や所属が入る）。はじめて要るときに1回だけ作り、あとは同じ値。質問回答 を渡しても回の作業フォルダの印。
+    丸ごと写せば同じ印。make=False は作らない"""
+    import hashlib
+    w, html = setup(tmp_path, [comment(1)])
+    rnd = w.parent
+    assert livelib.page_id(w, make=False) is None and not (rnd / "live_id").exists()
+    v = livelib.page_id(w)
+    assert re.fullmatch(r"[0-9a-f]{16}", v) and (rnd / "live_id").read_text(encoding="ascii").strip() == v
+    assert livelib.page_id(rnd) == livelib.page_id(w) == v
+    for p in (html, rnd, w):
+        place = str(p.resolve())
+        for s in (place, place.lower(), p.resolve().as_posix(), p.resolve().as_posix().lower()):
+            h = hashlib.md5(s.encode("utf-8")).hexdigest()
+            assert v[:10] != h[:10] and v != h[:16]
+    copy = tmp_path / "copy"
+    shutil.copytree(rnd, copy)
+    assert livelib.page_id(copy) == v
+    (rnd / "live_id").write_text("0123456789abcdef\n", encoding="ascii")
+    assert livelib.page_id(w) == "0123456789abcdef"     # 場所は同じでも、ファイルの値が印
+    (rnd / "live_id").unlink()
+    assert livelib.page_id(w) not in (v, "0123456789abcdef")
+    assert ls.Live(w, html).pid == livelib.page_id(w)
+
+
+def test_notes_html_marks_the_page_with_the_work_folders_id(tmp_path):
+    """notes_html.py は、デッキの回の作業フォルダの印をページに入れる（回答デッキは、その下の 質問回答 から同じ回の印）。
+    作業フォルダの無いデッキは印なし"""
+    (tmp_path / "_work" / "題").mkdir(parents=True)
+    (tmp_path / "_work" / "題" / "質問回答").mkdir()
+    deck = tmp_path / "題_スライド.pptx"
+    v = nh.page_mark(deck)
+    assert v and v == livelib.page_id(tmp_path / "_work" / "題") and nh.page_mark(tmp_path / "題_質問回答_スライド.pptx") == v
+    other = tmp_path / "x"
+    other.mkdir()
+    assert nh.page_mark(other / "無い_スライド.pptx") == ""

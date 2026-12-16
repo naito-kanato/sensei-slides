@@ -376,7 +376,7 @@ WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "A
 
 def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None, answers=None, page_id=""):
     """answers：答えの欄に入れる JSON（answers_add.page_block）。None なら空（answers_add.py があとで書き換える）。
-    page_id：ページの印（livelib.page_id。ライブのサーバーが、自分のページかを照らす）"""
+    page_id：ページの印（livelib.page_id。回の作業フォルダの live_id の乱数。ライブのサーバーが、自分のページかを照らす）"""
     n = len(items)
     ja = language.is_japanese(lang)
     save_name = (save or ("", ""))[0]   # 名前だけ（絶対パスはページに入れない）
@@ -469,6 +469,18 @@ def carried_answers(pptx, out):
     return len(merged), answers_add.page_block(qa, merged)
 
 
+def page_mark(pptx):
+    """ページの印（body の data-page-id）：デッキの回の作業フォルダの live_id（livelib.page_id）。
+    作業フォルダが見つからないデッキは印なし（ライブのサーバーは、印の無いページとして扱う）"""
+    import livelib
+    try:
+        import check_done
+        w = check_done.find_work(Path(pptx).resolve())
+    except Exception:   # noqa: BLE001
+        return ""
+    return (livelib.page_id(w) or "") if w is not None else ""
+
+
 def main():
     import tempfile
     import pymupdf as fitz
@@ -495,9 +507,9 @@ def main():
     save, cid = save_setting(pptx), course_id(pptx)
     lang = language.name_of_code(prs.core_properties.language)   # zemi.Deck が書いた言語の印（無ければ日本語）
     answers = carried_answers(pptx, out)
-    import livelib
+    pid = page_mark(pptx)
     out.write_text(build_html(deck_title, items, imgs, slide_questions(prs), save, cid, lang=lang,
-                              answers=answers[1] if answers[0] else None, page_id=livelib.page_id(out)), encoding="utf-8")
+                              answers=answers[1] if answers[0] else None, page_id=pid), encoding="utf-8")
     if answers[0]:
         print(f"コメントへの答え {answers[0]} 件を入れた（前のページと 質問回答/answers.json から）")
     if save:
