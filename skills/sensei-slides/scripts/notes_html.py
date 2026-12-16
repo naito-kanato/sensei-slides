@@ -189,12 +189,13 @@ def page_part(name: str) -> str:
 
 
 def qa_block(qs):
-    """確認問題のスライドの原稿の下に置く「1-1 に答える」ボタン（答えはコメントとして保存・書き出し）"""
+    """確認問題のスライドの原稿の下に置く「1-1 に答える」ボタン（答えはコメントとして保存し、AI が添削する）。
+    見出しの文はふだんの形（ライブ）のもの。ファイルで書ける形・読むだけのページでは、page.js がその形の文（WORDS の qa_*）に替える"""
     if not qs:
         return ""
     rows = "".join(f'<div class="qa-row" data-q="{html.escape(q)}" data-text="{html.escape(t)}">'
                    f'<button class="qa-btn">{html.escape(q)} に答える</button><div class="qa-ans"></div></div>' for q, t in qs)
-    return f'<div class="qa"><div class="qa-h">あなたの答え（書き出すと、まとめて添削します）</div>{rows}</div>'
+    return f'<div class="qa"><div class="qa-h">{html.escape(WORDS_JA["qa_live"])}</div>{rows}</div>'
 
 
 SAVE_RE = re.compile(r"書き出し(?:の)?保存先\s*[:：]\s*(.+)")
@@ -292,7 +293,8 @@ UI_EN = [
     ('font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif', 'font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,"Yu Gothic UI","Meiryo",sans-serif'),
     ('font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif', 'font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,"Yu Gothic UI","Meiryo",sans-serif'),
     (">読み込み</button>", ">Import</button>"),
-    ("あなたの答え（書き出すと、まとめて添削します）", "Your answers (export them, and they are marked together)"),
+    # 確認問題の答えの欄の見出し（ふだんの形＝ライブの文。ほかの形の文は page.js が WORDS の qa_* で替える）
+    ("あなたの答え（自動で保存され、AI がこのページで添削します）", "Your answers (saved automatically; the AI marks them on this page)"),
     # 「1-1 に答える」ボタンは localize の中で「Answer 1-1」に（語順が変わるので置き換えでは書けない）
     ("<span class=tag>補足</span>", "<span class=tag>Note</span>"),
     ("（原稿なし）", "(no script)"),
@@ -315,6 +317,11 @@ EMPTY_ANSWERS = '{"answers":[]}'
 WORDS_JA = {"answer": "答え", "unread": "未読", "none": "未回答", "all": "すべて", "fig": "図", "edit": "直す", "badge": "添削あり",
             "stale": "答えたあとでコメントを直した（次の「コメントに答えて」で答え直す）",
             "page": "ページに入っている答え（このブラウザにはコメントが無い）", "empty": "当てはまるコメントはありません",
+            # 確認問題の答えの欄の見出し：ページの形ごとに、今の動きと合う文（ライブ・ファイルで書ける形・書き出しで渡す・読むだけ）
+            "qa_live": "あなたの答え（自動で保存され、AI がこのページで添削します）",
+            "qa_fs": "あなたの答え（自動で保存されます。AI に「コメントに答えて」と伝えると、このページで添削します）",
+            "qa_exp": "あなたの答え（書き終えたら「書き出し」を押して、AI に「コメントに答えて」と伝えると、添削します）",
+            "qa_ro": "あなたの答え（このページは読むだけです。答えを書くには、AI に「ライブで開いて」と頼んでください）",
             "ai_q": "AI の問い", "ai_root": "AI の問い（土台）", "ai_t": "AI が、聞き手がつまずきそうな所に先に入れた問い",
             "ai_root_t": "土台の問い：多くのつまずきが通る、大もとの問い（AI が先に入れて、先に答える）",
             "live": "● ライブ", "live_bad": "⚠ ライブ", "live_t": "ライブ中：コメントは自動で保存され、答えはこのまま出ます",
@@ -369,6 +376,10 @@ WORDS_JA = {"answer": "答え", "unread": "未読", "none": "未回答", "all": 
 WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "All", "fig": "Figure", "edit": "Edit", "badge": "Feedback",
             "stale": "You edited this comment after it was answered (it is answered again next time)",
             "page": "Answer saved in the page (this browser has no copy of the comment)", "empty": "No matching comments",
+            "qa_live": "Your answers (saved automatically; the AI marks them on this page)",
+            "qa_fs": "Your answers (saved automatically; tell the AI \"Answer my comments\", and it marks them on this page)",
+            "qa_exp": "Your answers (when you finish, press \"Export\" and tell the AI \"Answer my comments\"; it marks them)",
+            "qa_ro": "Your answers (this page is read only; to write answers, ask the AI to \"open it live\")",
             "ai_q": "AI question", "ai_root": "AI question (foundation)", "ai_t": "A question the AI added in advance where listeners may get stuck",
             "ai_root_t": "Foundation question: the underlying question that many stumbling points pass through (added and answered first by the AI)",
             "live": "● Live", "live_bad": "⚠ Live", "live_t": "Live: comments are saved automatically, and answers appear here",

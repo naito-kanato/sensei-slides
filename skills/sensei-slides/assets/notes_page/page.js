@@ -823,6 +823,8 @@ function liveProbe(){const port=livePort();if(!RO||!port)return;const url='http:
   im.src=url+'live/ping.png?page='+encodeURIComponent(PAGE_ID)+'&t='+Date.now()}
 if(FILEMODE){document.body.classList.add('fmode');document.body.classList.toggle('fsa',FSA);fsNote(FSA?'':'exp');if(FSA)fsResume()}
 if(RO){document.body.classList.add('ro');const d=$('#live-dot');d.hidden=false;d.textContent=L.ro;d.title=L.ro_t}
+/* 確認問題の答えの欄の見出し：ページの形ごとの文（notes_html.py が入れるのはライブの文。前は形を問わず書き出しを前提にした文で、ライブと食い違った） */
+document.querySelectorAll('.qa-h').forEach(h=>{h.textContent=RO?L.qa_ro:FILEMODE?(FSA?L.qa_fs:L.qa_exp):L.qa_live});
 $('#cm-msg').textContent=msgBase();
 load();render();if(RO){legacyNote();liveProbe()}
 /* 広い画面では、コメントか答えがあればサイドバーを開いて始める（閉じたら覚える）。狭い画面は閉じて始め、印を押すと下から出る */

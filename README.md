@@ -4,7 +4,7 @@
 
 **An agent skill that makes lecture and seminar slides people can actually follow: an AI-taught course built one session at a time, or a single talk from a paper or textbook.**
 
-![From one request: the AI plans the storyline and links, checks find and fill where the listener would get stuck, slides and a script are built, a comment written on the script page is answered by the AI on that same page, and the next lecture follows (the course example, animated)](docs/flow-en.gif)
+![From one request: the AI sets the storyline, then the slide order and links; where listeners would stop is filled; a check stops the build and has it fixed; slides and a read-aloud script are built; on the script page, opened live, you select text and write a comment, the AI finds it and answers on that same page (the list shows "New answers: 1"); and the next lecture follows (the course example, animated)](docs/flow-en.gif)
 
 Version 0.12.2 (2026-12-15). **[Download the latest release](https://github.com/naito-kanato/sensei-slides/releases/latest/download/sensei-slides.zip)** (a ready-to-use work folder with the skill inside). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
 

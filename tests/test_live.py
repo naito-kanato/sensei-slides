@@ -744,6 +744,23 @@ def test_file_page_is_read_only_and_moves_to_live():
         assert 'id="cm-copy"' in extra and 'id="cm-import"' in extra and 'id="cm-more"' in page
 
 
+def test_quiz_answer_heading_matches_the_page_mode():
+    """確認問題の答えの欄の見出しは、ページの形ごとに今の動きと合う文：ライブ（ページに入る既定の文）・ファイルで書ける形・書き出しで渡す・読むだけ。
+    前は形を問わず「書き出すと、まとめて添削します」で、書き出しを使わないライブと食い違った。英語のページも同じ（日本語が残らない）"""
+    qs = [[], [], [("1-1", "なぜ細い管ほど高い？")]]
+    for lang, W in (("日本語", nh.WORDS_JA), ("英語", nh.WORDS_EN)):
+        page = nh.build_html(DECK, ITEMS, ["", "", ""], qs=qs, lang=lang)
+        assert f'<div class="qa-h">{W["qa_live"]}</div>' in page.replace("&quot;", '"')
+        assert "まとめて添削" not in page and "marked together" not in page
+        js = re.findall(r"<script>(.*?)</script>", page, re.S)[-1]
+        assert "h.textContent=RO?L.qa_ro:FILEMODE?(FSA?L.qa_fs:L.qa_exp):L.qa_live" in js
+    for W, live, ro, fs, exp in ((nh.WORDS_JA, "自動で保存", "ライブで開いて", "コメントに答えて", "「書き出し」"),
+                                 (nh.WORDS_EN, "saved automatically", "open it live", "Answer my comments", '"Export"')):
+        assert live in W["qa_live"] and "xport" not in W["qa_live"] and "書き出し" not in W["qa_live"]
+        assert ro in W["qa_ro"] and fs in W["qa_fs"] and exp in W["qa_exp"]
+    assert (nh.WORDS_JA["qa_live"], nh.WORDS_EN["qa_live"]) in nh.UI_EN      # 英語のページの置き換え表も同じ文
+
+
 def test_page_block_carries_every_comment(tmp_path):
     """ページの答えの欄には、置き場のコメントを全部入れる（ライブの live.json。まだ答えていない分も）。作り直しでは、置き場に
     コメントが無ければ前のページのコメントを引き継ぐ"""
