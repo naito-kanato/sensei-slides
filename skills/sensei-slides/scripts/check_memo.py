@@ -1368,7 +1368,8 @@ def source_map_check(plan: Path, text: str, kind: str) -> list:
                             "`- [番号] 資料「持ち物」｜引用：「原稿の語句」｜問い：…`。持ち物は照らし合わせの表と同じ言葉で。inference-distance.md 4節）"))
     if not out:
         n_to = lambda key: sum(key in r["to"] for r in rows)   # noqa: E731
-        out.append(("✔", what, f"資料の持ち物 {len(rows)} 件の行き先が決まっている（枚 {sum(bool(re.search(r'\d+\s*枚目', r['to'])) and '原稿' not in r['to'] and 'AI' not in r['to'] for r in rows)}・"
+        n_slide = sum(bool(re.search(r"\d+\s*枚目", r["to"])) and "原稿" not in r["to"] and "AI" not in r["to"] for r in rows)   # f 文字列の中に \ を書かない（Python 3.10）
+        out.append(("✔", what, f"資料の持ち物 {len(rows)} 件の行き先が決まっている（枚 {n_slide}・"
                     f"原稿の一言 {n_to('原稿')}・AI の問い {len(asked)}・予告 {n_to('予告')}・使わない {n_to('使わない')}）"))
     return out
 

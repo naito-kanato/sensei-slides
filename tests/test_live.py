@@ -1034,10 +1034,13 @@ CARD_STEPS = """const card=()=>!document.getElementById('cm-peek').hidden,lsOpen
   const tap=(x,y)=>{const t=document.elementFromPoint(x,y)||document.body,o={bubbles:true,clientX:x,clientY:y,pointerId:1,isPrimary:true};
     t.dispatchEvent(new PointerEvent('pointerdown',o));t.dispatchEvent(new PointerEvent('pointerup',o))};
   await sleep(300);if(lsOpen()){document.getElementById('cm-open').click();await sleep(300)}
-  log.unread0=!document.getElementById('cm-new').hidden;mk().scrollIntoView({block:'center'});await sleep(100);
+  document.getAnimations().forEach(a=>a.finish());await sleep(50);   /* 閉じる動き（一覧のすべり）を終わらせる。画面なしのブラウザでは動きが進まないことがある（paper-live-diagram の CI で起きた） */
+  log.unread0=!document.getElementById('cm-new').hidden;mk().scrollIntoView({block:'center',behavior:'instant'});await sleep(100);
   mk().click();await sleep(300);
   log.card=card();log.list_closed=!lsOpen();log.sheet=pk.classList.contains('sheet');
-  const r=pk.getBoundingClientRect();log.fits=r.left>=0&&r.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth;
+  const r=pk.getBoundingClientRect(),D=document.documentElement;log.fits=r.left>=0&&r.top>=0&&r.right<=D.clientWidth+1&&r.bottom<=innerHeight+1&&D.scrollWidth<=D.clientWidth;
+  log.on_top=[[r.left+20,r.top+40],[(r.left+r.right)/2,(r.top+r.bottom)/2],[r.right-20,r.bottom-10]].every(([x,y])=>!!(document.elementFromPoint(x,y)||document.body).closest('#cm-peek'));   /* ほかの物に隠れていない */
+  log.where=[r.left,r.top,r.right,r.bottom,innerWidth,innerHeight,D.clientWidth,D.scrollWidth,scrollY,(document.elementFromPoint(r.left+20,r.top+40)||{}).className];
   log.parts=[!!pk.querySelector('.q'),pk.innerText.includes('答えの文です'),!!pk.querySelector('.ans-b math'),pk.querySelectorAll('.rp').length,pk.innerText.includes('まだ答えていません')];
   log.seen=document.getElementById('cm-new').hidden;log.marked=mk().classList.contains('peek');
   tap(r.left+20,r.top+40);await sleep(100);log.inside_kept=card();
@@ -1062,9 +1065,10 @@ def test_mark_shows_a_card_when_the_list_is_closed(tmp_path, size):
     html = tmp_path / "01_題_原稿.html"
     html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id="00ff00ff12345678", mode="file", answers=CARD_BLOCK), encoding="utf-8")
     log = run_tap_page(html, LIST_JS % {"steps": CARD_STEPS}, size)
-    assert log == {"unread0": True, "card": True, "list_closed": True, "sheet": size.startswith("375"), "fits": True,
+    where = log.pop("where")   # 落ちたときに見る：カードの位置（左・上・右・下）・画面の幅と高さ・中の幅・ページの幅・スクロール・カードの中を押した所の要素
+    assert log == {"unread0": True, "card": True, "list_closed": True, "sheet": size.startswith("375"), "fits": True, "on_top": True,
                    "parts": [True, True, True, 1, True], "seen": True, "marked": True, "inside_kept": True, "outside_closed": True,
-                   "again_closed": True, "esc_closed": True, "select_writes": True, "to_list": True, "list_open_no_card": True}, log
+                   "again_closed": True, "esc_closed": True, "select_writes": True, "to_list": True, "list_open_no_card": True}, (log, where)
 
 
 def test_card_words_and_print():
