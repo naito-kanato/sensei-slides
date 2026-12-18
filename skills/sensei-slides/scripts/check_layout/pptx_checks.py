@@ -300,7 +300,18 @@ SOURCE_NOTE = re.compile(r"資料外|(?:発表者|講師)の(?:計算|概算|読
 SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺"
 
 
-RAW_SUB = re.compile(r"(?<![A-Za-z0-9_/.\\-])[A-Za-zα-ωΑ-ΩΔµ][₀-₉⁰-⁹²³]?_[A-Za-z0-9]{1,3}(?![A-Za-z0-9_])")   # 下付きにならず「_」のまま残った添字
+# 下付きにならず「_」のまま残った添字（「T_m」「V_IF」「ν_J」）。組む段の自動の直し（zemi/autofix.py）も、この型で見つけて下付きに組む。
+# 前は英数・「_」「/」「.」「\」「-」でない字（snake_case の語・パスの中は当てない）、後ろは英数・「_」でなく、「.」＋英数でもない
+# （「x_1.csv」のようなファイル名を当てない。文末の「T_m.」は当てる）
+RAW_SUB = re.compile(r"(?<![A-Za-z0-9_/.\\-])[A-Za-zα-ωΑ-ΩΔµ][₀-₉⁰-⁹²³]?_[A-Za-z0-9]{1,3}(?![A-Za-z0-9_]|\.[A-Za-z0-9])")
+URL_IN_TEXT = re.compile(r"\S*(?:://|www\.)\S*")
+
+
+def raw_subs(t: str) -> list:
+    """段落の文 t の中の、下付きにならず「_」のまま残った添字（RAW_SUB の当たり。位置は t のまま）。URL の中の「_」は数えない
+    （同じ長さの空白に置き換えてから探すので、位置がずれない）。検査（text_marks）と組む段の自動の直しが、この1つで見つける。"""
+    bare = URL_IN_TEXT.sub(lambda m: " " * len(m.group(0)), t)
+    return list(RAW_SUB.finditer(bare))
 
 
 def text_marks(pptx_path):
@@ -323,8 +334,7 @@ def text_marks(pptx_path):
                 mo = SOURCE_NOTE.search(t)
                 if mo:   # 断りの前後だけ（行の頭の出典名で切れて、断りが見えなかった）
                     notes.append(("…" if mo.start() > 10 else "") + t[max(0, mo.start() - 10):mo.end() + 4].strip())
-                bare = re.sub(r"\S*(?:://|www\.)\S*", " ", t)   # URL の中の「_」は数えない
-                subs += RAW_SUB.findall(bare)   # 「I_b」「V_D」「ν_J」：下付きの書き方（_{…}）を使わず「_」のまま出た（12-09 の輪読版）
+                subs += [m.group(0) for m in raw_subs(t)]   # 「I_b」「V_D」「ν_J」：下付きの書き方（_{…}）を使わず「_」のまま出た（12-09 の輪読版）
                 chars = []   # (文字, 右肩か, 下付きか)
                 for r in para.runs:
                     bl = int(r._r.rPr.get("baseline", "0")) if r._r.rPr is not None else 0

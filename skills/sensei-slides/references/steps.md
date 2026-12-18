@@ -263,6 +263,7 @@ python <skill>/scripts/make_deck.py <work>
 個別に動かすとき（自分で足したテンプレートの `--template` など）は render_check_py.py（PowerPoint で描くなら render_check.ps1）・check_layout.py・grid.py を直接使う。
 
 - `check_layout.py` の ERROR は全部直す（基準と直し方は出力にある）。自分で足したテンプレートなら `--template <そのテンプレート.pptx>` を渡す
+- 直し方が1つに決まる ERROR は、組む段で zemi が止めずに直す（`zemi/autofix.py`。make_deck は「自動で直した：…」の1行で数を出す）：「_」のままの下付き（T_m）・本文の行末の「。」（1文の行）・原稿の図の向き（図が1つで、原稿が向きを1つだけ言う枚。notes.md も直る）・語の途中の改行（行の数を変えずに文節の切れ目へ動かせる所）。直せなかった物だけが ERROR に残る
 - **WARN は、ERROR 0・✘ 0 になった回に1回だけ、画像を見て判断する**（講座・発表も質問回答デッキも同じ。make_deck がその回に WARN の出た枚を出す）：
   その枚の `render/slide-NN.png` を見て、WARN を1件ずつ「直す」（画面で読みにくい・見にくい）か「残す」（画面では問題ない。理由1行）に決める。
   直すものは全部まとめて次の1回で直す（回数の上限の中で。上限の回なら `--final`）。その回に出た WARN は判断し直さない（ERROR・✘ だけ直す）。

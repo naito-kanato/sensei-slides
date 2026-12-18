@@ -440,6 +440,12 @@ class Deck:
         return out
 
     def save(self, path: str | Path, title: str | None = None, author: str | None = None):
+        # 組む段の自動の直し（autofix.py）：語の途中の改行は、組む時点の検査（幅・下端）の前に行の境を動かす。
+        # 下付き・「。」・原稿の図の向きは、図形を動かし終えたあと（保存の直前）に pptx の文字を直す。どれも1回だけ
+        fixed = getattr(self, "_autofixed", None)
+        if fixed is None and _RC is not None:
+            from . import autofix
+            fixed = self._autofixed = {"改行": autofix.mend_breaks(self)}
         if not getattr(self, "_reported_once", False):
             for n, msg in self.fit_report():
                 print(f"[WARN] {n}枚目：{msg}")
@@ -455,5 +461,10 @@ class Deck:
         if author:
             self.prs.core_properties.author = author
         self.prs.core_properties.language = self.lang_code   # check_layout・notes_html がこれで言語を知る
+        if fixed is not None and "文字" not in fixed:
+            from . import autofix
+            fixed["文字"] = autofix.fix_text(self)
+            for line in autofix.summary(fixed["改行"], fixed["文字"]):
+                print(line)
         self.prs.save(str(path))
         print(f"saved {path} ({len(self.prs.slides)} slides)")

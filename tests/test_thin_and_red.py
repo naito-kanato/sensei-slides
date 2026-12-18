@@ -94,16 +94,21 @@ def test_body_slide_without_red_is_warned(tmp_path, capsys):
 
 
 def test_subscript_and_notes_position_stop(tmp_path, capsys):
-    """下付きになっていない文字（T_m の「_」が画面に出る）と、原稿の「右の図」の向こうに図が無いのは ERROR（崩れ・事実の食い違い）。"""
+    """下付きになっていない文字（T_m の「_」が画面に出る）と、原稿の「右の図」の向こうに図が無いのは ERROR（崩れ・事実の食い違い）。
+    zemi で組むと T_m は組む段で下付きに直る（test_autofix.py）ので、ここでは組んだあとに「_」のままの文字を書き込んだ pptx で見る。"""
     d = Deck(workdir=tmp_path / "build")
     d.title_slide(["題"], author="名前")
     s = d.slide("題", summary="結論の一文をここに書く")
     s.heading("見出し")
     s.at(1.0, 2.0)
-    s.block("要点：", ["{r:融点} T_m で粘りが急に変化", "根拠の数値 42%"])
+    s.block("要点：", ["{r:融点} TM で粘りが急に変化", "根拠の数値 42%"])
     s.notes("右の図を見てください。")
     pptx = tmp_path / "subs.pptx"
     d.save(pptx, title="題", author="名前")
+    prs = Presentation(str(pptx))
+    run_ = next(r for sh in prs.slides[1].shapes if sh.has_text_frame for p in sh.text_frame.paragraphs for r in p.runs if "TM" in r.text)
+    run_.text = run_.text.replace("TM", "T_m")
+    prs.save(str(pptx))
     shapes = [box(1, "TextBox 1", 100, 150, 700, 80, "題", size=40), box(1, "TextBox 2", 300, 260, 300, 30, "名前"),
               title(2), heading(2), box(2, "TextBox 2", 500, 140, 400, 200, "あ" * 90),
               box(2, "Picture 3", 60, 140, 380, 300, type_=cl.MSO_PICTURE)]   # 図は左

@@ -14,7 +14,8 @@ PowerPoint で確かめられなかったとき（サンドボックスで止め
 
 やること（どれも作業フォルダの中で）
   1. figs.py が figs/ の画像より新しければ、python figs.py（図の WARN だけ出す）
-  2. python build.py（WARN と、できた pptx の場所だけ出す）
+  2. python build.py（WARN と、できた pptx の場所だけ出す）。組む段で止めずに直したもの（下付き・本文の行末の「。」・原稿の図の向き・
+     語の途中の改行。zemi/autofix.py）は「自動で直した：…」の1行で数を出す。原稿の図の向きは notes.md の同じ枚も直す
   3. 描く（render_check_py.py）→ render/
   4. 描画の検査（check_layout.py --brief：直す所だけ）。ERROR 0 なら、PowerPoint があれば render_check.ps1 で描いて確かめ、
      PowerPoint の検査の結果を使う（PowerPoint の画像と shapes.json を render/ に置き、新しい描画の分は render/python/ に移す）
@@ -384,6 +385,33 @@ def gate(work: Path, argv: list):
     return Round(work=work, argv=argv, stage=stage, used=used, cap=cap, final=final)
 
 
+def autofixed(work: Path, text: str) -> list:
+    """build.py の出力の「自動で直した：…」の行（zemi/autofix.py。組む段で止めずに直した数）。原稿の図の向きを pptx で直した枚は、
+    元の notes.md の同じ枚（## N）にも同じ直しを入れ、直した枚を1行に添える（次の回も、人が notes.md を読むときも、図の位置と合うように）。"""
+    head = next((l.strip() for l in text.splitlines() if l.startswith("自動で直した：")), None)
+    if not head:
+        return []
+    from zemi import autofix
+    hits = [(int(n), a, b) for n, a, b in autofix.DIRECTION_RE.findall(text)]
+    f = work / "notes.md"
+    done = []
+    if hits and f.exists():
+        with f.open(encoding="utf-8", newline="") as fh:   # 改行の形（LF・CRLF）はそのまま
+            src = fh.read()
+        new = src
+        for n, a, b in hits:
+            sec = re.search(rf"^##\s*{n}\s*$(.*?)(?=^##\s*\d+\s*$|\Z)", new, flags=re.S | re.M)   # set_notes.load_notes と同じ枚の区切り
+            if sec:
+                body = autofix.redirect(sec.group(1), a, b)
+                if body != sec.group(1):
+                    new = new[:sec.start(1)] + body + new[sec.end(1):]
+                    done.append(f"[{n}] {a}→{b}")
+        if new != src:
+            with f.open("w", encoding="utf-8", newline="") as fh:
+                fh.write(new)
+    return [head] + ([f"  原稿の図の向きは notes.md も直した：{'・'.join(done)}"] if done else [])
+
+
 def build_and_render(r: Round):
     """1. 図 → 2. 組む → 3. 描く。止めるなら終わりの番号、進むなら None（r.pptx・r.out・r.tool を埋める）。"""
     work = r.work
@@ -407,6 +435,8 @@ def build_and_render(r: Round):
         return 1
     pptx = Path(m[-1][0])
     print(f"組んだ：{pptx.name}（{m[-1][1]}枚）" + ("" if not lines else "\n  " + "\n  ".join(lines)))
+    for line in autofixed(work, text):
+        print(line)
     if "--no-render" in r.argv:
         build_log.append(work, pptx)
         print("描画は省いた（--no-render）。描けるようになったら、もう一度これを走らせる")

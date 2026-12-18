@@ -8,6 +8,56 @@ from pathlib import Path
 from .table import col, EMPTY, items_of, placements, plan, q, qs, quiz_slices, quiz_wrapped, short_source, SKILL, TAG
 from .parts import form_code, PART_CODE, table_code
 
+# まとめの枚の赤字：まとめの答えの側（問い→答え・次の一歩の答え、前と後・選び方の右の列）の、その枚の結論の語の所を {r:…} にする。
+# 描画の検査の「赤字が無い」で止まった枚の約半分がまとめの枚で、scaffold が組むまとめの答えに赤字が入っていなかった
+# （まとめの決まりは「要の語を1か所赤に」：references/story.md 3節）。結論と重なる語の無い枚・長い文しか無い枚は付けない（AI が選ぶ）
+RECAP_RED_MAX = 20   # 赤にする1か所の長さ（全角に直して）。赤字の決まり「決め手の短い一文なら全角20字まで」（style-guide・cards.py）と同じ
+
+
+def _content_bigrams(t: str) -> set:
+    """文の2字の並び（空白・句読点・かっこを除き、ひらがなだけの並びは数えない：「した」「ので」のような重なりで選ばないように）。"""
+    t = re.sub(r"[\s　、。，．,.・：:；;（）()「」『』\[\]→⇒]", "", (t or "").lower())
+    return {t[i:i + 2] for i in range(len(t) - 1) if not re.fullmatch(r"[ぁ-ゖ]{2}", t[i:i + 2])}
+
+
+def recap_key(cands, conclusion: str):
+    """候補の文（まとめの答えの側）のうち、その枚の結論（設計メモの表の結論の列）と言葉が一番重なる短い1つの番号。無ければ None。
+    TODO・書式の印 { の入った文・RECAP_RED_MAX を超える文は選ばない。重なりが同じなら前の方。"""
+    from linebreak import _width
+    goal = _content_bigrams(conclusion)
+    best = None
+    for k, c in enumerate(cands):
+        c = (c or "").strip()
+        if not c or "TODO" in c or "{" in c or _width(c.replace("\n", "")) > RECAP_RED_MAX:
+            continue
+        sc = len(_content_bigrams(c) & goal)
+        if sc and (best is None or sc > best[0]):
+            best = (sc, k)
+    return None if best is None else best[1]
+
+
+def red_answer(ans: str, conclusion: str) -> str:
+    """まとめの答えの一文に、結論と一番重なる句（「。」「、」で区切った1つ。かっこの途中では切らない）を {r:…} にした文。選べなければそのまま。"""
+    if not ans or "{" in ans or "TODO" in ans:
+        return ans
+    spans = [(m.start(), m.end()) for m in re.finditer(r"[^、。，,；;]+", ans)
+             if m.group(0).count("（") == m.group(0).count("）") and m.group(0).count("(") == m.group(0).count(")")]
+    spans = [(a + len(ans[a:b]) - len(ans[a:b].lstrip()), b - (len(ans[a:b]) - len(ans[a:b].rstrip()))) for a, b in spans]
+    k = recap_key([ans[a:b] for a, b in spans], conclusion)
+    if k is None:
+        return ans
+    a, b = spans[k]
+    return ans[:a] + "{r:" + ans[a:b] + "}" + ans[b:]
+
+
+def red_pair(pairs: list, conclusion: str) -> list:
+    """前と後・選び方の組 [(左, 右)] の右の列（今わかったこと・選ぶもの）のうち、結論と一番重なる1つを {r:…} にした組。"""
+    if any("{r:" in a + b for a, b in pairs):
+        return pairs
+    k = recap_key([b for _, b in pairs], conclusion)
+    return pairs if k is None else [(a, "{r:" + b + "}" if j == k else b) for j, (a, b) in enumerate(pairs)]
+
+
 def figs_py(work: Path, rows, text: str) -> str:
     """標準の回の figs.py の出発点：データの棒グラフ（2列の表）は描き上げ、ほかの図は TODO の関数（下書きの雛形を埋めて描く）。"""
     import data as datamod
@@ -188,6 +238,11 @@ def build_py(work: Path, kind, title, rows) -> str:
             note = f"   # まとめの形「{kind_}」（話の型から。合わなければ kind を変える。新しい事実は入れない。references/story.md 3節）"
             # 前と後・選び方：設計メモのまとめの行の要点に「A → B」で書いた対を、そのまま組む（無ければ筋の表の状況→答えと TODO）
             prs = [tuple(x.strip() for x in re.split(r"\s*(?:→|⇒)\s*", p, maxsplit=1)) for p in pts if re.search(r"→|⇒", p)][:3]
+            # 要の語を1か所赤に（設計メモで★を付けていなければ、その枚の結論と重なる答えの側の語を）
+            goal = summary if summary not in EMPTY else ans
+            if not any("{r:" in p for p in pts):
+                prs = red_pair(prs, goal) if kind_ in ("前と後", "選び方") else prs
+                ans = red_answer(ans, goal) if kind_ in ("問い→答え", "次の一歩") else ans   # 筋は部品が答えを赤の太字にする
             pair_code = ", ".join(f'("{q(a)}", "{q(b)}")' for a, b in prs)
             if kind_ == "前と後":
                 pair_code = pair_code or f'("{q(sit)}", "{q(ans)}"), ("TODO 聞く前の見方2", "TODO 今わかったこと2")'

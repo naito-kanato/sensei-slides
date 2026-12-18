@@ -57,6 +57,7 @@
     slide/       1枚（Slide）。部品は base（文字・流し込み）・shapes（図形・表・流れ図）・figures（図の置き方）・
                  forms（本文の形）・diagrams（図解の型）・fitcheck（組む時点の検査）の mixin
     deck.py      デッキ（Deck）
+    autofix.py   組む段の自動の直し（下付き・本文の行末の「。」・原稿の図の向き・語の途中の改行。Deck.save が呼ぶ）
 """
 from __future__ import annotations
 

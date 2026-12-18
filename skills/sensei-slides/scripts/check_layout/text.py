@@ -83,11 +83,13 @@ def text_units(items):
     return n
 
 
-# 本文の「右の図」「下の図」と、図の実際の位置（図の中のパネル「the right panel」は数えない。日本語の論文紹介で「右の図」と書いた図が下にあり、外から見た採点で見つかった）
-WHERE_WORDS = [("右", re.compile(r"右(の|に示す|側の)?(図|グラフ|写真|表)|(figure|graph|plot|chart|table|histogram|diagram) (on|at) the right|right(-hand)? (figure|graph|plot)", re.I)),
-               ("左", re.compile(r"左(の|に示す|側の)?(図|グラフ|写真|表)|(figure|graph|plot|chart|table|histogram|diagram) (on|at) the left|left(-hand)? (figure|graph|plot)", re.I)),
-               ("下", re.compile(r"下(の|に示す|側の)?(図|グラフ|写真|表)|(figure|graph|plot|chart|table) below", re.I)),
-               ("上", re.compile(r"上(の|に示す|側の)?(図|グラフ|写真|表)|(figure|graph|plot|chart|table) above", re.I))]
+# 本文の「右の図」「下の図」と、図の実際の位置（図の中のパネル「the right panel」は数えない。日本語の論文紹介で「右の図」と書いた図が下にあり、外から見た採点で見つかった）。
+# 「左下の図」「右上の図」のように向きを2つ重ねた言い方は、1つの図の中のパネルを指すので数えない（「左下の図」の「下の図」を下の図と取り違え、
+# 図の中のパネルを読む原稿が ERROR になっていた）
+WHERE_WORDS = [("右", re.compile(r"(?<![左右上下])右(の|に示す|側の)?(図|グラフ|写真|表)|(figure|graph|plot|chart|table|histogram|diagram) (on|at) the right|right(-hand)? (figure|graph|plot)", re.I)),
+               ("左", re.compile(r"(?<![左右上下])左(の|に示す|側の)?(図|グラフ|写真|表)|(figure|graph|plot|chart|table|histogram|diagram) (on|at) the left|left(-hand)? (figure|graph|plot)", re.I)),
+               ("下", re.compile(r"(?<![左右上下])下(の|に示す|側の)?(図|グラフ|写真|表)|(figure|graph|plot|chart|table) below", re.I)),
+               ("上", re.compile(r"(?<![左右上下])上(の|に示す|側の)?(図|グラフ|写真|表)|(figure|graph|plot|chart|table) above", re.I))]
 
 
 def where_mismatch(text_shape, figs):
