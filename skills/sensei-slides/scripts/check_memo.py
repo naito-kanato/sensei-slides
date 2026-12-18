@@ -655,11 +655,8 @@ def thin_amount(rows, talk=False, what="設計メモ2節"):
     return ("✔", "本文の量", f"本文 {body}枚のうち、要点が {AMOUNT_MIN}字未満の枚は {len(short)}枚")
 
 
-# 要点の文章調：組んだあとに描画の検査（check_layout.sentence_lines）が文章調の WARN にする行を、設計メモの段で知らせる。
-# 標準の流れでは制作の担当は WARN を直さないので、文で書いた要点がそのまま画面に残っていた。
-# 数えない行：見出し（「〜とは：」の所）・限定の語尾（事実の限定は残す決まり）・読点の無い短い言い切り（「〜を示す」程度は残してよい）
-PROSE_HEDGE = re.compile(r"(?:とされる|ことがある|場合がある|ことが多い|とは限らない|かもしれない|うる|可能性がある)$")
-PROSE_MIN = 20   # 読点の無い行は、この字数以上だけ数える
+# 要点の文章調：組んだあとに描画の検査（check_layout.sentence_lines）が文章調の ERROR にする行（「。」で終わる・です・ます調）を、
+# 設計メモの段で知らせる（組んでから直すより、要点の段で直すほうが往復が少ない）。見出し（「〜とは：」の所）は数えない
 
 
 def point_lines(form: str, cell: str) -> list:
@@ -684,25 +681,23 @@ def point_lines(form: str, cell: str) -> list:
 
 
 def prose_points(srows) -> list:
-    """[(印, 項目, 説明)]：本文の枚の要点で、文で書いた行（日本語の回だけ呼ぶ）。"""
+    """[(印, 項目, 説明)]：本文の枚の要点で、「。」やです・ます調で終わる行（日本語の回だけ呼ぶ）。"""
     import scaffold
     hits = []
     for r in srows:
         if (scaffold.col(r, "役割") or "本文") != "本文":
             continue
         for line, head in point_lines(scaffold.col(r, "本文の形"), scaffold.col(r, "本文の要点")):
-            u = check_layout.unquoted(line).replace(" ", "").replace("　", "")
             box = {"type": check_layout.MSO_TEXTBOX, "ph": None, "text": line, "name": "本文", "size": 22}
-            if head or not check_layout.sentence_lines([box]) or PROSE_HEDGE.search(u):
+            if head or not check_layout.sentence_lines([box]):
                 continue
-            if "、" in u or "，" in u or len(u) >= PROSE_MIN:
-                hits.append(f"[{r['#']}]「{line if len(line) <= 22 else line[:8] + '…' + line[-12:]}」")   # 直す所は行の終わり
+            hits.append(f"[{r['#']}]「{line if len(line) <= 22 else line[:8] + '…' + line[-12:]}」")   # 直す所は行の終わり
     if not hits:
         return []
-    return [("△", "要点の文章調", f"本文の要点が文で書かれている行が {len(hits)} 行：" + "・".join(hits[:6])
+    return [("△", "要点の文章調", f"本文の要点が「。」やです・ます調で終わる行が {len(hits)} 行：" + "・".join(hits[:6])
              + (f" ほか {len(hits) - 6} 行" if len(hits) > 6 else "")
-             + "（組むと描画の検査が文章調の WARN にする）。要点は名詞句で切る：「〜できない」→「〜不可」、「AするとBになる」→「A ⇒ B」、"
-             "または「見出し：中身」。言い方だけを変え、数値・理由・例・限りと字数は減らさない（本文の量は1枚 "
+             + "（組むと描画の検査が文章調の ERROR にする）。文末の「。」を取り、です・ます調は言い切りにする（「〜できます」→「〜できる」、"
+             "「AするとBになります」→「A ⇒ B」、または「見出し：中身」）。言い方だけを変え、数値・理由・例・限りと字数は減らさない（本文の量は1枚 "
              + check_layout.COURSE_AMOUNT["TEXT_AIM"] + "のまま）。「〜とされる」などの限定の語尾は残す")]
 
 

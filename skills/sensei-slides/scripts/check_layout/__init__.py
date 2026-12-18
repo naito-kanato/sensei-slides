@@ -4,17 +4,21 @@ render_check_py.py（PowerPoint を使わない描画。"engine": "python"）の
 
     python check_layout.py render/shapes.json [deck.pptx] [--template 自分のテンプレート.pptx]
 
-検出するもの（ERROR は必ず直す、WARN は画像を見て判断）:
+検出するもの（ERROR は必ず直す。WARN は止めず、ERROR 0 になった回に画像を見て1回だけ「直す／残す（理由）」を決める：steps.md 5節）:
   ERROR  スライド外へのはみ出し / 青帯への侵入 / 要素どうしの重なり / タイトル・青帯まとめの折り返し
          本文と図・表の間隔が狭い（横に並ぶ本文の右端と図の左端が 0.4 in 未満）
          TODO が残っている（スライドの文字・図の中の文字。scaffold が置いた印を中身に書き換えていない）
+         本文が少ない（発表 60字未満・講座 70字未満。図が主役の枚は 40字・50字） / 本文の文字量が多すぎる（発表 170字超か10行超、講座 210字超か12行超）
+         赤字が無い（本文の枚） / 語の途中で改行 / 下付きになっていない文字（T_m の「_」が画面に出る）
+         本文・原稿が「右の図」などと言うのに、そこに図が無い
+         文章調の行（「。」で終わる行・です・ます調の行。日本語でなければ文末の記号 . 。 ! で終わる3語以上の行）
+         ※ 本文の枚の検査（少ない・赤字）は、確認問題・解答・表紙・区切り・帯の無い枚・図が主役（面積45%超）の枚には当てない。少ないは大きな数字の枚にも当てない
   WARN   要素の間隔が詰まりすぎ / 左右の余白不足 / 図形内テキストの自動折り返し
-         本文の文字量が目安を超えている（140字超 または 8行超。目安は 80〜120字。170字超・10行超は「多すぎる」。
-         講座（確認問題の枚があるデッキ）は目安 100〜150字・180字超 10行超で目安超え・210字超 12行超で多すぎる）
+         本文の文字量が目安を超えている（140字超 または 8行超。目安は 80〜120字。
+         講座（確認問題の枚があるデッキ）は目安 100〜150字・180字超 10行超で目安超え）
          1行が長い（図・表の横では全角22字超（目安18〜20字）、図がなければ25字超）
-         ※ 確認問題・解答・やり取り・添削のスライド（●見出しで判定）と、表紙・区切り（●見出しが無い）には文字量と行長の目安を当てない
-         ※ 日本語でないデッキ（設定の「言語」。pptx の言語の印で見分ける）は、字数を全角に直した幅で数える（半角の字・空白は0.5）。
-           体言止め・動詞で終わる行の検査は日本語だけ。ほかの言語は、文の終わりの記号（. 。 !）で終わる行を文章調として数える
+         ※ 確認問題・解答・やり取り・添削のスライド（●見出しで判定）と、表紙・区切り（●見出しが無い）には文字量・行長・文の形の検査を当てない
+         ※ 日本語でないデッキ（設定の「言語」。pptx の言語の印で見分ける）は、字数を全角に直した幅で数える（半角の字・空白は0.5）
          図を縮小して置いている（描いた幅より置いた幅が 5% 以上小さい → 図の文字が目安より小さくなる）
          下が空いている（本文の最下端が y 4.5 in より上で、図も表もない → 2枚を1枚にまとめるか、行間を広げて縦に配分）
          図が無い（●見出しのある本文のスライドに、図・表・大きな数字・比較のどれも無い）
@@ -31,9 +35,9 @@ render_check_py.py（PowerPoint を使わない描画。"engine": "python"）の
          ページ番号に重なる / テンプレートそのものの寸法の食い違い（タイトルの枠の高さ・結論の一文の行と線・帯と本文の下端など）
   WARN   図が柱の中にある / ページ番号の文字が下の帯の色に埋もれる（明暗差 3:1 未満）
 
-最後に、スライドごとの一覧（字数・行数・最長行・図との間隔・図の縮尺）を必ず出す。
-**ERROR 0 は「収まっている」という意味でしかない。** 一覧の値を目安（80〜120字、講座は 100〜150字・図の横は1行20字・間隔 0.4 in 以上・縮尺 1.0）に
-寄せるところまでが描画確認（過去の質問回答デッキで、文章調・1行23〜26字のまま上限に収まるのを合格扱いにした反省）。
+最後に、スライドごとの一覧（字数・行数・最長行・図との間隔・図の縮尺）を必ず出す（「←」は目安から外れた値。中身は上の ERROR・WARN と同じ）。
+**ERROR 0 は「収まっている」という意味でしかない。** 目安から外れた WARN は、画像で見て読みにくければ直す
+（過去の質問回答デッキで、文章調・1行23〜26字のまま上限に収まるのを合格扱いにした反省）。
 
 図の注目点に重ねる輪（zemi/ の s.oval、名前「注目の輪」）は図と重なるのが役目なので、重なり検査から外す。
 
@@ -63,7 +67,7 @@ if hasattr(sys.stdout, "reconfigure"):  # cp932 の端末でも 𝑑 などの�
 
 from .settings import PT, BAND_TOP, MARGIN, LO_GAP_SHIFT, COURSE_AMOUNT, TALK_AMOUNT, LINE_MAX_BESIDE_FIG, LINE_MAX, FIG_GAP_MIN, FIG_GAP_MIN_LO, LO_BOTTOM_TOL, FIG_GAP_BELOW_MIN, PIC_SCALE_MIN, RASTER_FONT_MIN, FIG_FONT_MIN, TABLE_FONT_MIN, TABLE_CELLS_MAX, TABLE_NAMES, TABLE_CELL_NAMES, EMPTY_BOTTOM, FIG_MIN_H, UNDERLINE_MAX, FIG_AREA_MIN, FIG_EMPTY_BELOW, INK_WHITE, MSO_AUTOSHAPE, MSO_GROUP, MSO_PICTURE, MSO_TEXTBOX, MSO_TABLE, PH_TITLE, PH_BODY, PH_SLDNUM, PH_CENTER_TITLE, Settings, cfg  # noqa: E402,F401
 from .shapes import rect_of, CONTENT_SKIP, content_chars, rect_area, inter, label, is_ring, TEXT_SHAPE_NAMES, LABEL_NAMES, BODY_SHAPE_NAMES, is_figure, is_body, paragraphs, is_qa_slide, is_cover_slide, shape_rect, below_gap, beside, NOBAND_BOTTOM, BOX_NAMES, BOX_SOLID, BOX_FILL_H, BOX_FILL_W, BOX_AREA_MIN, COMPARE_MIN_LINES, BOX_MANY, BOX_MANY_FLOW, BOX_WIDE, BOX_SMALL_EACH, BOX_NOT, EMPTY_BELOW_NOBAND, HEADER_SHAPES, is_course_deck  # noqa: E402,F401
-from .text import body_amount, SENTENCE_END, QUOTED, unquoted, sentence_lines, VERB_END, verb_lines, UNIT_ONE, UNIT_KNOWN, UNITS_WARN, UNITS_MAX, UNIT_PART_TEXT, text_units, WHERE_WORDS, where_mismatch, unit_lines, BLOCK_ONE_LONG, BLOCK_LONELY, NUM_RE, DUP_NUMS_MIN, QA_ITEM_MAX, QA_SIZE_MIN, _nums, fit_hint, over_target, unit_msgs, box_msgs  # noqa: E402,F401
+from .text import body_amount, SENTENCE_END, QUOTED, unquoted, sentence_lines, UNIT_ONE, UNIT_KNOWN, UNITS_MAX, UNIT_PART_TEXT, text_units, WHERE_WORDS, where_mismatch, unit_lines, BLOCK_ONE_LONG, BLOCK_LONELY, NUM_RE, DUP_NUMS_MIN, _nums, fit_hint, over_target, unit_msgs, box_msgs  # noqa: E402,F401
 from .pptx_checks import picture_scales, picture_fonts, figure_texts, glyph_pt, notes_texts, notes_where_mismatch, FLOW_READ, FLOW_FIG_WORD, OTHER_SLIDE, INNER_READ, FLOW_MIN_ARROWS, flow_reading, TODO_MARK, todo_left, raster_fonts, SOURCE_NOTE, SUP, RAW_SUB, text_marks, underlines, quiz_problems, is_red, red_counts, plain_slides, picture_ink, ink_of, _ink_row, visible_rect, band_slides, stale_slides  # noqa: E402,F401
 from .template import EMU_PT, TEMPLATE_DIR, EDGE_TOL, RIGHT_TOL, PAGE_MARGIN, TOUCH, NUM_CONTRAST_MIN, NAV_BOTTOM, _BOX_TOP, _MESSAGE_POS, BOX_TOP_PT, _emu_rect, _fill_rgb, _decorations, _srgb, layout_geometry, _signature, _SIGNATURES, _template_signatures, area_pt, template_geometry, is_region, deco_kinds, frame_of, contrast, _is_mark_heading, is_message, template_problems, template_checks  # noqa: E402,F401
 from .settings import MUTABLE  # noqa: E402
@@ -82,7 +86,7 @@ def main(path, pptx_path=None, template=None, lang=None, brief=False):
                                                             Path(path).resolve().parent.parent)
     if not LG.is_japanese(cfg.LANG):
         print(f"（言語：{cfg.LANG}。字数は全角に直した幅で数える：半角の字・空白は0.5。目安の数は日本語と同じ。"
-              "体言止め・動詞止めの検査はせず、文の終わりの記号で終わる行を文章調として数える）")
+              "「。」・です・ます調の検査の代わりに、文の終わりの記号で終わる行を文章調として数える）")
     stale = stale_slides(pptx_path, data, shapes) if pptx_path and Path(pptx_path).exists() else []
     if stale:
         print(f"[ERROR] 描画結果が今の pptx と食い違う（スライド {', '.join(map(str, stale[:10]))}）: "
@@ -147,16 +151,16 @@ def main(path, pptx_path=None, template=None, lang=None, brief=False):
         thin = body_slide and content < min_chars and not any(s.get("name") == "大きな数字" for s in items)
         if thin:
             thin_slides.add(i)
-            msgs.append(("WARN", f"本文が少ない（{content}字。目安 {cfg.TEXT_AIM}）→ 本文の要点を3〜4個にし、根拠の数値・具体例・よくある間違いを1つ足す"
+            msgs.append(("ERROR", f"本文が少ない（{content}字。目安 {cfg.TEXT_AIM}）→ 本文の要点を3〜4個にし、根拠の数値・具体例・よくある間違いを1つ足す"
                                  "（1行だけの枚にしない。言うことが無い枚なら前後の枚とまとめる。"
                                  "見出しの言い換えや「〜の見方」「別々の要因」のような中身の無い行で字数を埋めない）"))
         if body_slide and reds is not None and reds.get(i, 0) == 0:
             no_red.add(i)
-            msgs.append(("WARN", "赤字が無い → その枚で一番言いたい語句（設計メモ・構成案の本文の要点で★の所）を1か所 {r:…} にする"))
+            msgs.append(("ERROR", "赤字が無い → その枚で一番言いたい語句（設計メモ・構成案の本文の要点で★の所）を1か所 {r:…} にする"))
         if qa or cover:
             pass  # 問題・解答（要素を削らない）と表紙・区切り（本文ではない）には、文字量・行長の目安を当てない
         elif chars > cfg.TEXT_MAX_CHARS or lines > cfg.TEXT_MAX_LINES:
-            msgs.append(("WARN", f"本文の文字量が多すぎる（{chars}字・{lines}行。目安 {cfg.TEXT_AIM}、上限{cfg.TEXT_MAX_CHARS}字・{cfg.TEXT_MAX_LINES}行）"
+            msgs.append(("ERROR", f"本文の文字量が多すぎる（{chars}字・{lines}行。目安 {cfg.TEXT_AIM}、上限{cfg.TEXT_MAX_CHARS}字・{cfg.TEXT_MAX_LINES}行）"
                                  " → 式の導出・長い説明などの細部を発表者ノートへ移すか、スライドを分ける"))
         elif over_target(chars, lines):
             msgs.append(("WARN", f"本文の文字量が目安を超えている（{chars}字・{lines}行。目安 {cfg.TEXT_AIM}）"
@@ -171,7 +175,7 @@ def main(path, pptx_path=None, template=None, lang=None, brief=False):
         if not (qa or cover):
             bad = [x for b in bodies for x in LB.bad_breaks((b.get("text") or "").replace("\n", "\r").split("\r"))]
             if bad:
-                msgs.append(("WARN", "語の途中で改行（" + "・".join(f"「{x}」" for x in bad[:3]) + ("…" if len(bad) > 3 else "") + "）"
+                msgs.append(("ERROR", "語の途中で改行（" + "・".join(f"「{x}」" for x in bad[:3]) + ("…" if len(bad) > 3 else "") + "）"
                                      " → 文節の切れ目（「、」・助詞の後ろ）で折る。\\n を外すと scaffold・zemi が linebreak の決まりで折る"))
         # 日本語でないデッキに残った日本語（表紙の名前・上の題・部品の決まった言葉も含めて、全部の文字で見る）
         left = [(s.get("text") or "").replace("\r", " ").replace("\n", " ").strip() for s in items
@@ -189,7 +193,7 @@ def main(path, pptx_path=None, template=None, lang=None, brief=False):
                                       " → 言葉を図の位置に合わせる（原稿の言い方も）"))
         w = notes_where_mismatch(notes.get(i, ""), figs, W)
         if w:
-            msgs.append(("WARN", f"原稿が「{w}の図」と言うが、{w}側に図が無い → 原稿の言い方を図の位置に合わせる"
+            msgs.append(("ERROR", f"原稿が「{w}の図」と言うが、{w}側に図が無い → 原稿の言い方を図の位置に合わせる"
                                  "（型を変えたときに残りやすい。左に図・右に文の型なら「左の図」）"))
         # 図の数字を本文で言い直していないか（図と文の二重）
         if not (qa or cover) and fig_txt.get(i):
@@ -198,18 +202,6 @@ def main(path, pptx_path=None, template=None, lang=None, brief=False):
             if len(dup) >= DUP_NUMS_MIN:
                 msgs.append(("WARN", f"図と本文で同じ数字を言い直している（{'・'.join(dup[:5])}） → 本文では数字を繰り返さず、"
                                      "図の読み方か、そこから言えることだけを書く（数字は図に任せる）"))
-        # 確認問題・解答の枚：字が小さい・1つが長い（毎回の採点で「小さい字の長文」と減点された）
-        if qa:
-            qa_boxes = [s for s in items if s.get("type") == MSO_TEXTBOX and s.get("ph") is None and s.get("text")
-                        and s.get("name") not in ("見出し",) and (s.get("size") or 22) < 30]
-            small = [s for s in qa_boxes if (s.get("size") or 22) < QA_SIZE_MIN and LG.measure(s.get("text") or "", cfg.LANG) > 8]
-            longq = [s for s in qa_boxes if LG.measure(re.sub(r"\s+", "", s.get("text") or "") if LG.is_japanese(cfg.LANG) else s.get("text") or "", cfg.LANG) > QA_ITEM_MAX]
-            if small:
-                msgs.append(("WARN", f"確認問題・解答の字が小さい（{min(s.get('size') or 0 for s in small):g}pt） → 本文と同じ 22pt に"
-                                     "（scaffold.py の qa() の size）"))
-            if longq:
-                msgs.append(("WARN", f"確認問題・解答の1つが長い（{len(longq)} か所、{QA_ITEM_MAX}字を超える） → 問いは1文、解答は要点だけにし、"
-                                     "くわしい説明は原稿へ。1枚の問題・解答は3つまで"))
         # 文の塊の組み方：1つの長い塊、長い塊＋1行だけの塊は読みにくい。釣り合う2つに分ける（ユーザーの指摘）
         if not (qa or cover):
             ul = unit_lines(items)
@@ -221,22 +213,18 @@ def main(path, pptx_path=None, template=None, lang=None, brief=False):
         # 文の塊の数（言いたいことは1枚に1つ。塊が多いと、どこから読むかが分からない）
         if not (qa or cover):
             msgs += unit_msgs(items)
-        # 文章調（体言止めになっていない行）
+        # 文章調（「。」で終わる行・です・ます調の行）。「〜ない」「〜なる」のような短い言い切りは数えない（text.py の SENTENCE_END）
         sent = [] if (qa or cover) else sentence_lines(items)
         if sent:
             if LG.is_japanese(cfg.LANG):
-                msgs.append(("WARN", f"文章調の行が {len(sent)} 行（本文は体言止め・短い言い切り。style-guide 2・3節）: "
-                                     + " / ".join(f"「{t[:16]}」" for t in sent[:4])
-                                     + " → 「〜できない」→「〜不可」「〜は無理」、「合っています。正確には〜」→「合っている：〜」のように名詞句で切る"))
+                msgs.append(("ERROR", f"文章調の行が {len(sent)} 行（「。」で終わる・です・ます調。本文は体言止め・短い言い切り。style-guide 2・3節）: "
+                                      + " / ".join(f"「{t[-16:]}」" for t in sent[:4])
+                                      + " → 文末の「。」を取る。です・ます調は言い切りにする（「〜できます」→「〜できる」「〜が可能」、"
+                                        "「合っています。正確には〜」→「合っている：〜」）。数値・理由・例は削らない"))
             else:
-                msgs.append(("WARN", f"文の形の行が {len(sent)} 行（本文は短い句。style-guide 7節）: "
-                                     + " / ".join(f"「{t[:28]}」" for t in sent[:4])
-                                     + ' → 文末の記号を取り、句にする（"The model cannot see the source." → "No access to the source"）'))
-        verb = [] if (qa or cover) else verb_lines(items)
-        if verb:
-            msgs.append(("WARN", f"動詞で終わる行が {len(verb)} 行: " + " / ".join(f"「{t[:16]}」" for t in verb[:4])
-                                 + " → 名詞句にできないか確かめる（「進む」→「進行」、「伸びる」→「伸長」、「抜ける」→「脱離」、"
-                                   "「当たりにくい」→「衝突がまれ」）。「〜を示す」程度の短い言い切りは残してよい"))
+                msgs.append(("ERROR", f"文の形の行が {len(sent)} 行（本文は短い句。style-guide 7節）: "
+                                      + " / ".join(f"「{t[:28]}」" for t in sent[:4])
+                                      + ' → 文末の記号を取り、句にする（"The model cannot see the source." → "No access to the source"）'))
         # 本文と図・表の間隔（横に並ぶとき）
         min_gap = None
         for t in [s for s in items if s.get("type") == MSO_TEXTBOX and s.get("ph") is None and s.get("text")]:
@@ -334,7 +322,7 @@ def main(path, pptx_path=None, template=None, lang=None, brief=False):
                                  " → 資料外・自分の計算の断りは原稿の ※ 行へ移す（スライドに残してよいのは、図の「（概略）」と、"
                                  "解釈の行の「（講師の解釈）」〔発表は「（発表者の解釈）」〕だけ。英語なら (schematic)・(lecturer's interpretation)・(presenter's interpretation)）"))
         if tm.get("subs"):
-            msgs.append(("WARN", f"下付きになっていない文字：{'・'.join(dict.fromkeys(tm['subs']))}"
+            msgs.append(("ERROR", f"下付きになっていない文字：{'・'.join(dict.fromkeys(tm['subs']))}"
                                  " → 下付きは `_{p}` で書く（例 \"x²_{n}\"）"))
         if band_top != BAND_TOP and not (qa or cover or designed):   # 下の帯の無い枚：本文の下端からページの下までが大きく空いている
             low = max((rect_of(s)[3] for s in items if s.get("ph") is None and s.get("name") not in ("見出し", "章のナビ")), default=0)
@@ -422,28 +410,28 @@ def main(path, pptx_path=None, template=None, lang=None, brief=False):
                 n_err += lvl == "ERROR"
                 n_warn += lvl == "WARN"
         if chars or figs:
-            table.append((i, chars, lines, longest, any_beside, min_gap, min_scale, qa or i in plains, len(sent), len(verb), cover,
+            table.append((i, chars, lines, longest, any_beside, min_gap, min_scale, qa or i in plains, len(sent), cover,
                           None if fig_area is None else fig_area / (W * H)))
 
     # スライドごとの一覧（ERROR 0 でも必ず見る。目安から外れた値に ← を付ける）
     if table and brief:
         rows_bad = []
-        for i, chars, lines, longest, any_beside, min_gap, min_scale, qa, n_sent, n_verb, cover, area in table:
+        for i, chars, lines, longest, any_beside, min_gap, min_scale, qa, n_sent, cover, area in table:
             skip = qa or cover
             f = [n for n, c in (("文字量", not skip and over_target(chars, lines)),
                                 ("文字が少ない", i in thin_slides), ("赤字なし", i in no_red),
                                 ("行長", not skip and longest > (LINE_MAX_BESIDE_FIG if any_beside else LINE_MAX)),
-                                ("文章調", bool(n_sent)), ("動詞止め", bool(n_verb)), ("間隔", min_gap is not None and min_gap < gap_min),
+                                ("文章調", bool(n_sent)), ("間隔", min_gap is not None and min_gap < gap_min),
                                 ("縮尺", min_scale is not None and min_scale < PIC_SCALE_MIN), ("図が小さい", area is not None and area < FIG_AREA_MIN)) if c]
             if f:
                 rows_bad.append(f"  [{i}] {chars}字・{lines}行・最長{longest}字 ← {'・'.join(f)}")
         if rows_bad:
-            print("目安から外れた枚（直す）：\n" + "\n".join(rows_bad))
+            print("目安から外れた枚（数値。直すかは上の ERROR・WARN のとおり）：\n" + "\n".join(rows_bad))
     elif table:
         print(f"\nスライドごとの一覧（目安：{cfg.TEXT_AIM}、1行は図の横で20字・図なしで25字、文章調 0行、図との間隔 0.4in 以上、縮尺 1.0、"
               f"図の範囲 {FIG_AREA_MIN * 100:.0f}% 以上）")
         print("  枚  字数  行数  最長行  文章調  図との間隔  図の縮尺  図の範囲")
-        for i, chars, lines, longest, any_beside, min_gap, min_scale, qa, n_sent, n_verb, cover, area in table:
+        for i, chars, lines, longest, any_beside, min_gap, min_scale, qa, n_sent, cover, area in table:
             flags = []
             skip = qa or cover
             if not skip and over_target(chars, lines):
@@ -456,8 +444,6 @@ def main(path, pptx_path=None, template=None, lang=None, brief=False):
                 flags.append("行長")
             if n_sent:
                 flags.append("文章調")
-            if n_verb:
-                flags.append("動詞止め")
             if min_gap is not None and min_gap < gap_min:
                 flags.append("間隔")
             if min_scale is not None and min_scale < PIC_SCALE_MIN:
@@ -467,7 +453,7 @@ def main(path, pptx_path=None, template=None, lang=None, brief=False):
             gap_s = "   —   " if min_gap is None else f"{min_gap / PT:6.2f}in"
             sc_s = "  —  " if min_scale is None else f"×{min_scale:.2f}"
             sc_s += "   —  " if area is None else f"   {area * 100:4.0f}%"
-            sent_s = "  — " if skip else f"{n_sent:3d}行" + (f"(+動詞{n_verb})" if n_verb else "")
+            sent_s = "  — " if skip else f"{n_sent:3d}行"
             mark = ("  ← " + "・".join(flags)) if flags else ("  （問題・解答）" if qa else "  （表紙・区切り）" if cover else "")
             print(f"  {i:2d}  {chars:4d}  {lines:3d}   {longest:3d}字   {sent_s}   {gap_s}   {sc_s}{mark}")
     for m in quiz_problems(shapes, data["slides"]):

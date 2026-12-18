@@ -48,9 +48,18 @@ def test_outside_the_slide_is_an_error(tmp_path, capsys):
 
 
 def test_sentence_style_lines_are_found():
-    items = [box(1, "TextBox 2", 72, 140, 400, 200, "温度は上がります\r低温で比熱が0\r上の準位へ進む")]
-    assert cl.sentence_lines(items) == ["温度は上がります"]   # です・ます調
-    assert cl.verb_lines(items) == ["上の準位へ進む"]         # 動詞の終止形
+    """文章調（ERROR）は「。」で終わる行とです・ます調の行だけ。"""
+    items = [box(1, "TextBox 2", 72, 140, 400, 300, "温度は上がります\r低温で比熱が0\r上の準位へ進む\r下の準位にいる\r比熱は小さい。")]
+    assert cl.sentence_lines(items) == ["温度は上がります", "比熱は小さい。"]
+
+
+def test_short_plain_endings_are_not_reported(tmp_path, capsys):
+    """「〜進む」「〜いる」「〜ない」のような短い言い切りは、文章調にも動詞で終わる行にも数えない（検査を外した）。
+    人が手で作ったデッキの本文にも普通に出る形で、WARN として並べても直されなかったので、出さないことを記録する。"""
+    code, out = run(tmp_path, [title(), box(1, "見出し", 40, 85, 500, 36, "●準位", size=28),
+                               box(1, "TextBox 2", 72, 140, 400, 200, "上の準位へ進む\r下の準位にいる\r比熱は小さくない")], capsys)
+    assert "文章調" not in out.split("スライドごとの一覧")[0] and "動詞で終わる" not in out and "動詞止め" not in out
+    assert not hasattr(cl, "verb_lines")
 
 
 def test_question_slides_are_not_counted_for_amount():
@@ -137,7 +146,8 @@ def test_small_boxes_with_large_margins_are_errors(tmp_path, capsys):
 
 
 def test_many_text_units_are_errors(tmp_path, capsys):
-    """1枚の文の塊：3つで WARN、4つ以上で ERROR（言いたいことは1枚に1つ）。"""
+    """1枚の文の塊：4つ以上で ERROR（言いたいことは1枚に1つ）。3つは何も出さない（外から見た採点から足した目安で、
+    WARN として並べても直されなかったので外した）。"""
     head = box(1, "見出し", 40, 60, 600, 30, "●結果", size=24)
     blocks = []
     for k in range(4):
@@ -145,7 +155,7 @@ def test_many_text_units_are_errors(tmp_path, capsys):
     code, out = run(tmp_path, [title(), head] + blocks, capsys)
     assert "文の塊が多い（4 つ" in out
     code, out = run(tmp_path, [title(), head] + blocks[:6], capsys)
-    assert "文の塊が 3 つ" in out and "文の塊が多い" not in out
+    assert "文の塊" not in out
 
 
 def test_figure_position_words_must_match(tmp_path, capsys):
@@ -218,9 +228,39 @@ def test_figure_numbers_repeated_in_text_are_found(tmp_path):
     assert cl._nums("誤答は 22% と 75%、3倍") & cl._nums(ft[1]) == {"22%", "75%"}
 
 
-def test_quiz_text_small_or_long_is_warned(tmp_path, capsys):
+def test_quiz_text_small_or_long_is_not_reported(tmp_path, capsys):
+    """確認問題・解答の枚の「字が小さい」「1つが長い」は出さない（検査を外した）。模範解答の要素は削らず、
+    解答は小さめの字で収めてよいという手順書の決まりと食い違い、並べても直されなかった。"""
     head = box(1, "見出し", 40, 60, 600, 30, "●確認問題（1-1〜1-3）", size=24)
     long_q = box(1, "TextBox 3", 60, 120, 820, 90,
                  "1-1 生成AIが文を作る仕組みを、事前学習・調整・トークン・確率の4つの語を使って、学習の2段階と1語ごとの計算の両方が分かるように説明してください。", size=20)
     code, out = run(tmp_path, [title(), head, long_q], capsys)
-    assert "確認問題・解答の字が小さい" in out and "確認問題・解答の1つが長い" in out
+    assert "確認問題・解答の字が小さい" not in out and "確認問題・解答の1つが長い" not in out
+
+
+def test_checks_that_stop_are_errors(tmp_path, capsys):
+    """止めて直させる種類（ERROR）：本文が少ない・文字量が多すぎる・語の途中で改行・文章調（「。」・です・ます調）。
+    どれも目的そのもの（画面だけで中身がつかめる・読み切れる・読める・句で書く）から外れ、直し方が1つに決まる。
+    赤字が無い・下付き・原稿の図の位置は pptx が要るので test_thin_and_red.py・test_text_marks.py で見る。"""
+    head = box(1, "見出し", 40, 85, 500, 36, "●準位", size=28)
+    code, out = run(tmp_path, [title(), head, box(1, "TextBox 2", 72, 140, 400, 60, "占有確率")], capsys)
+    assert code == 1 and "[ERROR] 本文が少ない" in out
+    code, out = run(tmp_path, [title(), head, box(1, "TextBox 2", 72, 140, 400, 300, "\r".join(["占有確率の温度による変化"] * 11))], capsys)
+    assert code == 1 and "[ERROR] 本文の文字量が多すぎる" in out
+    code, out = run(tmp_path, [title(), head, box(1, "TextBox 2", 72, 140, 400, 200,
+                                                   "上ゲートに 5 mV の交流、下ゲート\rに届く分が浸透容量 Cp\r下ゲートの電圧の振れ：約 0.3 mV、上の1割弱")], capsys)
+    assert "[ERROR] 語の途中で改行" in out
+    code, out = run(tmp_path, [title(), head, box(1, "TextBox 2", 72, 140, 400, 200,
+                                                   "熱平衡での占有確率\r低温ではほぼ全部が下の準位にあります\r高温：上の準位へ移る数が増加し、比熱の山")], capsys)
+    assert "[ERROR] 文章調の行が 1 行" in out
+
+
+def test_image_judged_checks_stay_warn(tmp_path, capsys):
+    """画像で見て判断する種類は WARN のまま（止めない）：文字量の目安超え・1行が長い。外れても画面では読みやすいことがある。"""
+    head = box(1, "見出し", 40, 85, 500, 36, "●準位", size=28)
+    body = "\r".join(["占有確率の温度による変化の山"] * 9)   # 9行・126字：8行を超える（目安超え）が、10行・170字の上限の中
+    code, out = run(tmp_path, [title(), head, box(1, "TextBox 2", 72, 140, 400, 300, body)], capsys)
+    assert "[WARN] 本文の文字量が目安を超えている" in out and "多すぎる" not in out
+    code, out = run(tmp_path, [title(), head, box(1, "TextBox 2", 72, 140, 600, 200,
+                                                   "熱平衡での占有確率の温度による変化と比熱の山の関係のまとめ\r低温：ほぼ全部が下の準位")], capsys)
+    assert "[WARN] 1行が長い" in out

@@ -39,7 +39,7 @@ def test_compare_slide_is_checked_for_thin_text(tmp_path, capsys):
     """左右に1語ずつの比較の枚（17字）が「少ない」の検査から外れていた。"""
     out = run(tmp_path, [title(), heading(), box(1, "比較の左", 72, 140, 300, 40, "推奨時間の違い"),
                          box(1, "比較の右", 500, 140, 300, 40, "必要時間の幅")], capsys)
-    assert "本文が少ない" in out
+    assert "[ERROR] 本文が少ない" in out   # 止めて直させる（画面だけで中身がつかめない）
 
 
 def test_line_count_alone_does_not_ask_to_cut_a_thin_slide():
@@ -90,7 +90,26 @@ def test_body_slide_without_red_is_warned(tmp_path, capsys):
     shapes = [box(1, "TextBox 1", 100, 150, 700, 80, "題", size=40), box(1, "TextBox 2", 300, 260, 300, 30, "名前"),
               title(2), heading(2), box(2, "TextBox 2", 72, 140, 400, 200, "あ" * 90)]
     out = run(tmp_path, shapes, capsys, slides=2, pptx=pptx)
-    assert "赤字が無い" in out
+    assert "[ERROR] 赤字が無い" in out   # 止めて直させる（直しは1か所の {r:…}）
+
+
+def test_subscript_and_notes_position_stop(tmp_path, capsys):
+    """下付きになっていない文字（T_m の「_」が画面に出る）と、原稿の「右の図」の向こうに図が無いのは ERROR（崩れ・事実の食い違い）。"""
+    d = Deck(workdir=tmp_path / "build")
+    d.title_slide(["題"], author="名前")
+    s = d.slide("題", summary="結論の一文をここに書く")
+    s.heading("見出し")
+    s.at(1.0, 2.0)
+    s.block("要点：", ["{r:融点} T_m で粘りが急に変化", "根拠の数値 42%"])
+    s.notes("右の図を見てください。")
+    pptx = tmp_path / "subs.pptx"
+    d.save(pptx, title="題", author="名前")
+    shapes = [box(1, "TextBox 1", 100, 150, 700, 80, "題", size=40), box(1, "TextBox 2", 300, 260, 300, 30, "名前"),
+              title(2), heading(2), box(2, "TextBox 2", 500, 140, 400, 200, "あ" * 90),
+              box(2, "Picture 3", 60, 140, 380, 300, type_=cl.MSO_PICTURE)]   # 図は左
+    out = run(tmp_path, shapes, capsys, slides=2, pptx=pptx)
+    assert "[ERROR] 下付きになっていない文字：T_m" in out
+    assert "[ERROR] 原稿が「右の図」と言うが" in out
 
 
 def test_memo_with_two_points_per_row_is_an_error():

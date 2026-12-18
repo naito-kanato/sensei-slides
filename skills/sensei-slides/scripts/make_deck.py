@@ -21,11 +21,12 @@ PowerPoint で確かめられなかったとき（サンドボックスで止め
   5. 一覧の画像 render/grid-N.jpg（6枚ずつ。レビューと目視はこれで見る。1枚ずつ開かない）と、原稿の確認（check_notes.py：✘・△ だけ）。
      原稿が言う色（「赤い棒」）がその枚の図に無ければ △「原稿と図の色」（check_colors.py。標準の流れでも、この △ は直してから止める）
      原稿が流れ図を画面と逆の向きで読めば（縦の流れ図に「左から見て」）✘「原稿の流れ図の向き」（原稿の文を直す。図は描き直さない）
-     標準の流れの途中の回（最後の回でない回）は、直す所（ERROR・✘・△「原稿と図の色」）の中身と、直さない所（WARN・←・ほかの △）の
-     数だけを出す。直さない所の中身は、最後の回（渡す前の確認を出す回）に1回だけ出す
-  6. 最後に1行：ERROR・WARN・原稿の ✘ の数と、次にやること
-  7. 組みの記録：枚ごとの指紋を <work>/build_log.jsonl に1行足す（何枚作り直したか。build_log.py）
-  8. 最後の回（ERROR・WARN・✘ が0、回数の上限の回、--final）なら、原稿HTML（notes_html.py）も作る（担当が別に走らせる1回を省く）
+     途中の回（最後の回でない回）は、直す所（ERROR・✘・△「原稿と図の色」）の中身と、あとで見る所（WARN・ほかの △）の
+     数だけを出す。あとで見る所の中身は、最後の回（渡す前の確認を出す回）に1回だけ出す
+  6. 最後に1行：ERROR・WARN・原稿の ✘ の数と、次にやること。WARN は止めない：ERROR・✘ が0になった最初の回に、
+     WARN の出た枚の画像を見て1回だけ「直す／残す（理由1行）」を決めさせる（直すならまとめて次の1回。その回の WARN は判断し直さない）
+  7. 組みの記録：枚ごとの指紋を <work>/build_log.jsonl に1行足す（何枚作り直したか。build_log.py。WARN を判断させた回には印）
+  8. 最後の回（ERROR・✘ が0、回数の上限の回、--final）なら、原稿HTML（notes_html.py）も作る（担当が別に走らせる1回を省く）
 
 直すときは、出た所を全部まとめて直してから、もう一度これだけを走らせる（render_check_py・render_check・check_layout を別々に呼ばない）。
 会話に載る出力を短くして、使用量を抑えるための部品。終了コード：ERROR か原稿の ✘ があれば 1。
@@ -203,16 +204,15 @@ def check_lines(lay: str, notes: list, n_err: int, n_warn: int) -> list:
 
 
 def check_lines_brief(lay: str, notes: list, n_err: int, n_warn: int) -> list:
-    """標準の流れの途中の回に出す行：直す所（ERROR・✘・△「原稿と図の色」）の中身と、直さない所（WARN・←・ほかの △）の数だけ。
-    標準の流れは WARN・← を直さないので、毎回中身を出すと会話に積もって読み直しになる（中身は最後の回に check_lines で1回だけ）。"""
+    """途中の回に出す行：直す所（ERROR・✘・△「原稿と図の色」）の中身と、あとで見る所（WARN・ほかの △）の数だけ。
+    WARN は ERROR・✘ が0になるまで直さないので、毎回中身を出すと会話に積もって読み直しになる（中身は最後の回に check_lines で1回だけ）。"""
     lines = [layout_brief(lay)] if n_err else []
     fix = [(mk, item, msg) for mk, item, msg in notes if mk == "✘" or item in FIX_ALWAYS]
     lines += [f"{mk} {item}：{msg}" for mk, item, msg in fix]
-    arrows = len(re.findall(r"^\s+\[\d+\].*←", lay, re.M))
     rest = len(notes) - len(fix)
-    parts = ([f"WARN {n_warn}"] if n_warn else []) + ([f"← {arrows}枚"] if arrows else []) + ([f"△ {rest}"] if rest else [])
+    parts = ([f"WARN {n_warn}"] if n_warn else []) + ([f"△ {rest}"] if rest else [])
     if parts:
-        lines.append("直さない所：" + "・".join(parts) + "（標準の流れでは直さない。中身は最後の回にまとめて出す）")
+        lines.append("あとで見る所：" + "・".join(parts) + "（まだ直さない。中身は ERROR・✘ が0になった回にまとめて出し、WARN はそこで1回だけ判断する）")
     return lines
 
 
@@ -345,6 +345,7 @@ class Round:
     color_todo: bool = False
     stop_at_pass: bool = False
     todo: bool = False
+    judge: bool = False   # この回に WARN を1回だけ判断させる（ERROR・✘ が0になった最初の回）
     last: bool = False
 
 
@@ -445,7 +446,7 @@ def collect_checks(r: Round):
     r.lay, r.lay_code, r.pp_note = lay, lay_code, pp_note
     r.n_err = len(re.findall(r"\[ERROR\]", lay))
     r.n_warn = len(re.findall(r"\[WARN\]", lay))
-    # 先に全部を確かめてから出す（標準の途中の回は、直す所の中身と直さない所の数だけを出すので、最後の回かを先に決める）
+    # 先に全部を確かめてから出す（途中の回は、直す所の中身とあとで見る所の数だけを出すので、最後の回かを先に決める）
     try:
         texts, unread = check_notes.slide_texts(pptx), []
     except check_notes.UNREADABLE as e:   # 本文の手当ての確かめは黙って省かない：省いたと △ で出す
@@ -466,9 +467,18 @@ def collect_checks(r: Round):
 
 
 def report(r: Round):
-    """組みの記録に1行足し、最後の回かを決めて、検査の結果を出す（標準の途中の回は直す所の中身と直さない所の数だけ）。"""
+    """組みの記録に1行足し、最後の回かを決めて、検査の結果を出す（途中の回は直す所の中身とあとで見る所の数だけ）。"""
     work, lay = r.work, r.lay
-    runs = build_log.append(work, r.pptx, r.n_err, r.n_warn, r.n_x, final=r.final)
+    # 講座・発表（担当2人）は ERROR 0・✘ 0 で止める。質問回答のデッキは、そのあと完成後のレビューへ
+    r.stop_at_pass = r.stage == "仕上げ" and budget.standard_flow(work)
+    # 原稿の色と図の色の食い違い（△）は直す：原稿の1語か図の色1つで直り、伏せた採点では2人とも減点した
+    r.color_todo = any(item == "原稿と図の色" and mk == "△" for mk, item, _ in r.notes)
+    r.todo = bool(r.n_err or r.n_x or r.color_todo)
+    # WARN は止めない。ERROR・✘ が0になった最初の回に、画像を見て1回だけ「直す／残す（理由）」を決めさせる（steps.md 5節）。
+    # 並べるだけだと手付かずのまま渡り、WARN を追わせると組み直しが重なって新しい ERROR・✘ を生んだので、判断は1回にする
+    judged = any(x.get("judge") for x in build_log.load(work))
+    r.judge = not r.todo and bool(r.n_warn) and not judged and not r.final
+    runs = build_log.append(work, r.pptx, r.n_err, r.n_warn, r.n_x, final=r.final, judge=r.judge)
     recs = build_log.load(work)
     same = bool(recs) and build_log.same_as_before(recs, len(recs) - 1)
     changed = []
@@ -477,18 +487,12 @@ def report(r: Round):
         changed = [k + 1 for k in range(max(len(a), len(b))) if k >= len(a) or k >= len(b) or a[k] != b[k]]
     if same:
         r.used -= 1   # 下の「n 回目」の表示も数えない
-    # 担当2人の回は ERROR 0・✘ 0 で止める。WARN・← は返答に並べるだけ（質問回答のデッキは WARN まで直す）。
-    # コミュニケーション講座の試しで、合格のあと WARN を追った3回が新しい ✘・ERROR を生み、制作の担当の読み直しの4割を使った
-    r.stop_at_pass = r.stage == "仕上げ" and budget.standard_flow(work)
-    # 原稿の色と図の色の食い違い（△）は、標準の流れでも直す：原稿の1語か図の色1つで直り、伏せた採点では2人とも減点した
-    r.color_todo = any(item == "原稿と図の色" and mk == "△" for mk, item, _ in r.notes)
-    r.todo = r.n_err or r.n_x or r.color_todo or (not r.stop_at_pass and (r.n_warn or "←" in lay))
     r.last = r.final or not r.todo or r.used + 1 >= r.cap
     print(f"描いた（{r.tool}）：一覧の画像 {len(r.sheets)}枚（{', '.join(s.name for s in r.sheets)}）")
     for line in r.pp_note:
         print(line)
-    # 標準の途中の回（直すのは ERROR・✘・△「原稿と図の色」だけ）は、直さない WARN・←・ほかの △ を数だけにする。中身は最後の回に1回だけ
-    for line in (check_lines_brief if r.stop_at_pass and not r.last else check_lines)(lay, r.notes, r.n_err, r.n_warn):
+    # 途中の回（直すのは ERROR・✘・△「原稿と図の色」だけ）は、WARN・ほかの △ を数だけにする。中身は最後の回に1回だけ
+    for line in (check_lines if r.last else check_lines_brief)(lay, r.notes, r.n_err, r.n_warn):
         print(line)
     if changed:   # 画像はこの枚だけを見る（一覧の grid を毎回開くと、開いた画像が会話に残って読み直される）
         print("前の回から変わった枚：" + "・".join(map(str, changed))
@@ -520,16 +524,23 @@ def finish(r: Round) -> int:
         print(f"原稿HTML：作った（{Path(saved[-1]).name}）" if code == 0 and saved
               else "✘ 原稿HTMLが作れなかった：" + " / ".join(short(text, 3) or text.strip().splitlines()[-3:])
               + f"（python {HERE.as_posix()}/notes_html.py \"{pptx.name}\" を単独で走らせる）")
+    after = ("できあがり。ここで止めて返答を書く" if r.stop_at_pass or r.stage != "仕上げ" else
+             "完成後のレビュー（手順5b。レビュー担当には render/grid-*.jpg を見せる）")
     if r.todo:
         nxt = ("上に出た ERROR・✘" + ("・△「原稿と図の色」" if r.color_todo else "")
-               + " を**全部**直してから、もう一度だけ make_deck.py（1か所ずつ回さない。WARN・← は直さなくてよい：標準の流れは ERROR 0・✘ 0 で止める）"
-               if r.stop_at_pass else
-               "上に出た所を**全部**（ERROR・WARN・←・✘、直せる △ も）直してから、もう一度だけ make_deck.py（1か所ずつ回さない）")
-    elif r.stop_at_pass:
-        nxt = ("できあがり。ここで止めて返答を書く（WARN・← は直さず、返答に1行ずつ並べる。直すかはユーザーが決める）"
-               if (r.n_warn or "←" in lay) else "できあがり。ここで止めて返答を書く")
+               + " を**全部**直してから、もう一度だけ make_deck.py（1か所ずつ回さない。WARN はまだ直さない：ERROR・✘ が0になった回に1回だけ判断する）")
+    elif r.judge:
+        warned = sorted({n for n, lvl, _ in layout_items(lay) if lvl == "WARN" and n})
+        pngs = "・".join(f"render/slide-{n:02d}.png" for n in warned[:8]) + ("…" if len(warned) > 8 else "")
+        nxt = ("WARN を1回だけ判断する。WARN の出た枚の画像" + (f"（{pngs}）" if pngs else "") + "を見て、上の WARN を1件ずつ"
+               "「直す」（画面で読みにくい・見にくい）か「残す」（画面では問題ない。理由1行）に決める。"
+               "直すものがあれば全部まとめて直し、もう1回だけ make_deck.py" + ("（上限の回なので --final）" if r.used + 1 >= r.cap else "")
+               + "。その回に出た WARN は判断し直さない（ERROR・✘ だけ直す）。直すものが無ければ、ここで終わり"
+               + ("" if after.startswith("できあがり") else "（そのあと完成後のレビュー）") + "。返答に「残した WARN：枚・種類・理由」を1行ずつ")
+    elif r.n_warn:
+        nxt = after + "（WARN は判断し直さない。残した WARN は、判断で決めた理由を添えて返答に1行ずつ並べる）"
     else:
-        nxt = "完成後のレビュー（手順5b。レビュー担当には render/grid-*.jpg を見せる）"
+        nxt = after
     print(f"\n=> ERROR {r.n_err}・WARN {r.n_warn}・原稿と構成案どおりか ✘ {r.n_x}・△ {len(r.notes) - r.n_x}（{r.stage} {r.used + 1}/{r.cap} 回目"
           + ("。完成後のレビューのあとの直しは別に数える" if r.stage == "仕上げ" else "") + f"）。次：{nxt}")
     return 1 if (r.n_err or r.n_x or r.lay_code) else 0

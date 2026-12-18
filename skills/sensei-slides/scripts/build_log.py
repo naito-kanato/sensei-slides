@@ -52,13 +52,16 @@ def same_as_before(recs: list, i: int) -> bool:
     return i > 0 and bool(recs[i].get("sig")) and recs[i].get("sig") == recs[i - 1].get("sig")
 
 
-def append(work: Path, pptx: Path, err=None, warn=None, x=None, final: bool = False) -> int:
-    """1回分を足し、何回目かを返す。記録できなくても組みは止めない（0 を返す）。final＝上限のあとの最後の確かめ（回数に数えない）。"""
+def append(work: Path, pptx: Path, err=None, warn=None, x=None, final: bool = False, judge: bool = False) -> int:
+    """1回分を足し、何回目かを返す。記録できなくても組みは止めない（0 を返す）。final＝上限のあとの最後の確かめ（回数に数えない）。
+    judge＝この回に WARN を判断させた（make_deck は WARN の判断を1回だけ求める。次の回からは求めない）。"""
     try:
         rec = {"t": time.strftime("%Y-%m-%d %H:%M:%S"), "pptx": Path(pptx).name, "sig": signatures(pptx),
                "error": err, "warn": warn, "x": x}
         if final:
             rec["final"] = True
+        if judge:
+            rec["judge"] = True
         p = Path(work) / LOG
         with p.open("a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")

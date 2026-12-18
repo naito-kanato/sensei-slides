@@ -33,10 +33,8 @@ def geometry_marks(prs, check_layout):
         items.append(d)
     out = []
     n = 0 if check_layout.is_qa_slide(items) or check_layout.is_cover_slide(items) else check_layout.text_units(items)   # 確認問題・解答・表紙は数えない（描画の検査と同じ）
-    if n >= check_layout.UNITS_MAX:
+    if n >= check_layout.UNITS_MAX:   # 描画の検査と同じ：4つ以上だけ（3つは何も出さない）
         out.append(("✘", "文の塊", f"{n} つ（2つまで、多くて3つ）。結論に要る塊だけ残し、ほかは原稿へ"))
-    elif n >= check_layout.UNITS_WARN:
-        out.append(("△", "文の塊", f"{n} つ（目安は2つまで）。3つ目は結論に要るか"))
     right = W - check_layout.PAGE_MARGIN + 0.2 * 72   # 0.2 in の遊び（描画の検査は図の描いた範囲で測るので、枠だけで少し越えるのは通る）
     bottom = (pn_top if pn_top is not None else H - 0.48 * 72) + 1
     shown = [d for d in items if d["ph"] is None and not d["name"].endswith("の地")]   # 区切りの枚の全面の地は除く

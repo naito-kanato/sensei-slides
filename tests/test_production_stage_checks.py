@@ -150,7 +150,7 @@ def test_flow_reading_can_check_given_notes(tmp_path):
     assert cl.flow_reading(p, notes={1: "図を左から読んでください。"}) == [(1, "図を左から読んでください。", "縦")]
 
 
-# ---- 4. 標準の途中の回の出力（直す所の中身と、直さない所の数だけ）
+# ---- 4. 途中の回の出力（直す所の中身と、あとで見る所の数だけ）
 
 LAY = """--- slide 2
   [ERROR] 重なり: A × B → 直す
@@ -170,12 +170,12 @@ def test_brief_round_shows_what_to_fix_and_counts_the_rest():
     assert "[WARN]" not in out and "--- slide 3" not in out and "← 文字量" not in out
     assert "✘ 原稿の作業メモ：残ったメモ" in out and "△ 原稿と図の色：色の食い違い" in out   # 標準でも直す所は中身を出す
     assert "長い文の中身" not in out
-    assert "直さない所：WARN 2・← 2枚・△ 1" in out
+    assert "あとで見る所：WARN 2・△ 1" in out and "←" not in out.split("あとで見る所")[1]
 
 
 def test_brief_round_without_error_prints_no_layout_lines():
     lay = "--- slide 3\n  [WARN] 本文が少ない → 足す\n4 slides: 0 errors, 1 warnings"
-    assert make_deck.check_lines_brief(lay, [], 0, 1) == ["直さない所：WARN 1（標準の流れでは直さない。中身は最後の回にまとめて出す）"]
+    assert make_deck.check_lines_brief(lay, [], 0, 1) == ["あとで見る所：WARN 1（まだ直さない。中身は ERROR・✘ が0になった回にまとめて出し、WARN はそこで1回だけ判断する）"]
     assert make_deck.check_lines_brief("4 slides: 0 errors, 0 warnings", [], 0, 0) == []
 
 
@@ -183,3 +183,62 @@ def test_last_round_and_answer_runs_show_everything():
     """最後の回（渡す前の確認を出す回）と質問回答の回は、今までどおり全部を出す。"""
     out = make_deck.check_lines(LAY, NOTES, 1, 2)
     assert out[0] == LAY and "△ 原稿の1文の長さ：長い文の中身" in out
+
+
+# ---- 5. WARN は ERROR・✘ が0になった最初の回に、1回だけ判断させる
+
+def _round(work, pptx, used, n_err=0, n_warn=0, lay="1 slides: 0 errors, 0 warnings"):
+    return make_deck.Round(work=work, argv=[], stage="仕上げ", used=used, cap=3, final=False, pptx=pptx, lay=lay,
+                           n_err=n_err, n_warn=n_warn, tool="test")
+
+
+def _one_slide(path, text):
+    prs = Presentation()
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    s.shapes.add_textbox(Inches(1), Inches(1), Inches(4), Inches(1)).text_frame.text = text
+    prs.save(path)
+    return path
+
+
+def test_warn_is_judged_once_after_errors_are_gone(tmp_path, capsys, monkeypatch):
+    """ERROR の回は WARN を直させない。ERROR・✘ が0になった最初の回だけ、WARN の出た枚の画像を見て「直す／残す（理由）」を決めさせ、
+    次の回からは判断し直させない（並べるだけだと手付かずで渡り、追わせると組み直しが重なって新しい ERROR を生んだ）。"""
+    import build_log
+    monkeypatch.setattr(make_deck, "run", lambda cmd, cwd: (1, ""))   # 原稿HTMLは作らない（ここでは次の一手の文だけを見る）
+    w = tmp_path / "w"
+    w.mkdir()
+    lay = "--- slide 3\n  [WARN] 1行が長い → 削る\n--- slide 5\n  [WARN] 箱が多い・広い → まとめる\n5 slides: 0 errors, 2 warnings"
+    # 1回目：ERROR がある → ERROR だけ直す
+    r = _round(w, _one_slide(tmp_path / "a.pptx", "1"), 0, n_err=1, n_warn=2, lay="--- slide 2\n  [ERROR] 重なり → 直す\n" + lay)
+    make_deck.report(r)
+    make_deck.finish(r)
+    out = capsys.readouterr().out
+    assert not r.judge and "WARN はまだ直さない" in out and "[WARN]" not in out
+    # 2回目：ERROR・✘ が0 → WARN を1回だけ判断する（WARN の出た枚の画像を出す）
+    r = _round(w, _one_slide(tmp_path / "b.pptx", "2"), 1, n_warn=2, lay=lay)
+    make_deck.report(r)
+    make_deck.finish(r)
+    out = capsys.readouterr().out
+    assert r.judge and r.last and "WARN を1回だけ判断する" in out and "render/slide-03.png・render/slide-05.png" in out
+    assert "[WARN] 1行が長い" in out and "残した WARN：枚・種類・理由" in out
+    assert build_log.load(w)[-1].get("judge") is True
+    # 3回目：直した回。WARN が残っても判断し直させない
+    r = _round(w, _one_slide(tmp_path / "c.pptx", "3"), 2, n_warn=1, lay=lay)
+    make_deck.report(r)
+    make_deck.finish(r)
+    out = capsys.readouterr().out
+    assert not r.judge and "できあがり" in out and "判断し直さない" in out and "WARN を1回だけ判断する" not in out
+
+
+def test_answer_deck_judges_warn_once_then_goes_to_review(tmp_path, capsys, monkeypatch):
+    """質問回答のデッキも同じ：WARN を0まで直させず、1回だけ判断させてから完成後のレビューへ。"""
+    monkeypatch.setattr(make_deck, "run", lambda cmd, cwd: (1, ""))
+    w = tmp_path / "w"
+    w.mkdir()
+    (w / "answers.md").write_text("# 回答\n", encoding="utf-8")
+    lay = "--- slide 2\n  [WARN] 1行が長い → 削る\n3 slides: 0 errors, 1 warnings"
+    r = _round(w, _one_slide(tmp_path / "a.pptx", "1"), 0, n_warn=1, lay=lay)
+    make_deck.report(r)
+    make_deck.finish(r)
+    out = capsys.readouterr().out
+    assert r.judge and r.last and not r.todo and "そのあと完成後のレビュー" in out

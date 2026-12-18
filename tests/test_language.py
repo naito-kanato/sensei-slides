@@ -85,7 +85,7 @@ def test_layout_counts_width_and_sentences_for_english(tmp_path, capsys, monkeyp
     assert "言語：英語" in out
     assert "1行が長い" not in out and "動詞で終わる" not in out and "文の形の行" not in out
     out = layout(tmp_path, capsys, monkeypatch, "The model cannot see the source.\rIt only predicts the next token.")
-    assert "文の形の行が 2 行" in out
+    assert "[ERROR] 文の形の行が 2 行" in out                        # 日本語の「。」で終わる行と同じく止める
     out = layout(tmp_path, capsys, monkeypatch, "A very long line of English text that keeps going past the line limit here")
     assert "1行が長い" in out                                        # 半角74字 → 全角37 > 25
     out = layout(tmp_path, capsys, monkeypatch, "The model cannot see the source.", head="● Review Questions (1-1 to 1-3)")
@@ -93,8 +93,8 @@ def test_layout_counts_width_and_sentences_for_english(tmp_path, capsys, monkeyp
 
 
 def test_layout_japanese_is_unchanged(tmp_path, capsys, monkeypatch):
-    out = layout(tmp_path, capsys, monkeypatch, "熱平衡での占有確率\r低温ではほぼ全部が下の準位にいる\r温度とともに上の準位へ移る", head="●占有確率", lang=None)
-    assert "（言語：" not in out and "文章調の行が 1 行" in out and "動詞で終わる行が 1 行" in out
+    out = layout(tmp_path, capsys, monkeypatch, "熱平衡での占有確率\r低温ではほぼ全部が下の準位にいる\r温度とともに上の準位へ移ります", head="●占有確率", lang=None)
+    assert "（言語：" not in out and "[ERROR] 文章調の行が 1 行" in out and "動詞で終わる" not in out   # 「〜いる」の短い言い切りは数えない
 
 
 def test_notes_are_counted_in_words(tmp_path):
