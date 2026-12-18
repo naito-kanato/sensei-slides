@@ -12,7 +12,9 @@ Let me start with what we already know. Einstein predicted gravitational waves i
 <!-- 目安 429字前後（導入・図の読み方・根拠・例か間違いやすい所・次へのつなぎ） ／ 前の枚から：しかし（壁）（1文目でこの語のつながりを言う） ／ 手当て：[3] 10⁻²¹ がまだ出ていない事象の値 → 3の原稿に予告「for the event we will see on slide eight」 ／ 手当て：[3] arm が何の腕か → 3の原稿に「mirrors at the ends of two arms」と予告「the next slide shows how」 ／ 手当て：[3] 像：strain＝力で材料が伸びる → 3の原稿に「Nothing pushes or pulls on the arm」「the mirrors hang freely」 -->
 
 But the effect is tiny. The amount is called the strain, h: the fractional change of a length, delta L over L. A strain of one means the length doubles; for the event we will see on slide eight, the peak strain was one point zero times ten to the minus twenty-one. LIGO measures the distance to mirrors at the ends of two arms, each four kilometres long; the next slide shows how. Multiplying the two numbers gives about four times ten to the minus eighteen metres, the large number on the slide. Nothing pushes or pulls on the arm, as a force would stretch a material: the mirrors hang freely, and the wave changes the distance between them itself. This is my own estimate from the two numbers in the paper, not a value the paper quotes.
+
 ※ (Not from the source) For scale, the proton charge radius is about 0.84 femtometres, that is 8.4 times 10 to the minus 16 metres (CODATA 2018), so the arm moves by roughly one two-hundredth of a proton radius.
+
 At the same time, the mirrors are shaken by the ground, by heat, and by the light itself. So today's question has two halves. How can such a tiny stretch be caught at all? And once something is caught, how can we show that it is not a chance coincidence of noise? The paper answers the first half with the instrument, which is next.
 
 ## 4

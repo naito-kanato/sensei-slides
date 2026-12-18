@@ -52,7 +52,7 @@ if (FIG / "s04.png").exists(): s.figure_beside(FIG / "s04.png")   # 図：仕組
 # ---------------------------------------------------------------- 5 Step 2: probabilities
 s = deck.slide(T, summary="Each possible next token gets a probability")
 s.heading("Step 2: probabilities")
-s.lead(["Trained on 300 billion tokens", "Tuned to predict the next token"], "{r:A table of likely next tokens}")
+s.lead(["Trained on 300 billion tokens", "Tuned to predict the next token", "Like a rain forecast, but for text"], "{r:A table of likely next tokens}")
 if (FIG / "s05.png").exists(): s.figure_beside(FIG / "s05.png")   # 図：仕組み：模式図：after "The capital of France is", candidate next tok（図は figs/s05.png）
 
 # ---------------------------------------------------------------- 6 Step 3: pick and repeat
@@ -64,7 +64,8 @@ s.flow(["Text so far", "Probabilities for\neach next token", "Pick one,\nwith so
 # ---------------------------------------------------------------- 7 Plausible but fake
 s = deck.slide(T, summary="GPT-3.5 invented 55% of citations, GPT-4 18%")
 s.heading("Plausible but fake")
-s.lead(["Short literature reviews, 2023", "Newer model: fewer, not zero"], "{r:Fluent reference ≠ real reference}")
+s.lead(["Short literature reviews, 2023", "Every citation checked", "Newer model: fewer, not zero"], "{r:Fluent reference ≠ real reference}")
+s.block("Limit:", ["two 2023 models, hard task"])
 if (FIG / "s07.png").exists(): s.figure_beside(FIG / "s07.png", caption="(Walters et al. 2023)")   # 図：比べる：棒グラフ：データ1（図は figs/s07.png）
 
 # ---------------------------------------------------------------- 8 A search that slipped?
@@ -72,7 +73,7 @@ s = deck.slide(T, summary="Asked 3 times, a model gave 3 different wrong dates")
 s.heading("A search that slipped?")
 s.block("Test:", ["Kalai's birthday, to DeepSeek-V3", "told to answer only if known"])
 s.block("Reading:", ["a lookup gives 1 answer"], then="{r:Not a search that slipped}")
-s.compare(("A failed lookup", ["finds a real source", "same answer each time", "wrong in places"]), ("A likely continuation", ["may name a source\nthat never existed", "a new answer each try", "fluent either way"]), size=18)
+s.compare(("A failed lookup", ["finds a real source", "same answer each time", "wrong in places"]), ("A likely continuation", ["may name a source that never existed", "a new answer each try", "fluent either way"]), size=18)
 
 # ---------------------------------------------------------------- 9 Why it guesses
 s = deck.slide(T, summary="Tests reward a 1-in-365 guess over \"I don't know\"")
@@ -92,7 +93,7 @@ if (FIG / "s10.png").exists(): s.figure_beside(FIG / "s10.png")   # 図：仕組
 # ---------------------------------------------------------------- 11 Where to check
 s = deck.slide(T, summary="Check the names, numbers and sources you rely on")
 s.heading("Where to check")
-s.block("Risky:", ["names, dates, numbers,\nsources", "facts you will repeat"])
+s.block("Risky:", ["{r:names, dates, numbers,\nsources}", "facts you will repeat"])
 s.block("Safer:", ["wording, structure, ideas"])
 s.decision([("Only wording or ideas?", "Use it as a draft"), ("Will you rely on a name,\nnumber or source?", "Check it in\nthe original")], "Use it, marked\nunchecked", x=deck.area["fig_x"] - 1.3, y=deck.area["top"], q_w=3.0, out_w=2.2)   # 図の案から scaffold.py が組んだ（言い方を確かめる）
 
@@ -113,7 +114,7 @@ s.flow(["Ask for\nsupporting cases", "Likely tokens:\nnames, courts, years", "A 
 # ---------------------------------------------------------------- 14 Summary
 s = deck.slide(T, summary="Likely next token, not the truth")   # まとめ：結論の一文はこの回の答え
 s.heading("Summary")
-s.recap(kind="前と後", pairs=[("Looks it up", "Guesses tokens"), ("Fluent = true", "Fluent = likely"), ("Cited = real", "Open the source")])   # まとめの形「前と後」（話の型から。合わなければ kind を変える。新しい事実は入れない。references/story.md 3節）
+s.recap(kind="前と後", pairs=[("Looks up answers", "{r:Guesses next tokens}"), ("Fluent = true", "Fluent = likely"), ("Cited = real", "Open the source")])   # まとめの形「前と後」（話の型から。合わなければ kind を変える。新しい事実は入れない。references/story.md 3節）
 
 # ---------------------------------------------------------------- 15 Check questions (1-1 to 1-3)
 s = deck.slide(T)   # summary なし：帯も●も無い枚になる
