@@ -304,7 +304,7 @@ def suffix(work: Path, nxt: str, record: bool = False, now: float | None = None)
     except Exception:
         return ""
     if not pl:
-        return f"（目安：{NAMES[BASE]}が終わると、終わりの時刻の目安が出ます。{TELL}）" if stage == BASE else ""
+        return f"（目安：渡し終えた記録がまだ無いので、{NAMES[BASE]}が終わると、終わりの時刻の目安が出ます（記録は作業フォルダに残り、同じ置き場で次に作るときは最初から出ます）。{TELL}）" if stage == BASE else ""
     if wait:   # 起動の前にユーザーの確認を待つ：時刻ではなく、起動からの長さで
         return f"（目安：起動から、渡せるまで{minutes_text((pl[-1][1] - now) / 60)}。{TELL}）"
     return f"（目安：{times_text(pl, now)}。{TELL}）"

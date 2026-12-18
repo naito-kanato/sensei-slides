@@ -60,7 +60,7 @@ def test_no_records_no_clock(tmp_path):
     w = tmp_path / "_work" / "初めて"
     w.mkdir(parents=True)
     s = eta.suffix(w, "設計の担当1人を起動（`brief.py 設計の担当 _work/初めて`）", now=T0)
-    assert "設計の担当が終わると" in s and "ごろ" not in s
+    assert "設計の担当が終わると" in s and "記録がまだ無い" in s and "次に作るときは最初から" in s and "ごろ" not in s   # 理由と、次からは出ることを添える
     assert eta.start_suffix(tmp_path, "発表") == ""   # 最初の案内にも出さない
 
 
