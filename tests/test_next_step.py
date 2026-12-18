@@ -128,6 +128,11 @@ def test_start_asks_field_and_purpose_in_chat_before_the_buttons(capsys):
         assert "「質問はせず」" in out[:chat]                                  # 質問はせず・既定で なら、どちらも聞かない
         assert "推し量って省かない" in out[button:fam]                         # 詳しさはチャットの答えがあってもボタンで聞く
         assert "聞き手の分野と目的（1の答えのまま）" in out                    # 担当への「ユーザーの答え」に入れる
+        follow = out[out.index("3. 2の答えが来たら"):]                     # 聞き直しはボタンのあと、担当の起動の前
+        assert out.index("① 詳しさ") < out.index("3. 2の答えが来たら") < out.index("次：")
+        assert "1回だけ、3問まで" in follow and "何が変わるか" in follow
+        assert "聞かずに進む" in follow and "推して埋めない" in follow and "「質問はせず」" in follow
+        assert when in follow.split("\n")[0]
 
 
 def test_course_next_asks_field_and_purpose_only_when_the_readme_lacks_it(tmp_path):
