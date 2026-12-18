@@ -1,8 +1,8 @@
 """原稿HTMLで書き出したコメント（<資料名>_コメント.json）を、回答づくりの作業リストにする。
 
     python comments_read.py --find                                   # *_コメント*.json とライブのコメント（コメント/*/comments/live.json）の候補を新しい順に（移さない）
-    python comments_read.py --collect GA                             # 講座ID GA のコメントを、ダウンロードから保存先へまとめて移す
-    （JSON を指定して読むと、ダウンロードフォルダにある同じ講座IDのコメントを全部、その講座の README の保存先へ移してから読む）
+    python comments_read.py --collect <講座フォルダ>                 # その講座のコメントを、ダウンロードから保存先へまとめて移す
+    （JSON を指定して読むと、ダウンロードフォルダにある同じ保存先のコメントを全部、その講座の README の保存先へ移してから読む）
     python comments_read.py "<資料名>_コメント.json" --out <置き場>/comments
     python comments_read.py <json> --deck "<資料名>_スライド.pptx" --out <dir>   # デッキの場所を指定
     python comments_read.py <json> --out <置き場>/comments --all              # 答え済みのコメントも全部出す
@@ -51,7 +51,7 @@ def save_dir_of(data, roots=None):
     h = html_path(data)
     cands = [h] if h and h.is_file() else []
     if not cands and h and h.name:
-        for root in roots or [Path.cwd()]:
+        for root in [Path.cwd()] if roots is None else roots:   # roots=() は探さない
             cands += [q for q in Path(root).rglob(h.name) if "_work" not in q.parts][:3]
     for q in cands:
         s = save_setting(q)
@@ -75,36 +75,45 @@ def _move(q, dest):
 
 def move_course_files(data, p=None):
     """原稿HTMLの「書き出し」はダウンロードフォルダに保存されるので、README で決めた保存先（JSON の save_dir）へ移す。
-    移すのは、読むと決めたコメントと**同じ講座ID**（JSON の course_id、ファイル名の頭の GA など）のコメントだけ。
-    IDのない古い書き出しは、読むと決めた1ファイルだけ移す。別の講座のコメントには触らない。戻り値は p の移動後の場所"""
-    dest = data.get("save_dir") or save_dir_of(data)       # 前の版の書き出しは save_dir を持つ。今はページの隣の README から決める
-    if not dest or not Path(dest).is_dir():
+    移すのは、読むと決めたコメントと**保存先が同じ**（書き出したページの隣の README が同じ保存先を指す）コメントだけ。
+    別の講座のコメントには触らない（ファイル名で見分けないので、講座ごとの印は要らない）。戻り値は p の移動後の場所"""
+    dest = dest_of(data)
+    if not dest:
         return p
-    cid, todo = data.get("course_id") or "", []
-    if cid:
-        for q in sorted([*DL.glob(f"{cid}*_コメント*.json"), *DL.glob(f"{cid}*_comments*.json")], key=lambda q: q.stat().st_mtime):   # 新しいものが最後に上書き
-            try:
-                if json.loads(q.read_text(encoding="utf-8")).get("course_id") == cid:
-                    todo.append(q)
-            except Exception:
-                pass
+    todo = same_dest(dest)
     if p is not None and p.resolve().parent == DL.resolve() and p.resolve() not in [q.resolve() for q in todo]:
         todo.append(p)
     moved = {q.resolve(): _move(q, dest) for q in todo}
     return moved.get(p.resolve(), p) if p is not None else None
 
 
-def collect(cid):
-    """ダウンロードフォルダの、講座ID cid のコメントを全部その講座の保存先へ移す（読まずに片づけるだけ）"""
-    for q in [*DL.glob(f"{cid}*_コメント*.json"), *DL.glob(f"{cid}*_comments*.json")]:
+def dest_of(data, search=True):
+    """書き出しの保存先（前の版の書き出しは save_dir を持つ。今はページの隣の README から決める）。無い・フォルダでなければ空。
+    search=False は、ページが元の場所に無いとき作業フォルダの下を探さない（ダウンロードのファイルを1つずつ見るときに遅くならないように）"""
+    dest = data.get("save_dir") or save_dir_of(data, None if search else ())
+    return str(Path(dest).resolve()) if dest and Path(dest).is_dir() else ""
+
+
+def same_dest(dest):
+    """ダウンロードフォルダのコメントの書き出しのうち、保存先が dest のもの（古い順。新しいものが最後に上書き）"""
+    out = []
+    for q in sorted([*DL.glob("*_コメント*.json"), *DL.glob("*_comments*.json")], key=lambda q: q.stat().st_mtime):
         try:
-            data = json.loads(q.read_text(encoding="utf-8"))
+            if dest_of(json.loads(q.read_text(encoding="utf-8")), search=False) == dest:
+                out.append(q)
         except Exception:
-            continue
-        if data.get("course_id") == cid:
-            move_course_files(data)
-            return
-    print(f"ダウンロードフォルダに講座ID {cid} のコメントはありません")
+            pass
+    return out
+
+
+def collect(folder):
+    """ダウンロードフォルダの、保存先が folder（講座フォルダ）のコメントを全部そこへ移す（読まずに片づけるだけ）"""
+    dest = str(Path(folder).resolve())
+    todo = same_dest(dest) if Path(folder).is_dir() else []
+    for q in todo:
+        _move(q, dest)
+    if not todo:
+        print(f"ダウンロードフォルダに、保存先が {folder} のコメントはありません")
 
 
 def find_recent(n=8):
@@ -183,7 +192,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("json", nargs="?")
     ap.add_argument("--find", action="store_true", help="ダウンロードフォルダの新しいコメントJSONを表示")
-    ap.add_argument("--collect", metavar="ID", help="講座ID（GA など）のコメントを、ダウンロードからその講座の保存先へまとめて移す")
+    ap.add_argument("--collect", metavar="FOLDER", help="講座フォルダ（README で保存先にしたフォルダ）のコメントを、ダウンロードからまとめて移す")
     ap.add_argument("--deck", help="スライドの pptx（省略時は JSON の原稿HTMLの場所から探す）")
     ap.add_argument("--out", help="範囲コメントの切り抜きの出力先（省略時は JSON の隣の <名前>_切り抜き）。指定すると書き出しを <out>/comments.json に写す")
     ap.add_argument("--all", action="store_true", help="答え済みのコメントも出す")

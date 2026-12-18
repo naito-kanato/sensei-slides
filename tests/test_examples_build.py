@@ -46,18 +46,17 @@ def test_course_example_builds_with_questions(built):
     assert [q for q, _ in qs[13]] == ["1-1", "1-2", "1-3"]         # 確認問題のスライドから3問ずつ
     assert [q for q, _ in qs[14]] == ["1-4", "1-5", "1-6"]
     assert qs[15] == [] and qs[16] == []                            # 解答のスライドにはボタンを出さない
-    assert nh.course_id(pptx) == "AI"                               # README の講座ID
     assert nh.save_setting(pptx)[0] == "AI活用講座"                 # README の書き出しの保存先
 
 
-def test_notes_page_has_answer_buttons_and_course_id(built):
+def test_notes_page_has_answer_buttons(built):
     pptx = built / "examples" / "course" / "AI活用講座" / "01_生成AIは何をしているか_スライド.pptx"
     prs = Presentation(pptx)
     items = nh.slide_texts(prs)
     page = nh.build_html("第1回 生成AIは何をしているか", items, [DUMMY_JPG] * len(items), nh.slide_questions(prs),
-                         nh.save_setting(pptx), nh.course_id(pptx))
+                         nh.save_setting(pptx))
     assert page.count('class="qa-btn"') == 6
-    assert 'data-course-id="AI"' in page
+    assert "data-course-id" not in page                             # 講座ごとの ID は使わない（2026-12-18）
     assert page.count("<section id=") == 17
 
 

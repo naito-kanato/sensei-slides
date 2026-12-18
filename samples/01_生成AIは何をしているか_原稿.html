@@ -277,7 +277,7 @@ mark.cm-hl.peek,.cm-rect.peek,.qa-badge.peek{outline:2px solid var(--band);outli
 @media (max-width:900px){section{grid-template-columns:1fr}.img{position:static}.notes p{font-size:15px}main{padding:12px 12px 40vh}header{padding:8px 12px}}
 @media print{header{position:static}nav,.help,.tools,.live-st,.cm-banner,.cm-pop,.cm-peek,.cm-panel,.cm-layer,.qa-btn,.qa-badge,.cm-zoom,.jsctl{display:none}body.panel-open header,body.panel-open main{margin-right:0}mark.cm-hl{background:none;border:none}mark.cm-hl.last::after{content:none}main{padding:0}section{break-inside:avoid;break-after:page;border:none;box-shadow:none;grid-template-columns:1fr;gap:10px}.img{position:static}.img img{max-height:45vh;width:auto;margin:0 auto}body{background:#fff}}
 </style></head>
-<body data-save-name="AI活用講座" data-course-id="AI" data-page-id="e76be5baaba77cc2" data-store="コメント/01_生成AIは何をしているか" data-mode="" data-dl="sensei-slides-comments_01_生成AIは何をしているか_e76be5ba"><header><div class="hrow"><h1 title="押すと、枚の番号と説明をたたむ・開く">第1回 生成AIは何をしているか<span class="sub">原稿（発表者ノート）・全17枚</span></h1>
+<body data-save-name="AI活用講座" data-page-id="2f962c66c1f5eea8" data-store="コメント/01_生成AIは何をしているか" data-mode="" data-dl="sensei-slides-comments_01_生成AIは何をしているか_2f962c66"><header><div class="hrow"><h1 title="押すと、枚の番号と説明をたたむ・開く">第1回 生成AIは何をしているか<span class="sub">原稿（発表者ノート）・全17枚</span></h1>
 <span class="help">← → / j k で移動<span class="hc">、C でコメント</span>、印刷でPDF</span></div>
 <div class="navrow"><div class="navbox"><nav id="snav"><a href="#s1">1</a><a href="#s2">2</a><a href="#s3">3</a><a href="#s4">4</a><a href="#s5">5</a><a href="#s6">6</a><a href="#s7">7</a><a href="#s8">8</a><a href="#s9">9</a><a href="#s10">10</a><a href="#s11">11</a><a href="#s12">12</a><a href="#s13">13</a><a href="#s14">14</a><a href="#s15">15</a><a href="#s16">16</a><a href="#s17">17</a></nav></div><div class="tools">
 <button id="cm-mode" title="コメントモードの切り替え（C キー）">コメント<kbd>C</kbd></button>
@@ -1015,7 +1015,7 @@ function setFS(i){fsI=Math.max(0,Math.min(FS.length-1,i));document.documentEleme
  g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
  g.addEventListener('dblclick',()=>{setLW(0);memSet(LWKEY,'')})}
 function exportData(list){return{format:'zemi-comments',version:1,deck:document.title.replace(/ 原稿$/,''),page_id:PAGE_ID,
-  html:LIVE.path||decodeURIComponent(location.pathname),course_id:document.body.dataset.courseId||'',
+  html:LIVE.path||decodeURIComponent(location.pathname),
   slides:secs.length,exported:new Date().toISOString(),
   comments:[...(list||C)].sort((p,q)=>p.slide-q.slide||p.n-q.n).map(({lost,...c})=>c),
   ...(DEL.size?{deleted:[...DEL]}:{})}}   // deleted：消した印（ライブで、別のタブ・作業フォルダの保存と重ねるときに、消したものを戻さない。AI の道具は読まない）
@@ -1027,9 +1027,9 @@ function asText(list){const d=exportData(list);let s=`# コメント：${d.deck}
     /* コメントへのコメントは、もとのコメントの下に「↳ #3-1」で（どこへのコメントかと、選んだ文も） */
     (c.replies||[]).forEach(r=>{s+=`  ↳ ${keyOf(c,r)} ${L.reply}${r.of?' · '+ofText(r.of,r.on||'ans'):''}${r.quote?' '+L.oq+r.quote+L.cq:''}\n    → ${r.comment.replace(/\n/g,'\n      ')}\n`});});
   return s;}
-/* 書き出すファイル名：README の講座IDを頭に付ける（01_生成AIは何をしているか → AI01_生成AIは何をしているか_コメント.json） */
-function exportName(){const b=fileBase(),id=document.body.dataset.courseId||'';
-  return (id?(/^\d/.test(b)?id+b:id+'_'+b):b)+'_コメント.json'}
+/* 書き出すファイル名：ページの名前のまま（01_生成AIは何をしているか → 01_生成AIは何をしているか_コメント.json）。
+   どの講座のコメントかは、中の html（書き出したページの場所）で AI が見分ける（comments_read.py） */
+function exportName(){return fileBase()+'_コメント.json'}
 function fileBase(){const f=(LIVE.path||decodeURIComponent(location.pathname)).split('/').pop()||'';return f.replace(/_(原稿|script)\.html$/,'').replace(/\.html$/,'')||document.title.replace(/ 原稿$/,'')}
 /* 書き出し（ファイルで書ける形で、File System Access の無いブラウザ・ライブが止まったとき）：保存先は資料フォルダの README
    （00_README.md の「書き出しの保存先」）で決まる。ページには保存先の名前だけを入れ、絶対パスは入れない（原稿のページを人に渡すと、

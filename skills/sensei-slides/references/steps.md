@@ -294,7 +294,7 @@ ERROR 0 を確認したら、最後に発表者ノートを**原稿HTML**（ス�
 python <skill>/scripts/notes_html.py "<資料名>_スライド.pptx"     # → <資料名>_原稿.html（同じフォルダ）
 ```
 
-コメント機能の使い方と、コメントの保存先・講座ID の決まり（README の2行）は `references/answer-deck.md` の「原稿HTMLのコメント機能」。
+コメント機能の使い方と、コメントの保存先の決まり（README の1行）は `references/answer-deck.md` の「原稿HTMLのコメント機能」。
 
 **発表者ノートは「読み上げ原稿」として書く**。
 `<work>/notes.md` に「## スライド番号」ごとに書き、build.py の保存直前に読み込んでノートにする

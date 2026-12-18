@@ -786,7 +786,7 @@ main{position:relative}
       <thead><tr><th>メモの中身</th><th>何に使うか</th></tr></thead>
       <tbody>
         <tr><td>全体の地図</td><td>回ごとの題と、その回で言えるようになること。回を足すと更新されます。</td></tr>
-        <tr><td>講座ID・保存先</td><td>コメントのファイルを講座ごとに片づけるための2行（「質問に答えてもらう」の章）。</td></tr>
+        <tr><td>保存先</td><td>コメントのファイルを講座ごとに片づけるための1行（「質問に答えてもらう」の章）。</td></tr>
         <tr><td>決め事</td><td>記号・図の向き・呼び方。全部の回でそろえるために使います。</td></tr>
         <tr><td>つまずき一覧</td><td>確認問題で取り違えたこと。次の回の冒頭で補い、数回あとに言い換えた問題でもう一度解きます。</td></tr>
       </tbody>
@@ -851,7 +851,7 @@ main{position:relative}
       <thead><tr><th>In the memo</th><th>What it is for</th></tr></thead>
       <tbody>
         <tr><td>Course map</td><td>Each lecture's title and what you can explain after it. Updated when lectures are added.</td></tr>
-        <tr><td>Course ID and save folder</td><td>Two lines for filing comment files by course (see the "Getting answers" chapter).</td></tr>
+        <tr><td>Save folder</td><td>One line for filing comment files by course (see the "Getting answers" chapter).</td></tr>
         <tr><td>Conventions</td><td>Symbols, figure orientation, names. Used to keep all lectures consistent.</td></tr>
         <tr><td>Stumbles</td><td>What you got wrong in the quiz. Covered at the start of the next lecture, and asked again a few lectures later as a reworded question.</td></tr>
       </tbody>
@@ -1291,14 +1291,13 @@ main{position:relative}
 
   <div class="card">
     <h2>書き出したファイルの片づけ</h2>
-    <p class="only-course">講座のメモ（<code>00_README.md</code>）には、次の2行が最初から書いてあります。このおかげで、書き出したファイルは講座ごとに分けて片づけられます。あなたが何かをする必要はありません。</p>
-    <p class="only-zemi">しなくてもよい設定です。スライドと原稿のページがあるフォルダにメモ（<code>00_README.md</code> など）を置き、次の2行を書いておくと、
-      書き出したファイルがそのフォルダへ片づけられます。講座ID は、メモを書いたあとに原稿のページを作り直すと、ファイル名に付きます。</p>
+    <p class="only-course">講座のメモ（<code>00_README.md</code>）には、次の1行が最初から書いてあります。このおかげで、書き出したファイルは講座ごとに分けて片づけられます。あなたが何かをする必要はありません。</p>
+    <p class="only-zemi">しなくてもよい設定です。スライドと原稿のページがあるフォルダにメモ（<code>00_README.md</code> など）を置き、次の1行を書いておくと、
+      書き出したファイルがそのフォルダへ片づけられます。</p>
     <table class="kv">
       <thead><tr><th>書く行</th><th>意味</th></tr></thead>
       <tbody>
         <tr><td><code>- 書き出しの保存先: このフォルダ</code></td><td>AI がコメントを読むときに、書き出したファイルをダウンロードフォルダからこのフォルダへ移します。</td></tr>
-        <tr><td><code>- 講座ID: ST</code></td><td>書き出すファイル名の頭に付く英字（<span class="only-course"><code>ST01_〇〇_コメント.json</code></span><span class="only-zemi"><code>ST_〇〇_コメント.json</code></span>）。<span class="only-course">講座ごとに別の英字にします。</span><span class="only-zemi">名前は「講座ID」ですが、ゼミの資料のフォルダでもこのまま使えます。</span>同じ英字のコメントだけがまとめて移されます。</td></tr>
       </tbody>
     </table>
   </div>
@@ -1360,17 +1359,16 @@ main{position:relative}
 
   <div class="card">
     <h2>Filing exported files</h2>
-    <p class="only-course">The course memo (<code>00_README.md</code>) has the two lines below from the start. Thanks to them, exported files are filed separately for each course. You do not need to do anything.</p>
-    <p class="only-zemi">Optional. Put a memo (such as <code>00_README.md</code>) in the folder that holds the slides and the script page, and write the two lines below in it;
-      exported files are then filed into that folder. The course ID is added to the file name once you rebuild the script page after writing the memo.</p>
+    <p class="only-course">The course memo (<code>00_README.md</code>) has the line below from the start. Thanks to them, exported files are filed separately for each course. You do not need to do anything.</p>
+    <p class="only-zemi">Optional. Put a memo (such as <code>00_README.md</code>) in the folder that holds the slides and the script page, and write the line below in it;
+      exported files are then filed into that folder.</p>
     <table class="kv">
       <thead><tr><th>Line to write</th><th>Meaning</th></tr></thead>
       <tbody>
         <tr><td><code>- 書き出しの保存先: このフォルダ</code></td><td>"Export save folder: this folder". When the AI reads the comments, it moves exported files from your Downloads folder into this folder.</td></tr>
-        <tr><td><code>- 講座ID: ST</code></td><td>"Course ID". Letters added to the start of exported file names (<span class="only-course"><code>ST01_…_comments.json</code></span><span class="only-zemi"><code>ST_…_comments.json</code></span>). <span class="only-course">Use different letters for each course.</span><span class="only-zemi">It is called a course ID, but it works as it is in a seminar folder too.</span> Only comments with the same letters are moved together.</td></tr>
       </tbody>
     </table>
-    <p>Write the two lines as they are, in Japanese.</p>
+    <p>Write the line as it is, in Japanese.</p>
   </div>
 </div>
 </section>

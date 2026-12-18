@@ -201,7 +201,6 @@ def qa_block(qs):
 
 
 SAVE_RE = re.compile(r"書き出し(?:の)?保存先\s*[:：]\s*(.+)")
-CID_RE = re.compile(r"講座\s*ID\s*[:：]\s*([A-Za-z][A-Za-z0-9]*)")
 
 
 def memo_lines(path):
@@ -223,16 +222,6 @@ def save_setting(pptx):
             p = folder if v.startswith("このフォルダ") else (folder / v).resolve()
             return p.name, str(p)
     return None
-
-
-def course_id(pptx):
-    """README の「講座ID: GA」を読む。書き出すコメントのファイル名の頭に付け（GA01_…_コメント.json）、
-    同じIDのコメントだけをまとめて保存先へ移すのに使う。なければ空文字"""
-    for line in memo_lines(pptx):
-        m = CID_RE.search(line)
-        if m:
-            return m.group(1)
-    return ""
 
 
 # 日本語でないデッキの原稿のページの画面の言葉（日本語 → 英語）。日本語以外の言語は英語の画面にする。
@@ -435,7 +424,7 @@ WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "A
             "pk_close": "Close (Esc)", "pk_none": "Not answered yet", "pk_move": "Drag here to move"}
 
 
-def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None, answers=None, page_id="", store="", mode="", dl=""):
+def build_html(deck_title, items, imgs, qs=None, save=None, lang=None, answers=None, page_id="", store="", mode="", dl=""):
     """answers：答えの欄に入れる JSON（answers_add.page_block）。None なら空（answers_add.py があとで書き換える）。
     page_id：ページの印（livelib.page_id。回の作業フォルダの live_id の乱数。ライブのサーバーが、自分のページかを照らす）"""
     n = len(items)
@@ -452,7 +441,7 @@ def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None, a
 <div><div class="meta">スライド {i+1} / {n}</div><div class="notes">{format_notes(notes)}</div>{qa_block(qs[i] if i < len(qs) else [])}</div>
 </section>""")
     fill = {"HTML_LANG": language.lang_code(lang).split('-')[0], "TITLE": html.escape(deck_title), "TITLE_WORD": "原稿" if ja else "Script",
-            "CSS": page_part("style.css"), "SAVE_NAME": html.escape(save_name), "COURSE_ID": html.escape(cid), "PAGE_ID": html.escape(page_id),
+            "CSS": page_part("style.css"), "SAVE_NAME": html.escape(save_name), "PAGE_ID": html.escape(page_id),
             "STORE": html.escape(store), "MODE": html.escape(mode), "DL": html.escape(dl),
             "SUB": f"原稿（発表者ノート）・全{n}枚" if ja else f"Script (speaker notes), {n} slides", "NAV": nav, "SAVE_TITLE": save_title,
             "SECTIONS": "".join(secs), "ANSWERS": answers or EMPTY_ANSWERS,
@@ -594,19 +583,19 @@ def main():
     if len(imgs) != len(items):
         print(f"注意: スライド {len(items)} 枚に対し画像 {len(imgs)} 枚")
     deck_title = prs.core_properties.title or items[0][0] or stem
-    save, cid = save_setting(pptx), course_id(pptx)
+    save = save_setting(pptx)
     lang = language.name_of_code(prs.core_properties.language)   # zemi.Deck が書いた言語の印（無ければ日本語）
     answers = carried_answers(pptx, out, items, deck_title)
     pid = page_mark(pptx, out)
     mode = {"live": "", "file": livelib.FILE_MODE}[a.mode] if a.mode else livelib.page_mode(out)
     store = livelib.store_dir(out).relative_to(out.parent).as_posix()    # 置き場の場所（ページからの相対。ファイルで書ける形が示す）
-    out.write_text(build_html(deck_title, items, imgs, slide_questions(prs), save, cid, lang=lang,
+    out.write_text(build_html(deck_title, items, imgs, slide_questions(prs), save, lang=lang,
                               answers=answers[1] if answers[0] else None, page_id=pid, store=store, mode=mode,
                               dl=livelib.make_dl_base(out.name, pid)), encoding="utf-8")
     if answers[0]:
         print(f"コメントと答え {answers[0]} 件を入れた（前のページと 置き場 {livelib_store(out)} から）")
     if save:
-        print(f"コメントの保存先（README の指定）: {save[1]}" + (f"　講座ID: {cid}" if cid else ""))
+        print(f"コメントの保存先（README の指定）: {save[1]}")
     print(f"saved {out} ({len(items)} slides, {out.stat().st_size // 1024} KB)")
 
 

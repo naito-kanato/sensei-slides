@@ -613,7 +613,7 @@ function setFS(i){fsI=Math.max(0,Math.min(FS.length-1,i));document.documentEleme
  g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
  g.addEventListener('dblclick',()=>{setLW(0);memSet(LWKEY,'')})}
 function exportData(list){return{format:'zemi-comments',version:1,deck:document.title.replace(/ 原稿$/,''),page_id:PAGE_ID,
-  html:LIVE.path||decodeURIComponent(location.pathname),course_id:document.body.dataset.courseId||'',
+  html:LIVE.path||decodeURIComponent(location.pathname),
   slides:secs.length,exported:new Date().toISOString(),
   comments:[...(list||C)].sort((p,q)=>p.slide-q.slide||p.n-q.n).map(({lost,...c})=>c),
   ...(DEL.size?{deleted:[...DEL]}:{})}}   // deleted：消した印（ライブで、別のタブ・作業フォルダの保存と重ねるときに、消したものを戻さない。AI の道具は読まない）
@@ -625,9 +625,9 @@ function asText(list){const d=exportData(list);let s=`# コメント：${d.deck}
     /* コメントへのコメントは、もとのコメントの下に「↳ #3-1」で（どこへのコメントかと、選んだ文も） */
     (c.replies||[]).forEach(r=>{s+=`  ↳ ${keyOf(c,r)} ${L.reply}${r.of?' · '+ofText(r.of,r.on||'ans'):''}${r.quote?' '+L.oq+r.quote+L.cq:''}\n    → ${r.comment.replace(/\n/g,'\n      ')}\n`});});
   return s;}
-/* 書き出すファイル名：README の講座IDを頭に付ける（01_生成AIは何をしているか → AI01_生成AIは何をしているか_コメント.json） */
-function exportName(){const b=fileBase(),id=document.body.dataset.courseId||'';
-  return (id?(/^\d/.test(b)?id+b:id+'_'+b):b)+'_コメント.json'}
+/* 書き出すファイル名：ページの名前のまま（01_生成AIは何をしているか → 01_生成AIは何をしているか_コメント.json）。
+   どの講座のコメントかは、中の html（書き出したページの場所）で AI が見分ける（comments_read.py） */
+function exportName(){return fileBase()+'_コメント.json'}
 function fileBase(){const f=(LIVE.path||decodeURIComponent(location.pathname)).split('/').pop()||'';return f.replace(/_(原稿|script)\.html$/,'').replace(/\.html$/,'')||document.title.replace(/ 原稿$/,'')}
 /* 書き出し（ファイルで書ける形で、File System Access の無いブラウザ・ライブが止まったとき）：保存先は資料フォルダの README
    （00_README.md の「書き出しの保存先」）で決まる。ページには保存先の名前だけを入れ、絶対パスは入れない（原稿のページを人に渡すと、
