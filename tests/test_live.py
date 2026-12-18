@@ -1115,3 +1115,20 @@ def test_card_is_large_and_can_be_moved(tmp_path, size):
     want = {"size": True, "sheet_fixed": True} if size.startswith("375") else \
         {"size": True, "wide": True, "moved": True, "in_screen": True, "ref_kept": True, "back_by_mark": True}
     assert log == want, (log, where)
+
+
+NAV_STEPS = """const on=()=>[...document.querySelectorAll('nav a')].findIndex(a=>a.classList.contains('on')),secs=[...document.querySelectorAll('section')];
+  secs.forEach(s=>s.style.minHeight='900px');   /* 本物の枚の高さ（図の無い試しの枚は低く、2枚が見える形にならない） */
+  const sc=()=>dispatchEvent(new Event('scroll'));   /* 画面なしのブラウザ（CI）ではスクロールの知らせが来ないことがあるので、自分で送る */
+  await sleep(1200);window.scrollTo({top:0,behavior:'instant'});sc();await sleep(500);log.top=on();
+  secs[1].scrollIntoView({block:'start',behavior:'instant'});sc();await sleep(500);log.second=on();
+  log.two_visible=secs.filter(s=>{const r=s.getBoundingClientRect();return Math.min(r.bottom,innerHeight)-Math.max(r.top,0)>r.height/2}).length>=2;"""
+
+
+def test_number_mark_goes_to_the_topmost_visible_slide(tmp_path):
+    """縦に長い画面で2枚が半分以上見えているとき、上の番号の印は一番上の枚に付く（前は、最後に知らせの来た下の枚に付き、2枚目を見ているのに3が光った）"""
+    items = ITEMS + [("T", f"枚{i}", "", "原稿。") for i in range(4, 8)]
+    html = tmp_path / "01_題_原稿.html"
+    html.write_text(nh.build_html(DECK, items, [""] * len(items), page_id="00ff00ff12345679", mode="file"), encoding="utf-8")
+    log = run_tap_page(html, LIST_JS % {"steps": NAV_STEPS}, "1280,1600")
+    assert log == {"top": 0, "second": 1, "two_visible": True}, log

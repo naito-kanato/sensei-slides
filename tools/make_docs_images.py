@@ -122,7 +122,7 @@ def notes_shots(jobs=None):
                     continue
                 url = try_sample.start(kind, lang)
                 shots = []
-                for height in (2800, 1700):     # 上の帯は 1700 の高さで写す（番号の印は画面のまん中あたりのカードに付く。1700 なら3枚目）
+                for height in (2800, 1700):     # 上の帯は 1700 の高さで写す（3枚目へ送って、番号の印を3に付ける）
                     page = b.new_page(viewport={"width": 1360, "height": height}, device_scale_factor=1)
                     page.goto(url)
                     page.evaluate("localStorage.clear()")
@@ -132,6 +132,10 @@ def notes_shots(jobs=None):
                         page.locator("#cm-open").click()
                         page.wait_for_timeout(600)
                     page.mouse.move(0, height - 1)
+                    if height == 1700:   # 上の帯は、切り出す3枚目に番号の印が付いた形で写す（一覧を閉じたあとに送る。帯の中の文字の下までを使い、送った中身は白で消す）
+                        page.evaluate("go(2)")
+                        page.wait_for_timeout(1200)
+                        head_h = int(page.evaluate("Math.ceil(Math.max(...[...document.querySelector('header').children].map(e=>e.getBoundingClientRect().bottom)))")) + 6
                     shots.append(Image.open(io.BytesIO(page.screenshot())).convert("RGB"))
                     page.close()
                 im, top_im = shots
@@ -140,7 +144,9 @@ def notes_shots(jobs=None):
                     print(f"（{name} の3枚目のカードが見つからなかった）")
                     continue
                 (y0, y1), top = cards[2], cards[0][0]
-                head, card = top_im.crop((0, 0, im.width, top - 12)), im.crop((0, y0 - 12, im.width, min(im.height, y1 + 14)))
+                head = Image.new("RGB", (im.width, top - 12), "white")
+                head.paste(top_im.crop((0, 0, im.width, min(head_h, top - 12))), (0, 0))
+                card = im.crop((0, y0 - 12, im.width, min(im.height, y1 + 14)))
                 out = Image.new("RGB", (im.width, head.height + card.height), "white")
                 out.paste(head, (0, 0))
                 out.paste(card, (0, head.height))

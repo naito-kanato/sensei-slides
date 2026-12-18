@@ -2,13 +2,16 @@ const secs=[...document.querySelectorAll('section')],links=[...document.querySel
 let cur=0;
 function mark(i){cur=i;secs.forEach((s,k)=>s.classList.toggle('cur',k===i));links.forEach((a,k)=>a.classList.toggle('on',k===i));
  try{follow(i)}catch(e){}}   // 右のサイドバーも、読んでいる枚へ付いていく（初めの1回は、まだ定義の前）
-function go(i){i=Math.max(0,Math.min(secs.length-1,i));secs[i].scrollIntoView({block:'start'});mark(i);history.replaceState(null,'','#s'+(i+1));}
+let goAt=0;   // 番号で飛んだ直後は、飛んだ先の印のまま（最後の枚は上まで送れず、前の枚が画面の上に残るため）
+function go(i){i=Math.max(0,Math.min(secs.length-1,i));goAt=Date.now();secs[i].scrollIntoView({block:'start'});mark(i);history.replaceState(null,'','#s'+(i+1));}
 const tgt=e=>e.target instanceof Element?e.target:document.body;
 document.addEventListener('keydown',e=>{if(tgt(e).closest('input,textarea,.jsctl')||e.ctrlKey||e.metaKey||e.altKey)return;
  if(['ArrowRight','ArrowDown','j','PageDown',' '].includes(e.key)){e.preventDefault();go(cur+1);}
  if(['ArrowLeft','ArrowUp','k','PageUp'].includes(e.key)){e.preventDefault();go(cur-1);}});
-const io=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting&&en.intersectionRatio>.5)mark(secs.indexOf(en.target));});},{threshold:[.5]});
-secs.forEach(s=>io.observe(s));
+// 印は、半分以上見えている枚のうち一番上の枚に付ける（縦に長い画面で2枚が見えているとき、下の枚に付くことがあった）。スクロールのたびに枚の位置から決める
+function pickCur(){if(Date.now()-goAt<800)return;const H=innerHeight;
+ for(let k=0;k<secs.length;k++){const r=secs[k].getBoundingClientRect();if(Math.min(r.bottom,H)-Math.max(r.top,0)>r.height/2){if(k!==cur)mark(k);return}}}
+addEventListener('scroll',pickCur,{passive:true});addEventListener('resize',pickCur);
 const h=location.hash.match(/^#s(\d+)$/);if(h)go(+h[1]-1);else mark(0);
 
 /* ================= コメント機能 =================
