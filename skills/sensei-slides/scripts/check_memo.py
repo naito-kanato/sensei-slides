@@ -1423,8 +1423,7 @@ def main(argv=None):
     if not bad:
         try:   # 次の手順も続けて出す（設計の担当が next_step を別に呼ぶ1回を省く）
             import next_step
-            _, nxt = next_step.steps_for(memo.parent)
-            print(f"次：{nxt}")
+            print(next_step.next_line(memo.parent, record=True))   # 終わりの目安つき（この担当の終わりの印も付ける。eta.py）
         except Exception:
             pass
     return 1 if bad else 0

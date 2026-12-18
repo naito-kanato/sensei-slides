@@ -430,6 +430,12 @@ def check(pptx: Path, work: Path | None, record: bool = True):
         else:
             res.append(("✔", "出典", "○ の行はすべて資料を特定できる"))
 
+    if work and record and not any(m == "✘" for m, _, _ in res):
+        try:   # 渡した時刻（制作の担当の終わり）を残す。この作業フォルダが、次からの終わりの目安の記録に入る（eta.py）
+            import eta
+            eta.mark(work, "done")
+        except Exception:
+            pass
     return res
 
 

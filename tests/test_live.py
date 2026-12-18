@@ -1078,3 +1078,40 @@ def test_card_words_and_print():
     assert re.search(r"@media print\{[^\n]*\.cm-peek[,{]", nh.page_part("style.css"))
     assert (nh.WORDS_JA["pk_list"], nh.WORDS_JA["pk_none"]) == ("一覧で開く", "まだ答えていません")
     assert all(k in nh.WORDS_EN for k in nh.WORDS_JA if k.startswith("pk_"))
+
+
+# カードの大きさと、つかんで動かす（page.js の PEEK の「つかんで動かす」）。%(sel)s：カードの元の印、%(top)s：カードの上の端の下限（上の欄の下）
+DRAG_STEPS = """const pk=document.getElementById('%(card)s'),card=()=>!pk.hidden,B=()=>pk.getBoundingClientRect(),D=document.documentElement;
+  const mk=()=>document.querySelector('%(sel)s'),PD=(t,type,x,y)=>t.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:y,pointerId:1,isPrimary:true,button:0}));
+  const drag=async(x0,y0,x1,y1)=>{PD(pk.querySelector('.pk-k'),'pointerdown',x0,y0);PD(document,'pointermove',(x0+x1)/2,(y0+y1)/2);PD(document,'pointermove',x1,y1);PD(document,'pointerup',x1,y1);await sleep(100)};
+  await sleep(300);if(%(open)s){document.getElementById('cm-open').click();await sleep(300)}
+  document.getAnimations().forEach(a=>a.finish());await sleep(50);   /* 一覧を閉じる動きを終わらせる（画面なしのブラウザでは進まないことがある） */
+  mk().scrollIntoView({block:'center',behavior:'instant'});await sleep(100);mk().click();await sleep(300);
+  let r=B();const k=pk.querySelector('.pk-k').getBoundingClientRect(),x0=k.left+10,y0=k.top+k.height/2;
+  log.size=r.width<=Math.min(600,innerWidth)+1&&r.height<=innerHeight*.67+1;
+  log.where=[r.left,r.top,r.right,r.bottom,innerWidth,innerHeight,D.clientWidth,pk.className];
+  if(pk.classList.contains('sheet')){await drag(x0,y0,x0,y0-200);const q=B();log.sheet_fixed=card()&&Math.abs(q.top-r.top)<1}
+  else{log.wide=r.width>=560;
+    await drag(x0,y0,x0-200,y0-60);let q=B();log.moved=card()&&Math.abs(q.left-(r.left-200))<2&&q.top<r.top;
+    await drag(x0-190,y0-60,-2000,-2000);q=B();log.in_screen=card()&&q.left>=0&&q.top>=%(top)s&&q.right<=D.clientWidth+1&&q.bottom<=innerHeight+1;
+    await drag(q.left+20,q.top+10,q.left+120,q.top+90);r=B();
+    pk.querySelector('a.rf').click();await sleep(300);q=B();log.ref_kept=card()&&Math.abs(q.left-r.left)<2&&Math.abs(q.top-r.top)<2;
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await sleep(100);
+    mk().click();await sleep(300);q=B();log.back_by_mark=card()&&[...mk().getClientRects()].some(m=>Math.abs(q.top-(m.bottom+8))<3||Math.abs(q.bottom-(m.top-8))<3)}"""
+
+
+@pytest.mark.parametrize("size", ["375,800", "1280,800"])
+def test_card_is_large_and_can_be_moved(tmp_path, size):
+    """カードは幅 600px・高さ画面の2/3まで（広い画面では 560px 以上の幅）。上の欄をつかんでドラッグすると、ウィンドウのように動き、
+    画面の外・上の欄へは出ない。動かしているあいだは閉じない。カードの中の #番号で替わっても動かした位置のまま、別に印から開き直すと印のそばに出る。
+    スマホの幅（下から出るシート）は動かない。paper-live-diagram と同じ動き"""
+    html = tmp_path / "01_題_原稿.html"
+    block = CARD_BLOCK.replace("答えの文です。", "答えの文です。#1-1 も見てください。")
+    html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id="00ff00ff12345678", mode="file", answers=block), encoding="utf-8")
+    steps = DRAG_STEPS % {"card": "cm-peek", "sel": 'mark.cm-hl[data-id="c1"]', "open": "document.body.classList.contains('panel-open')",
+                          "top": "document.querySelector('header').getBoundingClientRect().bottom"}
+    log = run_tap_page(html, LIST_JS % {"steps": steps}, size)
+    where = log.pop("where")   # 落ちたときに見る：カードの位置（左・上・右・下）・画面の幅と高さ・中の幅・カードの class
+    want = {"size": True, "sheet_fixed": True} if size.startswith("375") else \
+        {"size": True, "wide": True, "moved": True, "in_screen": True, "ref_kept": True, "back_by_mark": True}
+    assert log == want, (log, where)

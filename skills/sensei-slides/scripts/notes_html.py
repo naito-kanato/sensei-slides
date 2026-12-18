@@ -375,7 +375,7 @@ WORDS_JA = {"answer": "答え", "unread": "未読", "none": "未回答", "all": 
             "fg_pick": "OK", "fg_allow": "許可する", "fg_cancel": "やめる",
             # 一覧を閉じたまま印を押したときのカード（paper-live-diagram と同じ文）
             "pk_label": "コメントと答え", "pk_list": "一覧で開く", "pk_list_t": "一覧でこのコメントを開きます（直す・コメントを足すは一覧で）",
-            "pk_close": "閉じる（Esc）", "pk_none": "まだ答えていません"}
+            "pk_close": "閉じる（Esc）", "pk_none": "まだ答えていません", "pk_move": "ここをつかんで動かせます"}
 WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "All", "fig": "Figure", "edit": "Edit", "badge": "Feedback",
             "stale": "You edited this comment after it was answered (it is answered again next time)",
             "page": "Answer saved in the page (this browser has no copy of the comment)", "empty": "No matching comments",
@@ -432,7 +432,7 @@ WORDS_EN = {"answer": "Answer", "unread": "New", "none": "Unanswered", "all": "A
             "fg_note": "If you can't find it, create a folder with that name using \"New folder\" in the window and select it. This page writes only one file in that folder.",
             "fg_pick": "OK", "fg_allow": "Allow", "fg_cancel": "Cancel",
             "pk_label": "Comment and answer", "pk_list": "Open in list", "pk_list_t": "Open this comment in the list (edit or add comments there)",
-            "pk_close": "Close (Esc)", "pk_none": "Not answered yet"}
+            "pk_close": "Close (Esc)", "pk_none": "Not answered yet", "pk_move": "Drag here to move"}
 
 
 def build_html(deck_title, items, imgs, qs=None, save=None, cid="", lang=None, answers=None, page_id="", store="", mode="", dl=""):

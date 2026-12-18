@@ -496,10 +496,11 @@ function follow(i){if(!panelOpen()||Date.now()-touched<2500)return;const el=docu
    直す・消す・コメントを足すは一覧で（カードの「一覧で開く」）。開いたら、一覧で選んだときと同じく、そのひと続きの答えを「見た」にする。
    カードはページと一緒に流れる（印のそばにいる）。スマホの幅（600px まで）は、下から出る（印はシートの上に見える所へ送る）。
    閉じる：カードの外をタップ・クリック（押してすぐ離したときだけ。スクロール・長押し・文を選ぶでは閉じない）、Esc、×、同じ印をもう一度。
-   一覧を開く・新しいコメントを書き始めると閉じる。ライブで答えが届くと、中身だけ描き直す（変わったときだけ。スクロールの位置は保つ） */
-const PK={id:null,sub:null,at:0,html:''},PK_SHEET=matchMedia('(max-width:600px)');
+   一覧を開く・新しいコメントを書き始めると閉じる。ライブで答えが届くと、中身だけ描き直す（変わったときだけ。スクロールの位置は保つ）。
+   大きさは、幅 600px・高さ画面の2/3まで（中身が短ければ中身の高さ。印の上にも下にも入らないときは、印を画面の上の方へ送って下に出す）。上の欄（番号・場所の行）をつかむと、ウィンドウのように動かせる（下の「つかんで動かす」） */
+const PK={id:null,sub:null,at:0,html:'',moved:false},PK_SHEET=matchMedia('(max-width:600px)');
 const peekEl=(()=>{const d=document.createElement('div');d.id='cm-peek';d.className='cm-peek';d.hidden=true;d.setAttribute('role','dialog');d.setAttribute('aria-label',L.pk_label);
-  d.innerHTML=`<div class="pk-h"><span class="pk-k"></span><button class="pk-list" type="button" title="${esc(L.pk_list_t)}">${esc(L.pk_list)}</button>`
+  d.innerHTML=`<div class="pk-h" title="${esc(L.pk_move)}"><span class="pk-k"></span><button class="pk-list" type="button" title="${esc(L.pk_list_t)}">${esc(L.pk_list)}</button>`
     +`<button class="pk-x" type="button" title="${esc(L.pk_close)}" aria-label="${esc(L.pk_close)}">×</button></div><div class="pk-b"></div>`;
   document.body.appendChild(d);return d})();
 /* 答えの欄：答えがあれば一覧と同じ中身（いつも開いた形）。無ければ、AI が書いている印か「まだ答えていません」 */
@@ -521,25 +522,29 @@ function peekFill(){if(!PK.id)return;const f=findAny(PK.id);if(!f){closePeek();r
 /* el：押した印（無ければ画面の真ん中に出す）。pt：押した所（文の印が2行にまたがるとき、押した行のそばに出す） */
 function openPeek(id,el,pt){const f=findAny(id);if(!f)return;closePop();
   const rs=el?[...el.getClientRects()]:[],r=el?(pt&&rs.find(q=>pt.x>=q.left-2&&pt.x<=q.right+2&&pt.y>=q.top-2&&pt.y<=q.bottom+2))||rs[0]||el.getBoundingClientRect():null;   // 先に測る（render で印は作り直される）
-  PK.id=f.c.id;PK.sub=f.r?f.r.id:null;PK.at=performance.now();PK.html='';selId=id;touched=Date.now();
+  PK.id=f.c.id;PK.sub=f.r?f.r.id:null;PK.at=performance.now();PK.html='';PK.moved=false;selId=id;touched=Date.now();
   seenThread(f.c);render();placePeek(r,pt)}
 function placePeek(r,pt){const d=peekEl,sh=PK_SHEET.matches;d.hidden=false;d.classList.toggle('sheet',sh);d.classList.toggle('mid',!sh&&!r);d.style.maxHeight='';d.style.left=d.style.top='';
   if(sh){if(r&&r.bottom>innerHeight*.38)nowScroll(()=>scrollBy(0,r.top-innerHeight*.18));return}   // 下から出るシートに印が隠れないよう、印を上の方へ
   if(!r)return;
   const hb=Math.max(0,$('header').getBoundingClientRect().bottom);   // 上の欄（題・ボタン）には重ねない
-  const W=d.offsetWidth,H=d.offsetHeight,below=innerHeight-r.bottom-16,above=r.top-hb-16;let top;
+  const W=d.offsetWidth,H=d.offsetHeight;let below=innerHeight-r.bottom-16,above=r.top-hb-16,top;
+  if(H>below&&H>above){const y0=scrollY;nowScroll(()=>scrollBy(0,r.top-hb-24));const dy=scrollY-y0;   // 上にも下にも入らないときは、印を上の方へ送って、下に高さ（画面の2/3まで）をとる
+    if(dy){r=new DOMRect(r.left,r.top-dy,r.width,r.height);below=innerHeight-r.bottom-16;above=r.top-hb-16}}
   if(H<=below||below>=above){if(H>below)d.style.maxHeight=Math.max(160,below)+'px';top=r.bottom+8}   // 下に入らなければ、広いほうへ（入るだけの高さにして、中を送る）
   else{if(H>above)d.style.maxHeight=above+'px';top=r.top-8-d.offsetHeight}
   const x=pt&&pt.x>=r.left-2&&pt.x<=r.right+2?pt.x:r.left;   // 押した所のそば（押した所が分からなければ印の左端）
-  d.style.left=Math.max(8,Math.min(innerWidth-W-8,x-28))+scrollX+'px';d.style.top=Math.max(hb+8,top)+scrollY+'px'}
+  d.style.left=Math.max(8,Math.min(document.documentElement.clientWidth-W-8,x-28))+scrollX+'px';d.style.top=Math.max(hb+8,top)+scrollY+'px'}
 function closePeek(){if(!PK.id)return;PK.id=PK.sub=null;PK.html='';peekEl.hidden=true;peekEl.querySelector('.pk-b').innerHTML='';
   document.querySelectorAll('.peek').forEach(m=>m.classList.remove('peek'))}
 /* 滑らせずにすぐ動かす（ページは scroll-behavior:smooth。測る前に位置を決めたいとき） */
 function nowScroll(fn){const R=document.documentElement.style;R.scrollBehavior='auto';try{fn()}finally{R.scrollBehavior=''}}
 /* カードの中の #12：そのコメントの印へ移って、そのカードを出す（#12-3 は、カードの中のその追加のコメントへ送る） */
 function peekGo(id){const f=findAny(id);if(!f)return;
+  const keep=PK.moved&&!peekEl.classList.contains('sheet')?peekEl.getBoundingClientRect():null;   // 動かしたカードは、その位置のまま中身だけ替える
   const el=[...document.querySelectorAll(`mark.cm-hl[data-id="${f.c.id}"],.cm-rect[data-id="${f.c.id}"],.qa-badge[data-id="${f.c.id}"]`)].find(x=>!x.closest('#cm-list'));
   if(el)nowScroll(()=>el.scrollIntoView({block:'center'}));openPeek(id,el||null);
+  if(keep&&!peekEl.classList.contains('sheet')){peekEl.classList.remove('mid');peekEl.style.maxHeight='';peekAt(keep.left,keep.top);PK.moved=true}
   const rp=f.r&&peekEl.querySelector(`.rp[data-rid="${f.r.id}"]`);
   if(rp){const box=peekEl.querySelector('.pk-b');box.scrollTop=rp.getBoundingClientRect().top-box.getBoundingClientRect().top+box.scrollTop-6;rp.classList.add('flash');setTimeout(()=>rp.classList.remove('flash'),1600)}}
 peekEl.addEventListener('click',e=>{const t=tgt(e);
@@ -553,7 +558,24 @@ document.addEventListener('pointercancel',()=>{pkT=null},true);
 document.addEventListener('pointerup',e=>{const d=pkT;pkT=null;if(!d||!PK.id||PK.at>d.t)return;
   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>10||performance.now()-d.t>600)return;
   setTimeout(()=>{const s=getSelection();if(s&&!s.isCollapsed&&String(s).trim())return;if(PK.id&&PK.at<d.t)closePeek()},0)},true);
-addEventListener('resize',()=>{if(PK.id&&PK_SHEET.matches!==peekEl.classList.contains('sheet'))closePeek()});
+addEventListener('resize',()=>{if(!PK.id)return;if(PK_SHEET.matches!==peekEl.classList.contains('sheet')){closePeek();return}
+  if(!peekEl.classList.contains('sheet')&&!peekEl.classList.contains('mid')){const r=peekEl.getBoundingClientRect();peekEl.style.left=Math.max(8,Math.min(document.documentElement.clientWidth-r.width-8,r.left))+scrollX+'px'}});
+/* つかんで動かす：上の欄（番号・場所の行）をドラッグすると、ウィンドウのように動く（マウス・タッチ）。画面の外へは出さない。
+   上の欄のボタン（一覧で開く・×）は今までどおり押せる。動かしているあいだは閉じない（押し始めがカードの中なので、外を押したことにならない）。
+   下から出るシート（スマホの幅）は動かさない。別の印を押して開き直すと、その印のそばに出し直す（動かした位置は覚えない：開いた印のそばに出るほうが、どれの答えかが分かる） */
+function peekAt(x,y){   // 右の端は、スクロールバーを除いた幅（clientWidth）で見る（innerWidth だとスクロールバーの下に入る）
+  const d=peekEl,hb=Math.max(0,$('header').getBoundingClientRect().bottom),room=innerHeight-hb-16;
+  if(d.offsetHeight>room)d.style.maxHeight=Math.max(120,room)+'px';   // 画面が低いときは、入る高さにして中を送る
+  const W=d.offsetWidth,H=d.offsetHeight;
+  d.style.left=Math.max(8,Math.min(document.documentElement.clientWidth-W-8,x))+scrollX+'px';d.style.top=Math.max(hb+8,Math.min(innerHeight-H-8,y))+scrollY+'px'}
+let pkD=null;
+peekEl.querySelector('.pk-h').addEventListener('pointerdown',e=>{if(e.button||tgt(e).closest('button')||peekEl.classList.contains('sheet'))return;
+  const d=peekEl,r=d.getBoundingClientRect();d.classList.remove('mid');d.style.maxHeight='';peekAt(r.left,r.top);   // 下に入らず低くしていた高さは、つかんだら元（画面の2/3まで）に戻す
+  const q=d.getBoundingClientRect();pkD={id:e.pointerId,dx:e.clientX-q.left,dy:e.clientY-q.top};d.classList.add('drag');
+  try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
+document.addEventListener('pointermove',e=>{if(!pkD||e.pointerId!==pkD.id)return;peekAt(e.clientX-pkD.dx,e.clientY-pkD.dy);PK.moved=true});
+const pkEnd=e=>{if(!pkD||e.pointerId!==pkD.id)return;pkD=null;peekEl.classList.remove('drag')};
+document.addEventListener('pointerup',pkEnd);document.addEventListener('pointercancel',pkEnd);
 /* （PEEK-END） */
 /* 大きく見る。動かせる図は、大きい図を作り直す（つまみの値は、一覧の図と共有。大きい図でも動かせる） */
 function zoom(el){const z=$('#cm-zoom'),im=z.querySelector('img'),jb=z.querySelector('.jsbig');jb.innerHTML='';jb.style.display='none';im.style.display='';

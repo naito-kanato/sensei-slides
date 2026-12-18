@@ -109,6 +109,41 @@ def test_start_gives_the_main_everything_once(capsys):
     assert "brief.py 設計の担当" in capsys.readouterr().out
 
 
+def test_start_asks_field_and_purpose_in_chat_before_the_buttons(capsys):
+    """着地点（「分かった」とされる水準）は聞き手の専門の分野と、学ぶ（聞く）状況・目的で決まるので、最初にチャットの文で1回聞く
+    （前は専門を任意で勧めるだけで、目的はどこでも聞かず、着地点の「おまかせ」を設計の担当が推測で埋めていた）。
+    ボタンの【質問】はそのあと。依頼文で分かれば聞かない。詳しさのボタンは、チャットの答えがあっても残す（推し量って省かない）。"""
+    for kind, when in (("講座", "最初の回だけ"), ("発表", "新しい発表ごと")):
+        assert next_step.main(["--start", kind]) == 0
+        out = capsys.readouterr().out
+        chat, button, fam = out.index("チャットの文で"), out.index("ボタンの【質問】"), out.index("① 詳しさ")
+        assert chat < button < fam                                           # チャットの問いが先、ボタンがあと
+        line = out[chat:button]
+        assert "専門にしている分野" in line and "何のために" in line and "1つのメッセージ" in line
+        assert "機械工学" in line and "家庭菜園" in line                      # 答えの例は2つ（幅が分かるもの）
+        assert "詳しく書くほど" in line and "一言でもよい" in line         # 背景を詳しく書くほど合わせられる、と添える（一言でも進める）
+        assert "依頼文で分かる所は聞かない" in line and when in line
+        assert "「聞き手の分野と目的」" in line                                # 答えの置き場
+        assert "その言語に訳す" in line                                       # 日本語でない依頼は、問いも例もその言語で
+        assert "「質問はせず」" in out[:chat]                                  # 質問はせず・既定で なら、どちらも聞かない
+        assert "推し量って省かない" in out[button:fam]                         # 詳しさはチャットの答えがあってもボタンで聞く
+        assert "聞き手の分野と目的（1の答えのまま）" in out                    # 担当への「ユーザーの答え」に入れる
+
+
+def test_course_next_asks_field_and_purpose_only_when_the_readme_lacks_it(tmp_path):
+    """講座は最初の回だけ聞いて README に残す。README にあれば次の回では聞かず、無い講座（前の版で作った講座）だけ1回聞く。"""
+    c = tmp_path / "焼き肉講座"
+    c.mkdir()
+    (c / "01_はじめに_スライド.pptx").write_bytes(b"")
+    readme = c / "00_README.md"
+    readme.write_text("# 焼き肉講座\n\n## 学習者とゴール\n\n- 聞き手の分野と目的：<学習者が専門にしている分野>\n\n## 全体の地図\n", encoding="utf-8")
+    nxt = next_step.course_next(c)[1]
+    assert "第2回" in nxt and "チャットの文で1回聞き" in nxt                  # 雛形のまま（<…>）は、無いのと同じ
+    readme.write_text("# 焼き肉講座\n\n## 学習者とゴール\n\n- 聞き手の分野と目的：専門は特になし。週末に家族に焼くので、焼き加減の理由を知りたい\n\n## 全体の地図\n", encoding="utf-8")
+    nxt = next_step.course_next(c)[1]
+    assert "第2回" in nxt and "チャット" not in nxt
+
+
 def test_course_folder_gives_the_lesson_step_when_in_progress(tmp_path, monkeypatch):
     """途中の回があれば、講座フォルダの next_step がその回の次の1手まで出す（メインがもう1回呼ばずに済む）。"""
     monkeypatch.chdir(tmp_path)

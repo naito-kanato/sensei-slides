@@ -452,6 +452,22 @@ def steps_for(work: Path):
     return out, nxt
 
 
+def eta_suffix(work: Path, nxt: str, record: bool = False) -> str:
+    """「次：」の文に足す終わりの目安（担当を起動する・設計に戻すときだけ。eta.py）。目安が出せなくても次の手は出す。
+    record：前の担当が今終わった所で出す行（その担当の最後の検査・メインの --short）。担当の終わりの印を付ける"""
+    try:
+        import eta
+        return eta.suffix(Path(work), nxt, record=record)
+    except Exception:
+        return ""
+
+
+def next_line(work: Path, record: bool = False) -> str:
+    """「次：」の行（終わりの目安つき）。担当の検査（check_memo・check_outline）と next_step --short が出す1か所"""
+    nxt = steps_for(work)[1]
+    return f"次：{nxt}{eta_suffix(work, nxt, record)}"
+
+
 def course_next(course: Path):
     """講座フォルダ：作った回と、次に作る回の作業フォルダ。"""
     made = sorted({p.name[:2] + "_" for p in [*course.glob("[0-9][0-9]_*_スライド.pptx"), *course.glob("[0-9][0-9]_*_slides.pptx")]})   # 回の番号ごとに1つ（題名を変える前の古い版を数えない）
@@ -464,18 +480,26 @@ def course_next(course: Path):
     unfinished = [w for w in works if not any(m.startswith(w.name[-2:] + "_") for m in made)]
     if unfinished:
         w = unfinished[0]
-        return lines, f"{w.name} の途中：{steps_for(root / w.name)[1]}"   # その回の次の1手まで（メインが next_step をもう1回呼ばずに済む）
+        nxt = steps_for(root / w.name)[1]
+        return lines, f"{w.name} の途中：{nxt}{eta_suffix(root / w.name, nxt)}"   # その回の次の1手まで（メインが next_step をもう1回呼ばずに済む）
     n = max(int(m[:2]) for m in made) + 1 if made else 1
     w = f"_work/{course.name}_{n:02d}"
     first = f"設計の担当を起動（`brief.py 設計の担当 {w}`）。数字・筋・事実の確かめまで1人で {w}/memo.md を書く"
-    if made:
-        return lines, f"第{n}回：{first}。設計の前に、前の回のコメント・答え（00_README.md のつまずき一覧）を読む"
     t = readme.read_text(encoding="utf-8")
+    if made:
+        # 聞き手の分野と目的は最初の回だけ聞いて README に残す。その行が無い講座（前の版で作った講座）は、次の回の前に1回だけ聞く
+        ask = "" if re.search(r"^-\s*聞き手の分野と目的\s*[:：]\s*[^<\s]", t, re.M) else (
+            "。その前に、README に「聞き手の分野と目的」が無いので、ユーザーにチャットの文で1回聞き（問いと例は `next_step.py --start 講座` の1）、"
+            "答えを設計の担当の依頼の下に「ユーザーの答え：…」で渡す（設計の担当が README に書き足す）")
+        nxt = f"第{n}回：{first}。設計の前に、前の回のコメント・答え（00_README.md のつまずき一覧）を読む{ask}"
+        return lines, nxt + eta_suffix(course.parent / w, nxt)
     m = re.search(r"全\s*(\d+)\s*回", t)
     total = int(m.group(1)) if m else len(re.findall(r"^\|\s*\d+\s*\|", t, re.M))
     if total == 1:   # 全1回の講座：地図は見せずに進む（1回分の題とゴールは、ヒアリングの答えでもう決まっている）
-        return lines, f"第1回：{first}（全1回の講座なので、地図はユーザーに見せずに進む）"
-    return lines, f"第1回：ユーザーが 00_README.md の地図に OK を出したら、{first}"
+        nxt = f"第1回：{first}（全1回の講座なので、地図はユーザーに見せずに進む）"
+    else:
+        nxt = f"第1回：ユーザーが 00_README.md の地図に OK を出したら、{first}"
+    return lines, nxt + eta_suffix(course.parent / w, nxt)
 
 
 def overview(top: Path):
@@ -505,23 +529,34 @@ def tool_lines() -> list:
     return [f"- {tool}：" + "／".join(f"{r[0]}＝{r[j]}" for r in body) for j, tool in enumerate(head[2:], start=2)]
 
 
+# 最初にチャットの文で聞く問い（ボタンにしない）。説明の着地点（「分かった」とされる水準）は、聞き手の専門の分野と、学ぶ（聞く）状況・目的で決まる。
+# 同じ分野の聞き手に同じ分野の話なら AI は相場を知っているが、分野がずれる・仕事の文脈がある・一般の聞き手で目的が決めるときは、聞かないと分からない
+# （前は専門を任意で勧めるだけで、目的はどこでも聞かず、着地点の「おまかせ」を設計の担当が推測で埋めていた）。答えは設定の「聞き手の分野と目的」
+START_CHAT = ("聞き手（{who}）が専門にしている分野（ざっくりでよい）と、どういう状況で何のために{verb}のかを、1つのメッセージで聞く。"
+              "「一言でもよいが、背景（どんな仕事・研究か、何に使うか、どこでつまずいてきたか）を詳しく書くほど、説明の深さと言い換えをその人に合わせられる」と一言添え、答えの例を2つ添えて返しやすくする：例「機械工学。工場で設備の保守をしていて、新しく入るセンサーの仕組みを、後輩に説明できるようになりたい」"
+              "／例「専門は特になし（高校の理科まで）。趣味の家庭菜園で、肥料がどう効くのかを知りたい」（日本語でなければ、問いも例もその言語に訳す）。"
+              "依頼文で分かる所は聞かない（分野も状況・目的も分かれば、1を飛ばして2へ）。答えはユーザーの言葉のまま、設定の「聞き手の分野と目的」に。")
+START_CHAT_KIND = {
+    "講座": ("学ぶ本人", "学ぶ", "講座は最初の回だけ聞く（地図の担当が README の「聞き手の分野と目的」に書き、次の回からは聞かない）。テーマが依頼文に無ければ、同じ文で先に聞く"),
+    "発表": ("発表を聞く人", "聞く", "発表は新しい発表ごとに聞く"),
+}
 START_ASK = {
     "講座": ("① 詳しさ（必須）：初学者／多少知っている／かなり知っている（ボタンに段の像を一言：高校までと日常の知識／分野の入門の授業まで／その分野が専門）（問いに「学習者が自分でない（後輩・受講者など）ときは、その他にどんな人かを書く」と添える）"
             "　② 回数：3回／5回／おまかせ　③ 資料：テーマだけ／手元の PDF を土台に／あとで決める。"
-            "答えのあとに、学習者のプロフィール（専門・研究テーマ）を一言で勧める（任意）。受講者が本人だけでない・手元の資料を橋渡しに使うときだけ `guide.py course 1`"),
-    "発表": ("① 詳しさ（必須）：初学者／多少知っている／かなり知っている（ボタンに段の像を一言：高校までと日常の知識／分野の入門の授業まで／その分野が専門）。依頼文に聞き手の説明があれば聞かずにそれを渡す　② 発表時間：15分／30分／決まっていない　③ 構成案：見せる（おすすめ）／任せる。"
+            "受講者が本人だけでない・手元の資料を橋渡しに使うときだけ `guide.py course 1`"),
+    "発表": ("① 詳しさ（必須）：初学者／多少知っている／かなり知っている（ボタンに段の像を一言：高校までと日常の知識／分野の入門の授業まで／その分野が専門）　② 発表時間：15分／30分／決まっていない　③ 構成案：見せる（おすすめ）／任せる。"
             "資料は、フォルダの一番上を `materials.py --scan <フォルダ>` で見て、同じ質問の中で使うかを確かめる。細部は `guide.py steps 0`"),
 }
 START_NEXT = {
     "講座": ("答えがそろったら（聞かない回はすぐ）、地図の担当を【別のエージェント】で起動：依頼は「`python <skill>/scripts/brief.py 地図の担当 <講座名>` を走らせ、出た依頼のとおりに進める」の1行と、"
-            "その下の「ユーザーの答え：…」（テーマ・詳しさ・回数・資料・ゴール。講座名は講座フォルダの名前になる）。"),
+            "その下の「ユーザーの答え：…」（テーマ・聞き手の分野と目的（1の答えのまま）・詳しさ・回数・資料・ゴール。講座名は講座フォルダの名前になる）。"),
     "発表": ("答えがそろったら（聞かない回はすぐ）、設計の担当を【別のエージェント】で起動：依頼は「`python <skill>/scripts/brief.py 設計の担当 _work/<資料名>` を走らせ、出た依頼のとおりに進める」の1行と、"
-            "その下の「ユーザーの答え：…」（詳しさ（段か聞き手の説明）・発表時間・構成案・資料の場所）。"),
+            "その下の「ユーザーの答え：…」（聞き手の分野と目的（1の答えのまま）・詳しさ（段か聞き手の説明）・発表時間・構成案・資料の場所）。"),
 }
 
 
 def start_text(kind: str, sets: dict) -> str:
-    """メインが最初に1回だけ走らせる：道具の読み替え・環境・最初の【質問】・設定の一覧・次の1手（guide.py agents・course 1・slide_profile を別に呼ばない）。"""
+    """メインが最初に1回だけ走らせる：道具の読み替え・環境・最初に聞くこと（チャットの問い → ボタンの【質問】）・設定の一覧・次の1手（guide.py agents・course 1・slide_profile を別に呼ばない）。"""
     import io
     from contextlib import redirect_stdout
     import slide_profile
@@ -538,7 +573,11 @@ def start_text(kind: str, sets: dict) -> str:
         out += ["", "環境：" + ("そろっている" if not bad else "足りない所がある（`check_env.py` の表を見せ、`guide.py steps 0` のとおりに）")] + bad
     except Exception:
         pass
-    out += ["", "最初の【質問】（ボタンで1回・3問・各3択。依頼文で分かる問いは省く。依頼に「質問はせず」「既定で」とあれば聞かない。言語は聞かない：依頼文の言語）：",
+    who, verb, when = START_CHAT_KIND[kind]
+    out += ["", "最初に聞く（1→2の順。依頼に「質問はせず」「既定で」とあれば、どちらも聞かずに既定で進める。言語は聞かない：依頼文の言語）：",
+            "1. チャットの文で（ボタンにしない）：" + START_CHAT.format(who=who, verb=verb) + when + "。聞いたら応答を終えて答えを待つ",
+            "2. 1の答えが来たら、同じ応答でボタンの【質問】（1回・3問・各3択。依頼文で分かる問いは省く。"
+            "①詳しさは、1の答えから推し量って省かない：省くのは、依頼文に詳しさ（段か、聞き手がどこまで習ったか）がはっきり書いてあるときだけ）：",
             START_ASK[kind], "",
             "設定の一覧（ユーザーへの文に、そのまま貼る。答えで値が変わったら `slide_profile.py --table"
             + (" --kind 講座" if kind == "講座" else "") + " --set 項目=値` で出し直す）：",
@@ -546,6 +585,13 @@ def start_text(kind: str, sets: dict) -> str:
             slide_profile.options_table(None, sets, "講座" if kind == "講座" else "ゼミ"), "",
             "次：" + START_NEXT[kind] + "起動と同じ応答の文に設定の一覧を貼り「この設定で進めます。変えたい所があれば言ってください」と添え、"
             "様子を見ずに担当を待つ（知らせが届く道具は応答を一言で終えて知らせを、届かない道具は同じ応答で長めの待ちを1回。sleep・ls・next_step で様子を見ない）。担当の返答の最後の「次：」の行のとおりに、次の担当を起動する"]
+    try:   # 終わりの目安（同じ _work/ の直近の記録があるときだけ。eta.py）
+        import eta
+        e = eta.start_suffix(Path.cwd(), kind)
+        if e:
+            out.append(e)
+    except Exception:
+        pass
     return "\n".join(out)
 
 
@@ -573,7 +619,6 @@ def main(argv=None):
         return 0
     short = "--short" in argv
     if any((p / f).exists() for f in ("outline.md", "memo.md", "answers.md", "build.py")) or p.parent.name == "_work" or p.name == "質問回答":
-        steps, nxt = steps_for(p)
         if short:   # メイン用：止める理由と次の1手だけ（メインは担当が戻るたびに走らせるので、会話を太らせない）
             try:
                 import budget
@@ -585,8 +630,9 @@ def main(argv=None):
             for line in [solo, web, (t if t and t.startswith("△") else None)]:
                 if line:
                     print(line)
-            print(f"次：{nxt}")
+            print(next_line(p, record=True))
             return 0
+        steps, nxt = steps_for(p)
         print(f"作業フォルダ：{p.name}")
         try:
             import budget
@@ -612,7 +658,14 @@ def main(argv=None):
                 print(t + (f"。上限を超えた：続ける前にユーザーに【質問】で聞く。続けるなら {hint}" if t.startswith("△") else ""))
         except Exception:
             pass
-        print(f"\n次：{nxt}")
+        try:
+            import eta
+            e = eta.status_line(p.resolve())   # 担当が動いている途中の目安（「まだかな」に答えるとき）
+            if e:
+                print(e)
+        except Exception:
+            pass
+        print(f"\n次：{nxt}{eta_suffix(p, nxt)}")
         return 0
     items = overview(p)
     print("\n".join(items) if items else "作業フォルダも講座フォルダもまだ無い。\n\n次：手順0（聞き手と設定の一覧）から。SKILL.md の「まず決める：発表か講座か」")

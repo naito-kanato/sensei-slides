@@ -597,7 +597,7 @@ def main(argv=None):
     if not bad:
         try:   # 次の手順も続けて出す（設計の担当が返答の最後の行に写す。メインが next_step を別に呼ばずに済む）
             import next_step
-            print(f"次：{next_step.steps_for(p.parent)[1]}")
+            print(next_step.next_line(p.parent, record=True))   # 終わりの目安つき（この担当の終わりの印も付ける。eta.py）
         except Exception:
             pass
     return 1 if bad else 0
