@@ -135,8 +135,8 @@ def test_folder_counts_as_soon_as_it_is_handed_over(tmp_path):
     w = root / "回"
     log(w, launch(T0, "設計の担当"), mark(T0 + 10 * M, "end"), launch(T0 + 11 * M, "制作の担当"))
     assert eta.history(root / "次") == []
-    eta.mark(w, "done")
-    eta.mark(w, "done")
+    eta.mark(w, "done", ts=T0 + 30 * M)   # 時刻を渡す（今の時計に頼ると、T0 より前に走る CI で落ちる）
+    eta.mark(w, "done", ts=T0 + 40 * M)
     assert sum(r.get("eta") == "done" for r in eta.read_rows(w / "budget_log.jsonl")) == 1
     assert len(eta.history(root / "次")) == 1
 
