@@ -2,6 +2,7 @@
 
     python answers_add.py <置き場>                       # 下書きを確かめて answers.json に足し、原稿HTMLに入れる
     python answers_add.py <置き場> --replace             # 前に答えたコメントの答えを書きかえる
+    python answers_add.py <置き場> --wait 570            # ライブ：入れたら、そのまま live_wait.py で次を待つ（入れると待つを1回の呼び出しに。✘ なら待たない）
     python answers_add.py <置き場> --html "<…_原稿.html>"   # 原稿HTMLの場所を指定（ふだんは置き場の場所・コメントの書き出しから分かる）
     python answers_add.py <置き場> --fig "#3" ans/x.png --alt "図が何を示すかの1文"
                                                                     # あとから図を足す：前に入れた答えの文はそのままで、図だけを付ける
@@ -476,7 +477,19 @@ def main(argv=None):
     ap.add_argument("--html", help="原稿HTML（省略時はコメントの書き出しから）")
     ap.add_argument("--fig", nargs=2, metavar=("番号", "図"), help="あとから図を足す：前に入れた答え（#3）に図（ans/x.png）を付ける")
     ap.add_argument("--alt", help="--fig の図が何を示すかの1文（前の図の alt のままなら省く）")
+    ap.add_argument("--wait", type=float, metavar="秒",
+                    help="ライブ：入れたら、そのまま live_wait.py --timeout 秒 で次を待つ（0 は来るまで）。✘ のときは待たない")
     a = ap.parse_args(argv)
+    r = run(a)
+    if r != 0 or a.wait is None:
+        return r
+    print("\n— 続けて次を待つ（live_wait.py）—")
+    sys.stdout.flush()
+    import live_wait
+    return live_wait.main([str(a.work), "--timeout", f"{a.wait:g}"])
+
+
+def run(a) -> int:
     work = livelib.qa_work(a.work)
     try:
         data = load_comments(work)

@@ -11,7 +11,7 @@
     知らせが来ない道具：--timeout を付けて前景で走らせる。「まだ来ていません」と出たら、同じ命令をもう一度
         （1回の待ちは、道具のコマンドの時間制限より短くする）
 読むのは W/comments/live.json。来たら comments_read.py で読み（W/comments/comments.json に写り、答え済みは省く）、
-出力は comments_read.py と同じ。答えを入れたら（answers_add.py）、もう一度これを走らせて次を待つ。
+出力は comments_read.py と同じ。答えを入れたら、もう一度これを走らせて次を待つ（answers_add.py --wait <秒> なら、入れると待つが1回の呼び出しで済む）。
 コメントへのコメント（追加のコメント #3-1）も、まだ答えていなければ1件として拾う（答えのキーは "#3-1"）。
 始めに、このページの「書き出し」（ダウンロードフォルダ・ページの隣・README の保存先の *_コメント.json）に、
 まだ答えていないコメントがあれば、そちらを先に出す（前の形のページや Firefox・Safari で書き出した分。--no-export で見ない）。
@@ -211,9 +211,8 @@ def main(argv=None):
     print(f"ライブ：まだ答えていないコメント {len(left)} 件（{'・'.join(k for k, _, _ in left)}）\n")
     sys.stdout.flush()
     r = subprocess.run([sys.executable, str(HERE / "comments_read.py"), str(lp), "--out", str(work / "comments"), "--no-move"])
-    print(f"\n答え方：{work.as_posix()}/answers_add.json に下書き → answers_add.py（すぐページに出る）。"
+    print(f"\n答え方：{work.as_posix()}/answers_add.json に下書き → answers_add.py --wait <秒>（すぐページに出て、そのまま次を待つ）。"
           "図をあとから付けるなら answers_add.py --fig 番号 ans/名前.png --alt …")
-    print("入れたら、もう一度 live_wait.py を走らせて、次を待つ")
     return r.returncode
 
 

@@ -1132,3 +1132,49 @@ def test_number_mark_goes_to_the_topmost_visible_slide(tmp_path):
     html.write_text(nh.build_html(DECK, items, [""] * len(items), page_id="00ff00ff12345679", mode="file"), encoding="utf-8")
     log = run_tap_page(html, LIST_JS % {"steps": NAV_STEPS}, "1280,1600")
     assert log == {"top": 0, "second": 1, "two_visible": True}, log
+
+
+def test_answers_add_can_wait_for_the_next_in_the_same_call(tmp_path, capfd, monkeypatch):
+    """ライブの1件は3回の呼び出しで回す（下書きと図を書く → 図を見る → 入れて待つ）。--wait は入れたらそのまま live_wait.py で次を待つ。
+    ✘ のときは何も入れず、待たない（下書きを直す番）。呼ぶたびに会話を読み直すので、回数がそのまま使用量になる"""
+    w, html = setup(tmp_path, [comment(1)])
+    livelib.write_atomic(livelib.live_path(w), json.dumps(export(html, [comment(1), comment(2, text="二つ目の問い")]), ensure_ascii=False))
+    monkeypatch.setattr(lw, "alive", lambda port, work: True)
+    (w / aa.DRAFT).write_text(json.dumps({"#9": "番号が無い"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w), "--wait", "5"]) == 1
+    out = capfd.readouterr().out
+    assert "✘" in out and "次を待つ" not in out and "二つ目の問い" not in out
+    (w / aa.DRAFT).write_text(json.dumps({"#1": "答え。"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w), "--wait", "5"]) == 0
+    out = capfd.readouterr().out
+    assert "取りこんだ：1 件（#1）" in out and "まだ答えていないコメント 1 件（#2）" in out and "二つ目の問い" in out
+    assert out.index("取りこんだ") < out.index("二つ目の問い")
+    assert "answers_add.py --wait" in out                                       # 次の答え方も、入れて待つ形で出る
+    # 全部答えたら、待って時間切れ（失敗ではない）
+    (w / aa.DRAFT).write_text(json.dumps({"#2": "二つ目の答え。"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w), "--wait", "1"]) == 0
+    assert capfd.readouterr().out.splitlines()[-1].startswith("まだ来ていません")
+
+
+def test_comments_show_the_whole_script_of_their_slide(tmp_path, capfd):
+    """まだ答えていない枚は、その枚の原稿の全文を出す（担当が答える前に原稿を読みに行く呼び出しを省く）。--all では出さない"""
+    from pptx import Presentation
+    w, html = setup(tmp_path, [comment(1)])
+    prs = Presentation()
+    for _title, _h, _b, notes in ITEMS:
+        sl = prs.slides.add_slide(prs.slide_layouts[6])
+        sl.notes_slide.notes_text_frame.text = notes
+    prs.save(str(html.with_name("01_題_スライド.pptx")))
+    livelib.write_atomic(livelib.live_path(w), json.dumps(export(html, [comment(1)]), ensure_ascii=False))
+    assert lw.main([str(w), "--no-server", "--timeout", "5"]) == 0
+    out = capfd.readouterr().out
+    assert "この枚の原稿：一文目です。 / 二文目です。" in out and "表紙の原稿" not in out
+    import comments_read
+    import sys as _sys
+    _argv = _sys.argv
+    try:
+        _sys.argv = ["comments_read.py", str(livelib.live_path(w)), "--out", str(w / "comments"), "--all", "--no-move"]
+        comments_read.main()
+    finally:
+        _sys.argv = _argv
+    assert "この枚の原稿" not in capfd.readouterr().out

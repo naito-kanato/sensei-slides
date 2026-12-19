@@ -18,6 +18,7 @@
 - スライドの範囲へのコメントは、PDF からその範囲を少し広めに切り抜き、囲んだ範囲に赤枠を描いて
   <out>/c<番号>_s<スライド>.png に保存する（Read で見て、どこを指しているか確かめる）
 - 文章へのコメントは、選んだ部分を【】で示し、前後の文脈つきで出す
+- 枚ごとに「この枚の原稿：」で、その枚の原稿（読み上げ）の全文も出す（答える前に原稿を読みに行かずに済む。--all では出さない）
 - コメントへのコメント（追加のコメント。書き出しの replies）は、もとのコメントの下に「↳ 追加 #3-1【未回答】」と出す。
   答えの文・コメントの文を選んだものは選んだ文を、答えの図を囲んだものは、その答えの図（answers.json の fig）の切り抜き
   <out>/c<番号>-<追加の番号>_ans.png を出す。もとのコメントに答え済みなら、その前の答えも全文で出す（何が伝わらなかったかを見るため）
@@ -280,8 +281,10 @@ def main():
     for c in sorted(cm, key=lambda c: (c["slide"], c["n"])):
         s = c["slide"]
         if s != last:
-            title, heading, band, _ = info.get(s, ("", "", "", ""))
+            title, heading, band, notes = info.get(s, ("", "", "", ""))
             print(f"\n## スライド {s}　●{heading or title}" + (f"　［青帯］{band}" if band else ""))
+            if notes and not a.all:   # まだ答えていない枚の原稿（読み上げ）の全文：担当が答える前に原稿を読みに行く呼び出しを省く
+                print("この枚の原稿：" + notes.replace("\n", " / "))
             last = s
         by = ("【AI の事前のコメント・根の問い】" if c.get("root") else "【AI の事前のコメント】") if answers_add_is_ai(c) else ""
         if c["kind"] == "answer":
