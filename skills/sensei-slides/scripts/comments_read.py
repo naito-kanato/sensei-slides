@@ -311,7 +311,7 @@ def main():
                 print(f"  資料のメモ：「{c['source']}」（資料のその所を読み、資料の言葉で答える。最後の行に ※出典：資料の場所）")
             else:
                 print(f"  穴のメモ：「{c.get('hole', '')}」｜補う前提：{c.get('gap', '')}"
-                      + (f"｜根：{c['rid']}（根の芯の言葉で答え、根の問い {rootn.get(c['rid'], '')} の答えを番号で指す）" if c.get("rid") else "｜根：なし"))
+                      + (f"｜根：{c['rid']}（根の芯の言葉で答え、根の問い {rootn.get(c['rid'], '')} の答えの要点をこの答えの中で言い直す）" if c.get("rid") else "｜根：なし"))
         reps = [r for r in c.get("replies") or [] if isinstance(r, dict)]
         if c.get("id") in answers:
             print("  ※答えたあとでコメントを直した（answers_add.py --replace で答え直す）"
