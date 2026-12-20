@@ -380,7 +380,8 @@ function ansIn(a,k){const body=a.text.split('\n').filter(l=>l.trim()).map(ansLin
   const jn=jsName(a),only=!!jn&&!a.img,def=jn&&PF._reg[jn];
   const im=a.img||only?`<span class="ans-shot${jn?' jsw':''}" data-k="${k}"><img class="ans-fig" src="${a.img||BLANK}" alt="${esc(a.alt||'')}"${a.img&&a.w?` width="${a.w}" height="${a.h}"`:''}${jn?` data-js="${esc(jn)}"`:''}${only?' data-only="1"':''} draggable="false"><span class="cm-layer"></span></span>`:'';
   const fig=jn?`<div class="jsbox" style="--ar:${(def.w/def.h).toFixed(3)}">${im}${only?`<span class="figwait">${esc(L.js_wait)}</span>`:''}</div>`:im;
-  return body+fig}
+  const later=a.figlater&&!a.img&&!jn?`<span class="figwait">${esc(L.fig_later)}</span>`:'';
+  return body+fig+later}
 /* 答えの図を囲んだ追加のコメント：囲んだ範囲の切り抜きを小さく見せる */
 function rgnHtml(r){if(!r.rect||r.on!=='fig')return '';const f=byKey(r.of),a=f&&ansOf(f.r||f.c);const [x,y,w,h]=r.rect;
   /* 動かせる図を囲んだものは、囲んだときの絵（snap）から切り抜く */

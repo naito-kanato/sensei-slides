@@ -1178,3 +1178,37 @@ def test_comments_show_the_whole_script_of_their_slide(tmp_path, capfd):
     finally:
         _sys.argv = _argv
     assert "この枚の原稿" not in capfd.readouterr().out
+
+
+def test_text_first_then_the_figure_with_a_notice(tmp_path, capsys):
+    """ライブは文を先に出し、図はあとから足す（読む人は文をすぐ読める）。--fig-later の答えには印が付き、ページに「図はこのあと足します」と出る。
+    --fig で図を足すと印が外れ、答えの時刻が変わって未読に戻る"""
+    w, html = setup(tmp_path, [comment(1), comment(2)])
+    (w / aa.DRAFT).write_text(json.dumps({"#1": "先に文。", "#2": "図の無い答え。"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w), "--fig-later"]) == 0
+    out = capsys.readouterr().out
+    assert "図を待っている答え：#1・#2" in out
+    a = aa.load_answers(w)
+    assert a["c1"]["figlater"] is True and a["c1"]["text"] == "先に文。"
+    rows = {r["id"]: r for r in aa.page_rows(w, a)}
+    assert rows["c1"]["figlater"] is True and "img" not in rows["c1"]                 # ページ（ライブのサーバーも page_rows）に印が渡る
+    assert aa.read_page_answers(html)["c1"]["figlater"] is True
+    at0 = a["c1"]["at"]
+    (w / "ans").mkdir()
+    Image.new("RGB", (300, 100), "white").save(w / "ans" / "g.png")
+    time.sleep(1.1)
+    assert aa.main([str(w), "--fig", "#1", "g", "--alt", "左右の管"]) == 0
+    out = capsys.readouterr().out
+    a = aa.load_answers(w)
+    assert "figlater" not in a["c1"] and a["c1"]["fig"] == "ans/g.png" and a["c1"]["at"] != at0
+    assert "図を待っている答え：#2" in out                                             # まだ足していない答えは言い続ける
+    # 図を付けずに入れ直せば、印は外れる
+    (w / aa.DRAFT).write_text(json.dumps({"#2": "図は要らなかった。"}, ensure_ascii=False), encoding="utf-8")
+    assert aa.main([str(w), "--replace"]) == 0
+    assert "figlater" not in aa.load_answers(w)["c2"] and "図を待っている" not in capsys.readouterr().out
+
+
+def test_page_shows_the_figure_later_notice():
+    js = (SKILL / "assets" / "notes_page" / "page.js").read_text(encoding="utf-8")
+    assert "a.figlater&&!a.img" in js and "L.fig_later" in js
+    assert nh.WORDS_JA["fig_later"] and nh.WORDS_EN["fig_later"]

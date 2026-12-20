@@ -3,6 +3,7 @@
     python answers_add.py <置き場>                       # 下書きを確かめて answers.json に足し、原稿HTMLに入れる
     python answers_add.py <置き場> --replace             # 前に答えたコメントの答えを書きかえる
     python answers_add.py <置き場> --wait 570            # ライブ：入れたら、そのまま live_wait.py で次を待つ（入れると待つを1回の呼び出しに。✘ なら待たない）
+    python answers_add.py <置き場> --fig-later           # ライブ：文を先に入れ、図はこのあと --fig で足す（ページに「図はこのあと足します」と出る）
     python answers_add.py <置き場> --html "<…_原稿.html>"   # 原稿HTMLの場所を指定（ふだんは置き場の場所・コメントの書き出しから分かる）
     python answers_add.py <置き場> --fig "#3" ans/x.png --alt "図が何を示すかの1文"
                                                                     # あとから図を足す：前に入れた答えの文はそのままで、図だけを付ける
@@ -211,7 +212,7 @@ def page_rows(work: Path | None, answers: dict, fig_src=data_url) -> list:
     ふだんは data URL（ページに埋めこむ）。ライブのサーバーは番地（/live/ans/…）にする"""
     rows = []
     for a in sorted(answers.values(), key=sort_key):
-        r = {k: a[k] for k in (*KEEP, *RKEEP, "text", "alt", "at", "js") if k in a}
+        r = {k: a[k] for k in (*KEEP, *RKEEP, "text", "alt", "at", "js", "figlater") if k in a}
         if a.get("img"):   # 前のページから引き継いだ答え（図はもう data URL）
             r.update({k: a[k] for k in ("img", "w", "h") if k in a})
         elif a.get("fig") and work is not None:
@@ -434,6 +435,11 @@ def js_issues(key: str, js: str, fig: str, work: Path, later: bool):
     return errs, warns
 
 
+def fig_waiting(answers: dict) -> list:
+    """--fig-later で文だけ先に入れ、まだ図を足していない答えの番号"""
+    return [label(a) for a in sorted(answers.values(), key=sort_key) if a.get("figlater")]
+
+
 def unchecked_js(answers: dict) -> list:
     """まだ jsfig_check.py で確かめていない動かせる図（js はあるが、止まった図 fig が無い答え）→ [(番号, js)]"""
     return [(label(a), a["js"]) for a in sorted(answers.values(), key=sort_key) if a.get("js") and not a.get("fig")]
@@ -461,7 +467,7 @@ def add_fig(key: str, fig: str, alt: str | None, answers: dict, work: Path):
     if has_js:
         je, warns = js_issues(key, js, png if has_png else "", work, later=True)
         errs += je
-    row = {**{x: y for x, y in old.items() if x not in ("img", "w", "h", "fig", "js", "jsrc")},
+    row = {**{x: y for x, y in old.items() if x not in ("img", "w", "h", "fig", "js", "jsrc", "figlater")},
            "fig": png if has_png else "", "alt": alt, "at": datetime.now().isoformat(timespec="seconds")}
     if has_js:
         row["js"] = js
@@ -477,6 +483,8 @@ def main(argv=None):
     ap.add_argument("--html", help="原稿HTML（省略時はコメントの書き出しから）")
     ap.add_argument("--fig", nargs=2, metavar=("番号", "図"), help="あとから図を足す：前に入れた答え（#3）に図（ans/x.png）を付ける")
     ap.add_argument("--alt", help="--fig の図が何を示すかの1文（前の図の alt のままなら省く）")
+    ap.add_argument("--fig-later", action="store_true",
+                    help="ライブ：図はこのあと --fig で足す（図の無い答えに印を付け、ページに「図はこのあと足します」と出す。読む人は文をすぐ読める）")
     ap.add_argument("--wait", type=float, metavar="秒",
                     help="ライブ：入れたら、そのまま live_wait.py --timeout 秒 で次を待つ（0 は来るまで）。✘ のときは待たない")
     a = ap.parse_args(argv)
@@ -514,6 +522,13 @@ def run(a) -> int:
         return 1
     for w in warns:
         print("WARN " + w)
+    if a.fig_later and not a.fig:
+        for r in new.values():
+            if not r.get("fig") and not r.get("js"):
+                r["figlater"] = True
+    else:
+        for r in new.values():
+            r.pop("figlater", None)
     html = html_of(work, data, a.html)
     answers.update(new)
     save_answers(work, answers, str(html.resolve()) if html else "")
@@ -546,6 +561,9 @@ def run(a) -> int:
     if not (port and live_wait.alive(port, work)):     # サーバーが動いていれば、サーバーが窓口へ写す
         for m in sync_window(work, html, pull=False):
             print(m)
+    fw = fig_waiting(answers)
+    if fw:
+        print(f"図を待っている答え：{'・'.join(fw)}（図を描いて見たら answers_add.py {work.as_posix()} --fig 番号 ans/名前.png --alt …）")
     un = unchecked_js(answers)
     if un:
         print(f"まだ確かめていない動かせる図 {len(un)} 枚：{'・'.join(f'{k} {j}' for k, j in un)}"
