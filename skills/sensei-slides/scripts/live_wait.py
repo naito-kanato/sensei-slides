@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
 import time
 import urllib.request
@@ -56,6 +55,22 @@ def todo(work: Path) -> list:
     return answers_add.pick(answers_add.todo_entries(d["comments"], answers_add.load_answers(work)))
 
 
+def read_comments(argv: list) -> int:
+    """comments_read.py をこのプロセスの中で走らせる（別の python を立ち上げると、読みこみ直しに1秒ほどかかる）。終わりの番号を返す"""
+    import comments_read
+    sys.stdout.flush()
+    try:
+        comments_read.main(argv)
+    except SystemExit as e:      # comments_read が止まった（sys.exit）：別のプロセスで走らせたときと同じ番号・知らせに
+        if e.code is None or isinstance(e.code, int):
+            return e.code or 0
+        print(e.code, file=sys.stderr)
+        return 1
+    finally:
+        sys.stdout.flush()
+    return 0
+
+
 def entry_id(e) -> str:
     """回答中の控えに書く id（追加のコメントなら、その id）"""
     return ((e[2] or e[1]).get("id") or "") if e else ""
@@ -68,8 +83,7 @@ def export_dirs(html) -> list:
     if html is not None:
         dirs.append(Path(html).parent)
         try:
-            from notes_html import save_setting
-            s = save_setting(Path(html))
+            s = livelib.save_setting(Path(html))
             if s and s[1]:
                 dirs.append(Path(s[1]))
         except Exception:   # noqa: BLE001
@@ -145,7 +159,7 @@ def main(argv=None):
     if exp is not None:      # ファイルのページで書いて「書き出し」したコメントを、先に拾う
         print(f"書き出しのコメントを先に拾う：{exp}\n")
         sys.stdout.flush()
-        r = subprocess.run([sys.executable, str(HERE / "comments_read.py"), str(exp), "--out", str(work / "comments")])
+        r = read_comments([str(exp), "--out", str(work / "comments")])
         try:
             d = answers_add.load_comments(work)
             livelib.write_working(work, [i for i in map(entry_id, answers_add.todo_entries(d.get("comments", []), answers_add.load_answers(work))) if i])
@@ -154,7 +168,7 @@ def main(argv=None):
         print(f"\n答え方：{work.as_posix()}/answers_add.json に下書き → answers_add.py（原稿のページの答えの欄に入る）。"
               "答えを入れると、ライブのページにも答えとの組で出る（ファイルのページは開き直すと出る）")
         print("入れたら、もう一度 live_wait.py を走らせて、ライブのページのコメントを待つ")
-        return r.returncode
+        return r
 
     lp, ap_ = livelib.live_path(work), work / answers_add.STORE
     t0 = checked = time.monotonic()
@@ -210,10 +224,10 @@ def main(argv=None):
         pass
     print(f"ライブ：まだ答えていないコメント {len(left)} 件（{'・'.join(k for k, _, _ in left)}）\n")
     sys.stdout.flush()
-    r = subprocess.run([sys.executable, str(HERE / "comments_read.py"), str(lp), "--out", str(work / "comments"), "--no-move"])
+    r = read_comments([str(lp), "--out", str(work / "comments"), "--no-move"])
     print(f"\n答え方：{work.as_posix()}/answers_add.json に下書き → answers_add.py --wait <秒>（すぐページに出て、そのまま次を待つ）。"
           "図をあとから付けるなら answers_add.py --fig 番号 ans/名前.png --alt …")
-    return r.returncode
+    return r
 
 
 if __name__ == "__main__":

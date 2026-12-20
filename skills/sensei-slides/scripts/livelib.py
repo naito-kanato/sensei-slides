@@ -168,6 +168,30 @@ def working_path(work) -> Path:
     return Path(work) / WORK_NAME
 
 
+SAVE_RE = re.compile(r"書き出し(?:の)?保存先\s*[:：]\s*(.+)")
+
+
+def memo_lines(path):
+    """資料フォルダのメモ（00_README.md など）の行"""
+    folder = path.resolve().parent
+    memos = sorted(folder.glob("00_*.md")) + sorted(folder.glob("*README*.md")) + sorted(folder.glob("*メモ*.md"))
+    for memo in dict.fromkeys(memos):
+        yield from memo.read_text(encoding="utf-8", errors="ignore").splitlines()
+
+
+def save_setting(pptx):
+    """資料フォルダの README の「書き出しの保存先: …」を読む。戻り値 (フォルダ名, パス) か None。
+    値が「このフォルダ」で始まればメモのあるフォルダ、それ以外はパス（相対ならメモのフォルダから）"""
+    folder = pptx.resolve().parent
+    for line in memo_lines(pptx):
+        m = SAVE_RE.search(line)
+        if m:
+            v = m.group(1).strip().strip("`")
+            p = folder if v.startswith("このフォルダ") else (folder / v).resolve()
+            return p.name, str(p)
+    return None
+
+
 def server_info(work) -> dict:
     """live_server.py が始めたときに書いた {"port": …, "html": …}（無ければ空）"""
     d = read_json(Path(work) / SERVER_NAME, {})

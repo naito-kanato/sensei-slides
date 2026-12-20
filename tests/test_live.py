@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -1170,13 +1171,7 @@ def test_comments_show_the_whole_script_of_their_slide(tmp_path, capfd):
     out = capfd.readouterr().out
     assert "この枚の原稿：一文目です。 / 二文目です。" in out and "表紙の原稿" not in out
     import comments_read
-    import sys as _sys
-    _argv = _sys.argv
-    try:
-        _sys.argv = ["comments_read.py", str(livelib.live_path(w)), "--out", str(w / "comments"), "--all", "--no-move"]
-        comments_read.main()
-    finally:
-        _sys.argv = _argv
+    comments_read.main([str(livelib.live_path(w)), "--out", str(w / "comments"), "--all", "--no-move"])
     assert "この枚の原稿" not in capfd.readouterr().out
 
 
@@ -1212,3 +1207,65 @@ def test_page_shows_the_figure_later_notice():
     js = (SKILL / "assets" / "notes_page" / "page.js").read_text(encoding="utf-8")
     assert "a.figlater&&!a.img" in js and "L.fig_later" in js
     assert nh.WORDS_JA["fig_later"] and nh.WORDS_EN["fig_later"]
+
+
+def deck_with_notes(html, notes):
+    from pptx import Presentation
+    prs = Presentation()
+    for n in notes:
+        prs.slides.add_slide(prs.slide_layouts[6]).notes_slide.notes_text_frame.text = n
+    prs.save(str(html.with_name("01_題_スライド.pptx")))
+
+
+def test_live_reading_keeps_the_deck_closed_while_it_is_unchanged(tmp_path, capfd, monkeypatch):
+    """ライブで1件ごとにデッキを開き直さない（開くのに1秒近くかかる）：各枚の文は置き場の控え（deck_texts.json）から読み、
+    デッキが変わったら開き直す"""
+    import comments_read
+    _, html = setup(tmp_path)
+    w = livelib.store_dir(html)      # ライブで渡すのは置き場（コメント/<ページの名前>/）
+    (w / "comments").mkdir(parents=True)
+    deck_with_notes(html, ["表紙の原稿。", "一文目です。"])
+    livelib.write_atomic(livelib.live_path(w), json.dumps(export(html, [comment(1)]), ensure_ascii=False))
+    args = [str(livelib.live_path(w)), "--out", str(w / "comments"), "--no-move"]
+    comments_read.main(args)
+    assert (w / comments_read.TEXTS_NAME).exists() and "この枚の原稿：一文目です。" in capfd.readouterr().out
+
+    def no_open(prs):
+        raise AssertionError("デッキを開き直した")
+    monkeypatch.setattr(nh, "slide_texts", no_open)
+    comments_read.main(args)
+    assert "この枚の原稿：一文目です。" in capfd.readouterr().out
+    monkeypatch.undo()
+    time.sleep(0.05)
+    deck_with_notes(html, ["表紙の原稿。", "直した原稿です。"])       # デッキを作り直した → 開き直して、新しい原稿を出す
+    comments_read.main(args)
+    assert "この枚の原稿：直した原稿です。" in capfd.readouterr().out
+
+
+def test_waiting_for_the_next_does_not_load_pptx_or_pillow(tmp_path):
+    """answers_add.py --wait → live_wait.py → comments_read.py は1つのプロセスで走り、デッキが変わっていなければ
+    python-pptx も Pillow も読みこまない（読みこみだけで1秒ほどかかり、1件ごとの待ちが延びていた）"""
+    import comments_read
+    _, html = setup(tmp_path)
+    w = livelib.store_dir(html)      # ライブで渡すのは置き場（コメント/<ページの名前>/）
+    (w / "comments").mkdir(parents=True)
+    deck_with_notes(html, ["表紙の原稿。", "一文目です。"])
+    livelib.write_atomic(livelib.live_path(w), json.dumps(export(html, [comment(1)]), ensure_ascii=False))
+    comments_read.main([str(livelib.live_path(w)), "--out", str(w / "comments"), "--no-move"])   # 前の件で控えができている
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); import live_wait; "
+            "r = live_wait.main([sys.argv[2], '--no-server', '--timeout', '5']); "
+            "print('MODS', r, 'pptx' in sys.modules, 'PIL' in sys.modules)")
+    p = subprocess.run([sys.executable, "-c", code, str(SKILL / "scripts"), str(w)], capture_output=True, text=True, encoding="utf-8",
+                       env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    assert "この枚の原稿：一文目です。" in p.stdout, p.stdout + p.stderr
+    assert "MODS 0 False False" in p.stdout, p.stdout + p.stderr
+
+
+def test_figure_size_is_read_from_the_png_header(tmp_path):
+    """答えの図の幅と高さは PNG の頭から読む（入れるたびに Pillow を読みこまない）。PNG でないときだけ Pillow で開く"""
+    Image.new("RGB", (321, 123), "white").save(tmp_path / "a.png")
+    Image.new("RGB", (40, 30), "white").save(tmp_path / "b.jpg")
+    assert aa.png_size((tmp_path / "a.png").read_bytes()) == [321, 123]
+    assert aa.png_size((tmp_path / "b.jpg").read_bytes()) is None
+    assert aa.data_url("a.png", tmp_path / "a.png")[1] == [321, 123]
+    assert aa.data_url("b.jpg", tmp_path / "b.jpg")[1] == [40, 30]

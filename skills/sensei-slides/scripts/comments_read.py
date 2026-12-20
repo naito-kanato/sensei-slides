@@ -29,7 +29,6 @@ import json
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -48,7 +47,7 @@ def save_dir_of(data, roots=None):
     """コメントの保存先：書き出したときの原稿のページ（JSON の html）の隣の README の「書き出しの保存先」。
     ページは保存先の絶対パスを持たない（人に渡すとユーザー名やフォルダの場所が見えるため）。
     ページの場所に無ければ（写しを開いた・移した）、作業フォルダの下から同じ名前のページを探す。見つからなければ空"""
-    from notes_html import save_setting
+    from livelib import save_setting
     h = html_path(data)
     cands = [h] if h and h.is_file() else []
     if not cands and h and h.name:
@@ -145,8 +144,38 @@ def deck_paths(data, deck_arg):
     return pptx, pptx.with_suffix(".pdf")
 
 
+TEXTS_NAME = "deck_texts.json"   # 置き場の直下：各枚の文の控え（deck_texts）
+
+
+def deck_texts(pptx: Path, work: Path | None = None) -> list:
+    """各枚の（タイトル, ●見出し, 青帯の結論, 原稿）。notes_html.slide_texts と同じもの。
+    置き場（work）があれば、控え（work/deck_texts.json）に、デッキの場所・大きさ・時刻（と取り出す notes_html.py の時刻）と一緒に残し、
+    どれも変わっていなければ控えから読む（ライブで1件ごとにデッキを開き直さない。開くのに1秒近くかかる）"""
+    st, code = pptx.stat(), (Path(__file__).resolve().parent / "notes_html.py").stat()
+    key = [str(pptx.resolve()), st.st_size, st.st_mtime_ns, code.st_mtime_ns]
+    cp = Path(work) / TEXTS_NAME if work is not None else None
+    if cp is not None and cp.exists():
+        try:
+            d = json.loads(cp.read_text(encoding="utf-8"))
+            if d.get("deck") == key:
+                return [tuple(t) for t in d["slides"]]
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    from pptx import Presentation
+    from notes_html import slide_texts
+    texts = slide_texts(Presentation(str(pptx)))
+    if cp is not None:
+        try:
+            import livelib
+            livelib.write_atomic(cp, json.dumps({"deck": key, "slides": texts}, ensure_ascii=False))
+        except OSError:
+            pass
+    return texts
+
+
 def crop(pdf, slide, rect, out, width=1600, margin=0.12):
     import pymupdf as fitz  # PyMuPDF（古い呼び名 fitz は将来なくなる）。PDF を使う所でだけ読む（無くても他は動く）
+    from PIL import Image   # 切り抜く所でだけ読む（ライブで1件ごとに読みこむと遅い）
     doc = fitz.open(pdf)
     page = doc[slide - 1]
     z = width / page.rect.width
@@ -157,6 +186,7 @@ def crop(pdf, slide, rect, out, width=1600, margin=0.12):
 
 def crop_png(png, rect, out, margin=0.12):
     """答えの図（PNG）の、囲んだ範囲のまわりを切り抜く（追加のコメントで、答えの図を囲んだとき）"""
+    from PIL import Image
     with Image.open(png) as im:
         return crop_image(im.convert("RGB"), rect, out, margin)
 
@@ -165,6 +195,7 @@ def crop_snap(data_url, rect, out, margin=0.12):
     """動かせる図を囲んだとき、ページが書き出しに入れた、そのときの絵（data URL）から切り抜く"""
     import base64
     import io
+    from PIL import Image
     try:
         im = Image.open(io.BytesIO(base64.b64decode(data_url.split(",", 1)[1]))).convert("RGB")
     except Exception:
@@ -174,6 +205,7 @@ def crop_snap(data_url, rect, out, margin=0.12):
 
 def crop_image(im, rect, out, margin=0.12):
     """囲んだ範囲に赤枠を描き、まわりを少し広めに切り抜いて保存する"""
+    from PIL import ImageDraw
     W, H = im.size
     x, y, w, h = rect
     box = [x * W, y * H, (x + w) * W, (y + h) * H]
@@ -185,7 +217,7 @@ def crop_image(im, rect, out, margin=0.12):
     return out
 
 
-def main():
+def main(argv=None):
     try:
         sys.stdout.reconfigure(encoding="utf-8")   # Windows のコンソール既定（cp932）でも日本語が化けないように
     except Exception:
@@ -198,7 +230,7 @@ def main():
     ap.add_argument("--out", help="範囲コメントの切り抜きの出力先（省略時は JSON の隣の <名前>_切り抜き）。指定すると書き出しを <out>/comments.json に写す")
     ap.add_argument("--all", action="store_true", help="答え済みのコメントも出す")
     ap.add_argument("--no-move", action="store_true", help="ダウンロードのコメントを保存先へ移さない（ライブの待ち受けが使う）")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     if a.collect:
         collect(a.collect)
         return
@@ -260,9 +292,7 @@ def main():
 
     info = {}
     if pptx.exists():
-        from pptx import Presentation
-        from notes_html import slide_texts
-        info = {i + 1: t for i, t in enumerate(slide_texts(Presentation(str(pptx))))}
+        info = {i + 1: t for i, t in enumerate(deck_texts(pptx, work))}
     else:
         print(f"注意: デッキが見つかりません: {pptx}（--deck で指定）")
 

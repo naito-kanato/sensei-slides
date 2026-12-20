@@ -199,12 +199,23 @@ def page_ids(html: Path) -> set:
         return set()
 
 
+def png_size(b: bytes):
+    """PNG の幅と高さ（頭の IHDR から。PNG でなければ None）"""
+    if b[:8] == b"\x89PNG\r\n\x1a\n" and b[12:16] == b"IHDR":
+        return [int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")]
+    return None
+
+
 def data_url(rel: str, f: Path):
-    """図を data URL にする（ページの中に入れる）。戻り値 (src, [幅, 高さ])"""
-    from PIL import Image
-    with Image.open(f) as im:
-        wh = list(im.size)
-    return "data:image/png;base64," + base64.b64encode(f.read_bytes()).decode(), wh
+    """図を data URL にする（ページの中に入れる）。戻り値 (src, [幅, 高さ])。
+    大きさは PNG の頭から読む（入れるたびに全部の図を Pillow で開かない。PNG でないときだけ開く）"""
+    b = f.read_bytes()
+    wh = png_size(b)
+    if wh is None:
+        from PIL import Image
+        with Image.open(f) as im:
+            wh = list(im.size)
+    return "data:image/png;base64," + base64.b64encode(b).decode(), wh
 
 
 def page_rows(work: Path | None, answers: dict, fig_src=data_url) -> list:
