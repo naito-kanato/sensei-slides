@@ -75,3 +75,16 @@ def test_stock_lines_follow_the_language(tmp_path):
     assert "Review questions." in notes and " (slide " in notes and "Key points: " in notes
     assert "※ Source:" in notes
     assert not any(s in notes for s in ("確認問題です", "思い出してください", "が入っていれば正解です", "※ 出典："))
+
+
+def test_one_lecture_course_title_has_no_lecture_number(tmp_path):
+    """全1回の講座は、題に「第1回」を付けない（表紙・各枚の上の題に出て、要らないと言われた。2026-12-21）。全2回以上は付けたまま"""
+    from scaffold.write import build_py
+    for total, want in ((1, 'T = "ためし"'), (3, 'T = "第1回 ためし"')):
+        root = tmp_path / str(total)
+        w = root / "_work" / "X_01"
+        w.mkdir(parents=True)
+        (w / "memo.md").write_text("# 設計メモ：第1回 ためし（X）\n", encoding="utf-8")
+        (root / "X").mkdir()
+        (root / "X" / "00_README.md").write_text(f"# X\n\n全{total}回の講座。\n", encoding="utf-8")
+        assert want in build_py(w, "memo", "第1回 ためし", [])

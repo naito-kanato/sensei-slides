@@ -198,14 +198,16 @@ def build(review_text: str, notes: list):
 
 def merge(base: dict | None, ai: list, answers: dict, meta: dict):
     """置き場の書き出し base に、まだ無い問いを足す（同じ id があれば、そのまま残す：答えと食い違わないように）。
-    番号は、いまのコメントと答えのどれよりも大きく。根の問いを先に、あとはスライドの順。→ (書き出し, 足した数)"""
+    番号は、いまのコメントと答えのどれよりも大きく、スライドの順（同じ枚は原稿の位置の順）。ページの一覧もスライドの順に並ぶので、
+    番号を根の問いから振ると、根の無い前の枚の問いが小さい番号より上に出る。根を先に答える順は answers_add.pick が根の印で決める（番号には持たせない）。
+    → (書き出し, 足した数)"""
     d = dict(base) if base else {"format": "zemi-comments", "version": 1, **meta, "comments": []}
     cs = [dict(c) for c in d.get("comments") or []]
     have = {c.get("id") for c in cs}
     top = max([int(c.get("n") or 0) for c in cs] + [int(a.get("n") or 0) for a in answers.values()] + [0])
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     added = 0
-    for c in sorted(ai, key=lambda c: (not c.get("root"), c["slide"], c["start"])):
+    for c in sorted(ai, key=lambda c: (c["slide"], c["start"])):
         if c["id"] in have or c["id"] in set(d.get("deleted") or []):
             continue
         top += 1

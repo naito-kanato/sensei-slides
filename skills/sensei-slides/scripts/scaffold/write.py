@@ -151,6 +151,10 @@ def build_py(work: Path, kind, title, rows) -> str:
         if foreign:
             title = re.sub(r"^第(\d+)回\s*", r"Lecture \1: ", title)   # 日本語でない講座：スライドの上の題も（英語の試しで「第1回」が残った）
     if kind == "memo":
+        from slide_profile import load_profile
+        if (load_profile(work).get("_course") or ("", None))[1] == 1:   # 全1回の講座は回の番号を付けない（表紙・各枚の上の題に「第1回」が出た。2026-12-21）
+            title = re.sub(r"^(第\s*1\s*回|Lecture 1:)\s*", "", title)
+    if kind == "memo":
         course = re.sub(r"_\d{2}$", "", work.name)
         num = re.search(r"_(\d{2})$", work.name)
         nn = num.group(1) if num else "01"

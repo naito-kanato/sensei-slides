@@ -55,7 +55,7 @@ def test_lines_are_read_and_checked():
 
 
 def test_items_have_the_paper_shape_and_order(tmp_path):
-    """読む人のコメントと同じ形（kind text・引用の位置）に "by":"ai"、根の問いは "root":true。番号は根の問いが先。"""
+    """読む人のコメントと同じ形（kind text・引用の位置）に "by":"ai"、根の問いは "root":true。番号はスライドの順。"""
     ai, err = pc.build(REVIEW, NOTES)
     assert not err and len(ai) == 3 and all(c["by"] == "ai" and c["kind"] == "text" for c in ai)
     root = next(c for c in ai if c.get("root"))
@@ -70,7 +70,9 @@ def test_items_have_the_paper_shape_and_order(tmp_path):
     added, err = pc.insert(store, tmp_path / "x_原稿.html", REVIEW, NOTES)
     assert added == 3 and not err
     cs = json.loads((store / "comments" / "live.json").read_text(encoding="utf-8"))["comments"]
-    assert [c["n"] for c in cs] == [1, 2, 3, 4] and cs[1].get("root") and cs[0]["id"] == "u1"
+    assert [c["n"] for c in cs] == [1, 2, 3, 4] and cs[0]["id"] == "u1" and any(c.get("root") for c in cs)
+    # 番号はスライドの順（一覧の並びと同じ）。根の問いでも先にしない（答える順は answers_add.pick が根の印で決める）
+    assert [(c["slide"], c["start"]) for c in cs[1:]] == sorted((c["slide"], c["start"]) for c in cs[1:])
     # 作り直しても同じ id は足さない（答えと食い違わない）。行の順を変えても id は同じ
     head, sec = REVIEW.split("## AI の問い")
     assert pc.insert(store, tmp_path / "x_原稿.html", REVIEW, NOTES)[0] == 0
@@ -132,3 +134,10 @@ def test_comments_read_shows_one_question_with_its_memo(tmp_path):
     lp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     out = run()
     assert "読む人の質問" in out and "【AI の事前のコメント" not in out
+
+
+def test_numbers_follow_slide_order_not_root_first():
+    """根の問いが後ろの枚にあっても、番号はスライドの順（ページの一覧はスライドの順に並ぶので、根から振ると #4 が #1 より上に出た。2026-12-21）"""
+    ai = [{"id": "q5", "slide": 5, "start": 0, "root": True}, {"id": "q2", "slide": 2, "start": 9}, {"id": "q2a", "slide": 2, "start": 1}]
+    d, added = pc.merge(None, ai, {}, {})
+    assert added == 3 and [(c["id"], c["n"]) for c in d["comments"]] == [("q2a", 1), ("q2", 2), ("q5", 3)]

@@ -396,16 +396,16 @@ function repHtml(c,r,pick){const k=keyOf(c,r);
 /* AI の問い（根の担当が先に入れた事前のコメント。"by":"ai"、根の問いは "root":true で札は「AI の問い（土台）」、マウスを乗せると1行の説明）の印。paper-live-diagram の一覧と同じ言葉。読む人の文ではないので「直す」は出さない */
 const aiTag=c=>c.by==='ai'?`<span class="tag ai" title="${esc(c.root?L.ai_root_t:L.ai_t)}">${esc(c.root?L.ai_root:L.ai_q)}</span>`:'';
 function renderList(){
-  const L2=$('#cm-list'),all=IT,E=all.flatMap(ents);counts(E);
-  if(!all.length){L2.innerHTML=RO?`<p class="note">${esc(L.none_yet)}</p>`:'<p class="note">まだコメントはありません。「コメント」ボタン（C キー）でコメントモードにして、原稿の文章を選ぶか、スライドをドラッグで囲んでください。</p>';return;}
+  const L2=$('#cm-list'),all=shownIT(),E=IT.flatMap(ents);counts();
+  if(!IT.length){L2.innerHTML=RO?`<p class="note">${esc(L.none_yet)}</p>`:'<p class="note">まだコメントはありません。「コメント」ボタン（C キー）でコメントモードにして、原稿の文章を選ぶか、スライドをドラッグで囲んでください。</p>';return;}
   const pick=LIVE.on&&E.some(x=>todoOf(x)&&LIVE.working.has(x.id));   // AI がいま答えているコメント（追加のコメントも）がある
-  L2.innerHTML=all.slice().sort((p,q)=>p.slide-q.slide||p.n-q.n).map(c=>`<div class="cm-item st-${stOf(c)}${c.id===selId?' sel':''}${RS(c).some(r=>r.id===selId)?' sub':''}${c.page?' page':''}" data-id="${c.id}" data-slide="${c.slide}">
+  L2.innerHTML=fnote()+(all.slice().sort((p,q)=>p.slide-q.slide||p.n-q.n).map(c=>`<div class="cm-item st-${stOf(c)}${c.id===selId?' sel':''}${RS(c).some(r=>r.id===selId)?' sub':''}${c.page?' page':''}" data-id="${c.id}" data-slide="${c.slide}">
    <div class="k">${aiTag(c)}<b>#${c.n}</b>　スライド ${c.slide}・${kindLabel(c)}${tagOf(c,pick)}</div>
    ${c.kind!=='region'?`<div class="q">「${esc(c.quote.length>60?c.quote.slice(0,60)+'…':c.quote)}」</div>`:''}
    ${c.lost?'<div class="lost">原稿が変わって、選んだ文章が見つかりません</div>':''}
    <div class="t">${esc(c.comment)}</div>${stale(c)?`<div class="lost">${L.stale}</div>`:''}${loadOf(c,pick)}${ansHtml(c,keyOf(c))}
    ${c.page?`<div class="pg">${L.page}</div>`:aiTag(c)?'':`<div class="acts"><button class="ed">${L.edit}</button></div>`}${RS(c).map(r=>repHtml(c,r,pick)).join('')}
-   <div class="more"><button class="rp-add" type="button" title="${esc(L.add_t)}">${esc(L.add)}</button></div></div>`).join('')||`<p class="note">${L.empty}</p>`;
+   <div class="more"><button class="rp-add" type="button" title="${esc(L.add_t)}">${esc(L.add)}</button></div></div>`).join('')||`<p class="note">${L.empty}</p>`);
   if(fxRO)L2.querySelectorAll('.fx').forEach(e=>fxRO.observe(e));
   mountJs(L2);
   /* 答えの図を囲んだ追加のコメントは、その図の上に枠と番号（#3-1）で出す */
@@ -414,13 +414,20 @@ function renderList(){
       const d=document.createElement('div'),[x,y,w,hh]=r.rect;d.className='cm-rect st-'+stOf(r);d.dataset.id=r.id;d.dataset.n=c.n+'-'+r.n;d.title=keyOf(c,r)+' '+r.comment;
       Object.assign(d.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:hh*100+'%'});sh.querySelector('.cm-layer').appendChild(d)})});
 }
-/* 一覧の上の「● 未読の答え N 件 →」「未回答 N 件 →」（paper-live-diagram の一覧と同じ）。押すと、いま選んでいる所の次の当てはまる所へ移る
-   （ひと続きの中の追加のコメントが当てはまれば、そこへ）。未読の答えは、移ると開いて「見た」になる */
-function counts(E){const n=E.filter(unread).length,t=E.filter(todoOf).length,a=$('#cm-new'),b=$('#cm-todo');
-  a.hidden=!n;b.hidden=!t;a.querySelector('span').textContent=n;b.querySelector('span').textContent=t;$('#cm-st').hidden=!n&&!t}
-function goNext(pred){const L1=IT.slice().sort((p,q)=>p.slide-q.slide||p.n-q.n).flatMap(ents),i=L1.findIndex(x=>x.id===selId);
-  for(let k=1;k<=L1.length;k++){const x=L1[(i+k+L1.length)%L1.length];if(pred(x)){showItem(x.id);return}}}
-$('#cm-new').onclick=()=>goNext(unread);$('#cm-todo').onclick=()=>goNext(todoOf);
+/* 一覧の上の絞り込み「すべて」「● 未読の答え」「未回答」（paper-live-diagram の一覧の絞り込みと同じ）。数はひと続き（もとのコメント＋追加のコメント）の数。
+   押すと、一覧が当てはまるひと続きだけになる。押している物をもう一度押す・「すべて」・一覧の頭の「解除」で、すべてに戻る（2026-12-21。前は
+   「次の未読へ移る」ボタンで、絞り込みに見えて戻し方が無かった）。絞り込みのあいだに当てはまったひと続きは、切り替えるまで残す
+   （未読の答えを開くと「見た」になるが、読んでいる途中で一覧から消えないように）。本文の印などから、出ていないコメントを選んだら、すべてに戻す */
+let filt='all';const FKEEP=new Set(),FP={new:c=>ents(c).some(unread),todo:c=>ents(c).some(todoOf)};
+function shownIT(){if(filt==='all')return IT;IT.forEach(c=>{if(FP[filt](c))FKEEP.add(c.id)});return IT.filter(c=>FKEEP.has(c.id))}
+function fnote(){if(filt==='all')return '';return `<p class="fnote">${esc(L.f_on.replace('{f}',filt==='new'?L.f_new:L.none).replace('{n}',shownIT().length).replace('{t}',IT.length))}<button class="fclear" type="button">${esc(L.f_clear)}</button></p>`}
+function setFilt(f){filt=FP[f]?f:'all';FKEEP.clear();touched=Date.now();renderList();$('#cm-list').scrollTop=0}
+function filtFor(c){if(filt!=='all'&&!FKEEP.has(c.id)){filt='all';FKEEP.clear()}}
+function counts(){const n=IT.filter(FP.new).length,t=IT.filter(FP.todo).length,a=$('#cm-new'),b=$('#cm-todo'),z=$('#cm-all');
+  a.hidden=!n&&filt!=='new';b.hidden=!t&&filt!=='todo';a.querySelector('span').textContent=n;b.querySelector('span').textContent=t;z.querySelector('span').textContent=IT.length;
+  [[z,'all'],[a,'new'],[b,'todo']].forEach(([el,f])=>el.setAttribute('aria-pressed',String(filt===f)));$('#cm-st').hidden=!n&&!t&&filt==='all'}
+$('#cm-all').onclick=()=>setFilt('all');$('#cm-new').onclick=()=>setFilt(filt==='new'?'all':'new');$('#cm-todo').onclick=()=>setFilt(filt==='todo'?'all':'todo');
+document.addEventListener('click',e=>{if(tgt(e).closest('#cm-list .fclear'))setFilt('all')});
 /* 答えを全部たたむ・全部開く。一覧の位置は、いちばん上に見えているコメントに合わせ直す。「全部開く」では、未読の印は外さない（まだ読んでいないので） */
 function foldAll(close){const box=$('#cm-list'),top=box.getBoundingClientRect().top,first=[...box.querySelectorAll('.cm-item')].find(it=>it.getBoundingClientRect().bottom>top+12);
   const off=first?first.getBoundingClientRect().top-top:0;
@@ -441,7 +448,7 @@ $('#cm-list').addEventListener('click',e=>{touched=Date.now();if(e.target.closes
 /* そのコメントを選んで、一覧と本文をそこへ移す（一覧の組・コメントの目次・答えの中の #12 から）。
    inList：一覧の組を押したとき（一覧は動かさない）。ほかは一覧も、その組が見える所へ送る。
    id はコメントか追加のコメント（追加のコメントなら、一覧のその追加のコメントへ送り、そこを光らせる） */
-function showItem(id,inList){const f=findAny(id);if(!f)return;const c=f.c,r=f.r,x=r||c;selId=id;touched=Date.now();
+function showItem(id,inList){const f=findAny(id);if(!f)return;const c=f.c,r=f.r,x=r||c;selId=id;touched=Date.now();filtFor(c);
   seenThread(c);if(ansOf(x)){opened.add(id);shut.delete(id)}if(!panelOpen())setPanel(true);render();
   const L2=$('#cm-list'),el=r?L2.querySelector(`.rp[data-rid="${id}"]`):L2.querySelector(`.cm-item[data-id="${id}"]`);
   if(el&&!inList){const t=el.getBoundingClientRect().top-L2.getBoundingClientRect().top+L2.scrollTop;
@@ -488,7 +495,7 @@ function setSeen(id){const a=AM[id];if(a&&seen[id]!==a.at){seen[id]=a.at;try{loc
 function panelOpen(){return $('#cm-panel').classList.contains('open')}
 function setPanel(v,remember){if(v)closePeek();$('#cm-panel').classList.toggle('open',v);document.body.classList.toggle('panel-open',v);$('#cm-open').setAttribute('aria-expanded',String(v));
   if(remember)try{localStorage.setItem(PANELKEY,v?'open':'closed')}catch(e){}}
-function selectItem(id){const f=findAny(id);if(!f)return;const c=f.c;selId=id;touched=Date.now();setPanel(true);
+function selectItem(id){const f=findAny(id);if(!f)return;const c=f.c;selId=id;touched=Date.now();filtFor(c);setPanel(true);
   seenThread(c);if(ansOf(f.r||c)){opened.add(id);shut.delete(id)}render();
   const el=f.r?document.querySelector(`.rp[data-rid="${id}"]`):document.querySelector(`.cm-item[data-id="${id}"]`);if(el){el.scrollIntoView({block:'nearest'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1200);}}
 function follow(i){if(!panelOpen()||Date.now()-touched<2500)return;const el=document.querySelector(`.cm-item[data-slide="${i+1}"]`);if(!el)return;
@@ -640,7 +647,7 @@ async function kv(k,v){const db=await idb();return new Promise((ok,ng)=>{const t
   const r=v===undefined?s.get(k):v===null?s.delete(k):s.put(v,k);r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error);})}
 /* 一覧の上の説明の1行は、ページの形ごとに1つ（msgBase）。知らせ（toast）は一覧の上にも出すが、しばらくしたら形の1行に戻す
    （前は知らせで上書きしたままで、形と合わない文が残った） */
-function msgBase(){return RO?L.ro_write:FILEMODE?(FSA?L.fs_msg:L.fs_msg_exp).split('{d}').join(DL_SUB):LIVE.on?L.live_note:L.fs_msg_exp}
+function msgBase(){return RO?L.ro_write:FILEMODE?(FSA?L.fs_msg:L.fs_msg_exp).split('{d}').join(DL_SUB):LIVE.on?'':L.fs_msg_exp}   // ライブ中は説明の1行を出さない（保存も答えも見れば分かる。知らせだけ出す。2026-12-21）
 function note(s){const m=$('#cm-msg');m.textContent=s;clearTimeout(m._h);m._h=setTimeout(()=>{m.textContent=msgBase()},8000)}
 function toast(s){const t=$('#cm-toast');t.textContent=s;t.classList.add('open');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('open'),6000);note(s);}
 /* ---- ファイルで書ける形（ライブのサーバーが立たないとき。AI が live_server.py --no-live でこの形にする）----

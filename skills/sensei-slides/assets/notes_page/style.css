@@ -6,6 +6,8 @@ header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px 
 header h1{margin:0;font-size:18px;color:var(--band);cursor:pointer}
 /* タイトルを押すと、枚の番号・説明をたたむ・開く（どの幅でも。狭い画面はたたんで始める）。コメントの目次とボタンは残す */
 .hrow{display:flex;align-items:baseline}
+/* 「コメント」「ライブ」「一覧」は上の段の右に1列で（前は枚の番号の段にあり、右上に固定した「一覧」と段が分かれて見えた。2026-12-21）。キーの説明は枚の番号の段の右へ */
+.hrow .tools{margin-left:auto;padding-left:12px;align-self:center}.navrow .help{align-self:center;flex-shrink:0}
 header h1::after{content:" ▴";font-size:12px;color:var(--muted)}header.fold h1::after{content:" ▾"}
 header.fold .sub,header.fold .help,header.fold #snav{display:none!important}
 /* 広い画面でたたんだとき：題とボタンを1行に（たたむ意味が出るように） */
@@ -97,8 +99,13 @@ body.cm-on .notes{cursor:text}
   header{z-index:26}      /* ボタンは header の中なので、header ごと一覧より上に（開いているあいだ、header は一覧の左までで重ならない） */
   body:not(.panel-open) header{padding-right:128px}.cm-panel .hd{padding-right:120px}}
 @media (max-width:899px){header{padding-right:104px!important}header h1{font-size:16px}header:not(.fold) .sub{display:block;margin-left:0}.navrow{flex-wrap:wrap;margin-top:0}.tools{position:absolute;top:6px;right:8px;flex-direction:column;gap:3px}.tools button{font-size:11px;line-height:1.5;padding:1px 8px}.tools kbd{display:none}.tools #live-dot{max-width:96px;font-size:10.5px;line-height:1.3;white-space:normal;text-align:center;padding:0 2px}header:has(#live-dot:not([hidden])){min-height:84px}.cm-panel{top:auto;left:0;width:100%;height:62vh;border-left:none;border-top:1px solid var(--line);border-radius:12px 12px 0 0;transform:translateY(105%)}#cm-grip{display:none}}
-/* 一覧の上の「● 未読の答え N 件 →」「未回答 N 件 →」（paper-live-diagram と同じ色：未読は答えの印の色、未回答は未回答の札の色） */
+/* 一覧の上の絞り込み「すべて」「● 未読の答え」「未回答」（paper-live-diagram と同じ色：未読は答えの印の色、未回答は未回答の札の色）。押している物は塗る */
 .cm-panel .hd .st button{border-style:dashed;font-weight:bold}
+.cm-panel .hd .st button[aria-pressed="true"]{border-style:solid;background:currentColor}
+.cm-panel .hd .st button[aria-pressed="true"]>*,.cm-panel .hd .st button[aria-pressed="true"]{-webkit-text-fill-color:#fff}
+#cm-all{color:var(--muted,#555)}
+.cm-panel .fnote{margin:0 0 6px;font-size:.85em;color:var(--muted,#555)}
+.cm-panel .fnote button{margin-left:6px}
 #cm-new{color:var(--accent)}
 #cm-todo{color:var(--cm)}
 .cm-panel .hd .st button[hidden]{display:none}
@@ -182,6 +189,7 @@ body.ro #cm-export2,body.ro #cm-export,body.ro #cm-more,body.ro #cm-extra,body.r
 body.ro #live-dot{color:var(--muted);font-weight:normal}
 /* 読むだけのページでは、見出しの「C でコメント」の案内を出さない（書けないので）。案内は一覧の上の1行だけ（押したときは、一覧が開いていればその1行を光らせ、閉じていれば下の知らせ） */
 body.ro .help .hc{display:none}
+#cm-msg:empty{display:none}   /* ライブ中は説明の1行が空（知らせのときだけ出る） */
 #cm-msg.flash{animation:msgflash 1.2s ease-out}@keyframes msgflash{0%{background:var(--hl,#fff3b0)}100%{background:transparent}}
 @media (prefers-reduced-motion:reduce){#cm-msg.flash{animation:none}}
 .live-st a{font-size:12px;margin-left:8px;color:inherit}

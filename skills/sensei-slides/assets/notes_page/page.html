@@ -3,11 +3,11 @@
 <title>%%TITLE%% %%TITLE_WORD%%</title><style>
 %%CSS%%</style></head>
 <body data-save-name="%%SAVE_NAME%%" data-page-id="%%PAGE_ID%%" data-store="%%STORE%%" data-mode="%%MODE%%" data-dl="%%DL%%"><header><div class="hrow"><h1 title="押すと、枚の番号と説明をたたむ・開く">%%TITLE%%<span class="sub">%%SUB%%</span></h1>
-<span class="help">← → / j k で移動<span class="hc">、C でコメント</span>、印刷でPDF</span></div>
-<div class="navrow"><div class="navbox"><nav id="snav">%%NAV%%</nav></div><div class="tools">
+<div class="tools">
 <button id="cm-mode" title="コメントモードの切り替え（C キー）">コメント<kbd>C</kbd></button>
 <button id="cm-export2" title="コメントと答えをファイルに書き出す%%SAVE_TITLE%%">書き出し</button>
 <button id="cm-open" title="コメント一覧を開く・閉じる（L キー）" aria-controls="cm-panel" aria-expanded="false"><span class="o">一覧 <span id="cm-count">0</span></span><span class="c">一覧を閉じる</span></button><span id="live-dot" hidden></span></div></div>
+<div class="navrow"><div class="navbox"><nav id="snav">%%NAV%%</nav></div><span class="help">← → / j k で移動<span class="hc">、C でコメント</span>、印刷でPDF</span></div>
 <div class="cm-banner">コメントモード：原稿の文章を選ぶとその部分に、スライドはドラッグで範囲を囲むとそこにコメントできます（C か Esc で終了）</div><div id="live-st" class="live-st" role="status" hidden></div></header>
 <main>%%SECTIONS%%</main>
 <div id="cm-pop" class="cm-pop"><div class="k"></div><div class="q"></div><textarea placeholder="疑問点・コメント"></textarea>
@@ -15,7 +15,7 @@
 <aside id="cm-panel" class="cm-panel"><div id="cm-grip"></div><div class="hd"><b>コメント一覧</b>
 <div class="row"><button id="cm-export" title="JSON ファイルに書き出す（AI に渡す用）">書き出し</button><button id="cm-fold" type="button" title="AI の答えを、全部たたむ">全部たたむ</button><button id="cm-unfold" type="button" title="AI の答えを、全部開く">全部開く</button><span class="fs"><button id="cm-fs-dn" type="button">A−</button><button id="cm-fs-up" type="button">A＋</button></span><button id="cm-more" type="button" title="そのほか（文章でコピー・読み込み）" aria-expanded="false" aria-controls="cm-extra">⋯</button></div>
 <div class="row" id="cm-extra" hidden><button id="cm-copy">文章でコピー</button><button id="cm-import">読み込み</button><input id="cm-file" type="file" accept=".json,application/json" hidden></div>
-<div class="row st" id="cm-st" hidden><button id="cm-new" type="button" title="未読の答えのあるコメントへ、順に移る">● 未読の答え <span></span> 件 →</button><button id="cm-todo" type="button" title="まだ答えのないコメントへ、順に移る">未回答 <span></span> 件 →</button></div>
+<div class="row st" id="cm-st" role="group" aria-label="コメントの絞り込み" hidden><button id="cm-all" type="button" title="全部のコメントを出す" aria-pressed="true">すべて <span></span></button><button id="cm-new" type="button" title="未読の答えのあるコメントだけを出す（もう一度押すと、すべてに戻る）" aria-pressed="false">● 未読の答え <span></span></button><button id="cm-todo" type="button" title="まだ答えのないコメントだけを出す（もう一度押すと、すべてに戻る）" aria-pressed="false">未回答 <span></span></button></div>
 <p class="note" id="cm-msg" style="margin:6px 0 0"></p></div>
 <div class="list" id="cm-list"></div></aside>
 <div id="cm-toast" class="cm-toast"></div><div id="cm-zoom" class="cm-zoom"><img alt=""><div class="jsbig"></div></div>
