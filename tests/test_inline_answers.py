@@ -198,3 +198,25 @@ def test_deck_option_and_brief(tmp_path, monkeypatch):
     assert [sp.answer_mode({"オプション": {"コメントへの答え": v}}) for v in ("原稿に差し込む", "", "ライブ", "書き出し", "スライドの回答デッキ")] \
         == ["live", "live", "live", "export", "deck"]
     assert sp.answer_mode({}) == "live"
+
+
+def test_worker_hands_over_after_per_worker_answers(tmp_path, capsys, monkeypatch):
+    """1人の担当が PER_WORKER 件答えたら、--wait で待たずに「交代」と出して終わる（会話が伸びるほど読み直しが重い。2026-12-22）。
+    新しい担当（brief.py 回答の担当）で数え直し、新しい担当が --all で読むと、答え済みには答えの1行目が付く"""
+    monkeypatch.chdir(tmp_path)
+    n = aa.PER_WORKER
+    w, html = setup(tmp_path, [comment(i) for i in range(1, n + 2)])
+    import live_wait
+    waited = []
+    monkeypatch.setattr(live_wait, "main", lambda argv: waited.append(argv) or 0)
+    for i in range(1, n + 1):
+        draft(w, {f"#{i}": f"そう。理由{i}です。"})
+        assert aa.main([str(w), "--wait", "1"]) == 0
+    out = capsys.readouterr().out
+    assert len(waited) == n - 1 and "交代：この担当は" in out and "次：回答の担当を新しく起動（交代）" in out
+    brief.build("回答の担当", "_work/X講座_01/質問回答", count=True)
+    assert aa.shift_count(w) == 0
+    capsys.readouterr()
+    comments_read.main([str(w / "comments" / "comments.json"), "--all", "--no-move"])
+    out = capsys.readouterr().out
+    assert "※答え済み　答えの1行目：そう。理由1です。" in out

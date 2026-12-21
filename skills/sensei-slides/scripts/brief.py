@@ -161,6 +161,8 @@ def build(role: str, target: str, kind: str | None = None, n: str = "1", note: s
             import budget
             if role in budget.ANSWER_ROLES:   # コメントへの答えは上限で止めない（起動の記録だけ残す。使った量は budget.token_line の別の行）
                 budget.record(work, role, part)
+                import answers_add, livelib
+                answers_add.shift_set(livelib.qa_work(work), 0)   # 新しい担当：交代までの件数を数え直す（answers_add.PER_WORKER）
             else:
                 msg, note = budget.tokens_guard(work, over)
                 if note:   # 会話の記録が読めなかった：上限に達していないのとは別に、そう出す

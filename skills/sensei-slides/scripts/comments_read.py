@@ -278,6 +278,15 @@ def main(argv=None):
             keep = {id(c) for _, c, _ in got}
             later = sum(1 for _, c, r in answers_add.todo_entries(cm, answers) if r is None and answers_add.is_ai(c) and id(c) not in keep)
             cm = [c for c in cm if id(c) in keep]
+    elif a.all and jp.parent.name == "comments":   # 置き場の comments/live.json を --all で（新しい担当の読み直し）：答え済みに答えの1行目を付ける
+        import answers_add
+        import livelib
+        if (jp.parent.parent / answers_add.STORE).exists():
+            work = jp.parent.parent
+            try:
+                answers = answers_add.load_answers(work)
+            except livelib.Unreadable as e:
+                sys.exit(f"✘ 答え（{answers_add.STORE}）が読めない：{e}")
 
     def own_todo(c):   # もとのコメントそのものに、まだ答えていない（追加のコメントだけが残っているときは、切り抜きを作らない）
         return not done(c, answers)
@@ -345,7 +354,8 @@ def main(argv=None):
         reps = [r for r in c.get("replies") or [] if isinstance(r, dict)]
         if c.get("id") in answers:
             print("  ※答えたあとでコメントを直した（answers_add.py --replace で答え直す）"
-                  if answers[c["id"]].get("comment") != c["comment"] else "  ※答え済み")
+                  if answers[c["id"]].get("comment") != c["comment"] else
+                  ("  ※答え済み　答えの1行目：" + first_line(answers[c["id"]]) if a.all else "  ※答え済み"))
             if reps and (a.all or any(not done(r, answers) for r in reps)):   # 追加のコメントに答えるときは、前の答えを全文で
                 print("  前の答え：" + answer_text(answers[c["id"]]))
         for r in reps:
@@ -366,6 +376,12 @@ def answer_text(a, head=0):
     if head and len(t) > head:
         t = t[:head] + "…"
     return t + (f"（動かせる図 {a['js']}）" if a.get("js") else f"（図 {a['fig']}）" if a.get("fig") else "")
+
+
+def first_line(a):
+    """答えの1行目（問いへの答え。--all で、全文を読まずに前の答えを踏まえる）"""
+    t = next((x.strip() for x in (a.get("text") or "").splitlines() if x.strip()), "")
+    return (t[:120] + "…" if len(t) > 120 else t) + (" ＋図" if a.get("fig") or a.get("js") else "")
 
 
 def done(x, answers):

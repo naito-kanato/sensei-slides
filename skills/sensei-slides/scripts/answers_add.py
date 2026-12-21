@@ -3,6 +3,7 @@
     python answers_add.py <置き場>                       # 下書きを確かめて answers.json に足し、原稿HTMLに入れる
     python answers_add.py <置き場> --replace             # 前に答えたコメントの答えを書きかえる
     python answers_add.py <置き場> --wait 570            # ライブ：入れたら、そのまま live_wait.py で次を待つ（入れると待つを1回の呼び出しに。✘ なら待たない）
+                                                        # この担当が PER_WORKER 件答えたら、待たずに「交代」と出して終わる（新しい担当に替える）
     python answers_add.py <置き場> --fig-later           # ライブ：文を先に入れ、図はこのあと --fig で足す（ページに「図はこのあと足します」と出る）
     python answers_add.py <置き場> --html "<…_原稿.html>"   # 原稿HTMLの場所を指定（ふだんは置き場の場所・コメントの書き出しから分かる）
     python answers_add.py <置き場> --fig "#3" ans/x.png --alt "図が何を示すかの1文"
@@ -52,6 +53,10 @@ import livelib  # noqa: E402
 DRAFT = "answers_add.json"
 STORE = "answers.json"
 COMMENTS = Path("comments") / "comments.json"
+# 担当の交代：1人の担当が答える件数。会話が長くなるほど、呼ぶたびの読み直しが重くなる（2026-12-21 の講座：28件を1人で答え、
+# 会話が 1.7万→26万トークンに伸び、後ろの4分の1の呼び出しが前の4分の1の約3倍を使った）。この件数で待たずに返し、メインが新しい担当を起動する
+SHIFT = "answer_shift.json"   # この担当が入れた答えの件数（brief.py 回答の担当 が 0 に戻す）
+PER_WORKER = 6
 BLOCK = re.compile(r'(<script id="cm-answers" type="application/json">)(.*?)(</script>)', re.S)
 KEEP = ("id", "n", "slide", "kind", "quote", "start", "end", "prefix", "suffix", "rect", "q", "comment")
 # 追加のコメント（replies）への答えの組だけが持つもの：rn＝追加の番号、parent＝もとのコメントの id、
@@ -92,6 +97,15 @@ def load_answers(work: Path) -> dict:
     if not isinstance(rows, list) or not all(isinstance(a, dict) and a.get("id") for a in rows):
         raise livelib.Unreadable(f"{p}（答えの組の形ではない）")
     return {a["id"]: a for a in rows}
+
+
+def shift_count(work: Path) -> int:
+    d = livelib.read_json(Path(work) / SHIFT, {})
+    return int(d.get("n", 0) or 0) if isinstance(d, dict) else 0
+
+
+def shift_set(work: Path, n: int) -> None:
+    livelib.write_atomic(Path(work) / SHIFT, json.dumps({"n": n}) + "\n")
 
 
 def unreadable_msg(e) -> str:
@@ -502,6 +516,12 @@ def main(argv=None):
     r = run(a)
     if r != 0 or a.wait is None:
         return r
+    n = shift_count(livelib.qa_work(a.work))
+    if n >= PER_WORKER:
+        print(f"\n交代：この担当は {n} 件答えた（{PER_WORKER} 件で交代。会話が長くなるほど、呼ぶたびの読み直しが重くなる）。"
+              "待たずに、ここで返答して終える。返答の最後の行は「次：回答の担当を新しく起動（交代）」"
+              "（まだ答えていないコメントは、新しい担当が答える）")
+        return 0
     print("\n— 続けて次を待つ（live_wait.py）—")
     sys.stdout.flush()
     import live_wait
@@ -541,8 +561,11 @@ def run(a) -> int:
         for r in new.values():
             r.pop("figlater", None)
     html = html_of(work, data, a.html)
+    added = sum(1 for k in new if k not in answers)   # 新しく答えた件数（図を足す・答え直すは数えない）
     answers.update(new)
     save_answers(work, answers, str(html.resolve()) if html else "")
+    if added:
+        shift_set(work, shift_count(work) + added)
     try:      # ライブの最中なら、AI がまだ付いていると知らせる（次のコメントに、すぐ「回答中」が出る）
         livelib.touch_working(work)
     except OSError:
