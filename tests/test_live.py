@@ -948,7 +948,7 @@ def run_marked_page(html, exe):
                     b.close()
         except Exception:   # noqa: BLE001（Chromium が入っていない・待ちが切れた：下の画面なしのブラウザで試す）
             pass
-    with tempfile.TemporaryDirectory() as td:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         r = subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-first-run", "--user-data-dir=" + td,
                             "--virtual-time-budget=8000", "--dump-dom", html.as_uri()], capture_output=True, timeout=120)
     m = re.search(r'<pre id="T">(.*?)</pre>', r.stdout.decode("utf-8", "replace"))
@@ -977,11 +977,14 @@ def run_tap_page(html, js, size="1280,800"):
     if not exes:
         pytest.skip("Edge も Chrome も無い")
     html.write_text(html.read_text(encoding="utf-8").replace("</body>", js + "</body>"), encoding="utf-8")
-    with tempfile.TemporaryDirectory() as td:
-        r = subprocess.run([exes[0], "--headless=new", "--disable-gpu", "--window-size=" + size, "--no-first-run", "--user-data-dir=" + td,
-                            "--virtual-time-budget=8000", "--dump-dom", html.as_uri()], capture_output=True, timeout=120)
-    m = re.search(r'<pre id="T">(.*?)</pre>', r.stdout.decode("utf-8", "replace"))
-    if not m:
+    for exe in exes:   # Edge が何も返さない PC がある（起動してすぐ終わる）。次のブラウザで試す
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            r = subprocess.run([exe, "--headless=new", "--disable-gpu", "--window-size=" + size, "--no-first-run", "--user-data-dir=" + td,
+                                "--virtual-time-budget=8000", "--dump-dom", html.as_uri()], capture_output=True, timeout=120)
+        m = re.search(r'<pre id="T">(.*?)</pre>', r.stdout.decode("utf-8", "replace"))
+        if m:
+            break
+    else:
         pytest.skip("ブラウザが結果を返さなかった")
     return json.loads(m.group(1).replace("&quot;", '"'))
 
@@ -1116,6 +1119,50 @@ def test_card_is_large_and_can_be_moved(tmp_path, size):
     want = {"size": True, "sheet_fixed": True} if size.startswith("375") else \
         {"size": True, "wide": True, "moved": True, "in_screen": True, "ref_kept": True, "back_by_mark": True}
     assert log == want, (log, where)
+
+
+# カードを出したあとに中身が伸びる（答えの図があとから読みこまれる・ライブで答えが入る）とき。印を画面の下寄りに置いて開く
+GROW_STEPS = """const pk=document.getElementById('cm-peek'),D=document.documentElement,mk=()=>document.querySelector('mark.cm-hl[data-id="c1"]');
+  await sleep(300);if(document.body.classList.contains('panel-open')){document.getElementById('cm-open').click();await sleep(300)}
+  document.getAnimations().forEach(a=>a.finish());document.querySelector('main').style.paddingTop='900px';
+  mk().scrollIntoView({block:'center',behavior:'instant'});await sleep(100);const y=mk().getClientRects()[0];
+  mk().dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:y.left+3,clientY:y.top+3}));await sleep(200);
+  const h0=pk.offsetHeight,box=document.createElement('div');box.style.height='900px';pk.querySelector('.pk-b').appendChild(box);
+  await sleep(300);refitPeek();   /* 画面なしのブラウザでは ResizeObserver が来ないことがあるので、自分でも呼ぶ */
+  const r=pk.getBoundingClientRect();log.grew=pk.offsetHeight>=h0&&pk.querySelector('.pk-b').scrollHeight>900;log.fits=r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=D.clientWidth;
+  log.where=[r.left,r.top,r.right,r.bottom,innerWidth,innerHeight,h0];"""
+
+
+@pytest.mark.parametrize("size", ["1280,800", "1000,480"])
+def test_card_stays_in_the_window_when_its_content_grows(tmp_path, size):
+    """カードは、出したあとに中身が伸びても（図の読みこみ・ライブの答え）画面からはみ出さない。前は、伸びる前の高さで置いたまま下へ伸びた"""
+    html = tmp_path / "01_題_原稿.html"
+    html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id="00ff00ff12345678", mode="file", answers=CARD_BLOCK), encoding="utf-8")
+    log = run_tap_page(html, LIST_JS % {"steps": GROW_STEPS}, size)
+    where = log.pop("where")
+    assert log == {"grew": True, "fits": True}, (log, where)
+    assert "new ResizeObserver" in nh.page_part("page.js")
+
+
+REPLY_STEPS = """const pk=document.getElementById('cm-peek'),pop=document.getElementById('cm-pop'),mk=()=>document.querySelector('mark.cm-hl[data-id="c1"]'),wr=()=>pop.classList.contains('open');
+  const tap=t=>{const b=t.getBoundingClientRect(),o={bubbles:true,clientX:b.left+5,clientY:b.top+5,pointerId:1,isPrimary:true};t.dispatchEvent(new PointerEvent('pointerdown',o));t.dispatchEvent(new PointerEvent('pointerup',o))};
+  await sleep(300);if(document.body.classList.contains('panel-open')){document.getElementById('cm-open').click();await sleep(300)}
+  mk().click();await sleep(200);pk.querySelector('.rp-add').click();await sleep(200);log.both=wr()&&!pk.hidden;
+  const ta=pop.querySelector('textarea');tap(ta);await sleep(100);log.kept=wr()&&!pk.hidden;
+  ta.value='カードから';pop.querySelector('.ok').click();await sleep(200);
+  log.added=!wr()&&!pk.hidden&&pk.querySelectorAll('.rp').length===2&&pk.innerText.includes('カードから')&&!document.body.classList.contains('panel-open');
+  document.getElementById('cm-mode').click();const t=document.createTreeWalker(pk.querySelector('.ans-b'),NodeFilter.SHOW_TEXT).nextNode(),g=document.createRange();
+  g.setStart(t,0);g.setEnd(t,2);getSelection().removeAllRanges();getSelection().addRange(g);t.parentNode.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));await sleep(200);
+  log.part=wr()&&!pk.hidden&&pop.querySelector('.q').textContent==='答え';"""
+
+
+@pytest.mark.parametrize("size", ["375,800", "1280,800"])
+def test_follow_up_can_be_written_from_the_card(tmp_path, size):
+    """一覧を開かずに、カードの「＋ コメントを足す」から追加のコメントを書ける。書くあいだも足したあとも、カードは出たまま。
+    コメントモードでカードの答えの文を選ぶと、その部分への追加のコメントになる（一覧と同じ）"""
+    html = tmp_path / "01_題_原稿.html"
+    html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id="00ff00ff12345678", mode="file", answers=CARD_BLOCK), encoding="utf-8")
+    assert run_tap_page(html, LIST_JS % {"steps": REPLY_STEPS}, size) == {"both": True, "kept": True, "added": True, "part": True}
 
 
 NAV_STEPS = """const on=()=>[...document.querySelectorAll('nav a')].findIndex(a=>a.classList.contains('on')),secs=[...document.querySelectorAll('section')];

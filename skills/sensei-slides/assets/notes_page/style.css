@@ -268,6 +268,8 @@ body.cm-on .ans-shot,body.cm-on .ans-shot .ans-fig{cursor:crosshair;-webkit-user
 .cm-peek .pk-x{border-color:transparent;font-size:18px;line-height:1;padding:3px 8px;color:var(--muted)}
 .cm-peek.sheet button{padding:5px 12px}.cm-peek.sheet .pk-x{padding:5px 10px}
 .cm-peek .pk-b{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 12px 12px}
+.cm-peek .pk-f{padding:6px 12px;border-top:1px solid var(--line)}
+.cm-peek .rp-add{border-style:dashed;color:var(--band)}
 .cm-peek b.st-none{color:var(--cm)}.cm-peek b.st-ans,.cm-peek b.st-unread{color:var(--ok)}
 .cm-peek .q{font-size:12px;color:#7c5a1a;max-height:4.8em;overflow:auto;margin:0 0 2px}
 .cm-peek .t{white-space:pre-wrap;color:var(--ink)}
