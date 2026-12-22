@@ -1084,6 +1084,41 @@ def test_card_words_and_print():
     assert all(k in nh.WORDS_EN for k in nh.WORDS_JA if k.startswith("pk_"))
 
 
+# 読み込み直し。1回目：番号で2枚目へ飛び（番地に #s2 が付く）、3枚目の途中まで送って読み込み直す。2回目：同じ段落が同じ高さにあるか
+RELOAD_STEPS = """const p=()=>document.querySelectorAll('section')[2].querySelector('.notes p'),top=()=>p().getBoundingClientRect().top;
+  if(!sessionStorage.getItem('ph')){await sleep(700);document.querySelectorAll('nav a')[1].click();go(1);await sleep(300);
+    scrollBy({top:top()-250,behavior:'instant'});sessionStorage.setItem('ph',top());location.reload();await sleep(1e7)}
+  await sleep(700);log.hash=location.hash;log.off=Math.abs(top()-sessionStorage.getItem('ph'))<=2;log.moved=scrollY>300;log.cur=cur;"""
+
+
+@pytest.mark.parametrize("longer", [False, True])
+def test_reload_starts_where_the_reader_was(tmp_path, longer):
+    """読み込み直すと、見ていた段落が同じ高さにある（前は番地の #s2 が勝ち、2枚目の頭へ戻った）。作り直しで上の枚が長くなっても、同じ段落から"""
+    items = [(t, a, b, f"{i}枚目の段落。") for i, (t, a, b, _) in enumerate(ITEMS)]
+    html = tmp_path / "01_題_原稿.html"
+    page = nh.build_html(DECK, items, ["", "", ""], page_id="00ff00ff12345678", mode="file").replace("</head>", "<style>section{min-height:900px}</style></head>")
+    if longer:   # 2回目に開いたときだけ、1枚目が長い
+        page = page.replace("<body", "<script>if(sessionStorage.getItem('ph'))document.documentElement.insertAdjacentHTML('beforeend','<style>#s1{min-height:1500px!important}</style>')</script><body", 1)
+    html.write_text(page, encoding="utf-8")
+    log = run_tap_page(html, LIST_JS % {"steps": RELOAD_STEPS})
+    assert log == {"hash": "#s2", "off": True, "moved": True, "cur": 2}, log
+
+
+CLICK_STEPS = """const E=(t,k,x,y)=>t.dispatchEvent(new MouseEvent(k,{bubbles:true,cancelable:true,button:0,clientX:x,clientY:y})),wr=()=>document.querySelector('#cm-pop').classList.contains('open');
+  await sleep(300);document.getElementById('cm-mode').click();const t=document.querySelector('.shot');t.style.minHeight='200px';t.scrollIntoView({block:'center',behavior:'instant'});await sleep(100);
+  const r=t.getBoundingClientRect(),x=r.left+r.width*.3,y=r.top+r.height*.3;
+  E(t,'mousedown',x,y);E(t,'mousemove',x+2,y+2);E(t,'mouseup',x+2,y+2);E(t,'click',x+2,y+2);await sleep(200);
+  log.click=wr()||!!document.querySelector('.cm-rect.tmp');
+  E(t,'mousedown',x,y);E(t,'mousemove',x+60,y+40);E(t,'mouseup',x+60,y+40);E(t,'click',x+60,y+40);await sleep(200);log.drag=wr()&&!!document.querySelector('.cm-rect.tmp');"""
+
+
+def test_click_alone_does_not_start_a_comment(tmp_path):
+    """コメントモードでスライドをクリックしただけでは、コメントを始めない（枠も残さない）。ドラッグで囲んだときだけ始まる"""
+    html = tmp_path / "01_題_原稿.html"
+    html.write_text(nh.build_html(DECK, ITEMS, ["", "", ""], page_id="00ff00ff12345678", mode="file"), encoding="utf-8")
+    assert run_tap_page(html, LIST_JS % {"steps": CLICK_STEPS}) == {"click": False, "drag": True}
+
+
 # カードの大きさと、つかんで動かす（page.js の PEEK の「つかんで動かす」）。%(sel)s：カードの元の印、%(top)s：カードの上の端の下限（上の欄の下）
 DRAG_STEPS = """const pk=document.getElementById('%(card)s'),card=()=>!pk.hidden,B=()=>pk.getBoundingClientRect(),D=document.documentElement;
   const mk=()=>document.querySelector('%(sel)s'),PD=(t,type,x,y)=>t.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:y,pointerId:1,isPrimary:true,button:0}));

@@ -377,7 +377,24 @@ document.addEventListener('keydown',e=>{if(tgt(e).closest('input,textarea,.jsctl
 function pickCur(){if(Date.now()-goAt<800)return;const H=innerHeight;
  for(let k=0;k<secs.length;k++){const r=secs[k].getBoundingClientRect();if(Math.min(r.bottom,H)-Math.max(r.top,0)>r.height/2){if(k!==cur)mark(k);return}}}
 addEventListener('scroll',pickCur,{passive:true});addEventListener('resize',pickCur);
-const h=location.hash.match(/^#s(\d+)$/);if(h)go(+h[1]-1);else mark(0);
+/* 読み込み直したとき（「新しい版を読みこむ」・F5）は、見ていた位置から始める。ページを離れるときに、画面のいちばん上に見えている原稿の段落と、その画面の中の高さを
+   このタブに覚え、同じ段落を同じ高さに置く（作り直して枚や段落が増えてもずれないよう、段落の文で探す。無ければ同じ枚の頭）。前は番地の #s3 が勝ち、最後に番号で飛んだ枚の頭へ戻っていた。
+   並びは、一覧が開く・画像がそろうまでに動くので、load のあとまで置き直す（そのあいだに自分で動かしたら触らない） */
+const POSKEY='zemi-pos:'+location.pathname;let posOK=false,posTouched=false;
+const POS=(()=>{try{const n=performance.getEntriesByType('navigation')[0];return n&&/^(reload|back_forward)$/.test(n.type)?JSON.parse(sessionStorage.getItem(POSKEY)||'null'):null}catch(e){return null}})();
+const posP=s=>[...s.querySelectorAll('.notes p')],posTxt=p=>p.textContent.trim().slice(0,60);
+function savePos(){if(!posOK&&!posTouched)return;const y=Math.max(0,document.querySelector('header').getBoundingClientRect().bottom)+4;
+ for(let i=0;i<secs.length;i++){if(secs[i].getBoundingClientRect().bottom<=y)continue;
+  const p=posP(secs[i]).find(q=>q.getBoundingClientRect().bottom>y);
+  try{sessionStorage.setItem(POSKEY,JSON.stringify({s:i,t:p?posTxt(p):'',top:Math.round((p||secs[i]).getBoundingClientRect().top)}))}catch(e){}return}}
+function restorePos(){if(!POS||posTouched||!secs.length)return;const s=secs[Math.min(POS.s,secs.length-1)],same=q=>posTxt(q)===POS.t;
+ const p=POS.t&&(posP(s).find(same)||secs.flatMap(posP).find(same));
+ scrollBy({top:(p||s).getBoundingClientRect().top-(p||!POS.t?POS.top:document.querySelector('header').offsetHeight+8),behavior:'instant'});pickCur()}
+['wheel','touchstart','pointerdown','keydown'].forEach(t=>addEventListener(t,()=>{posTouched=true},{passive:true,capture:true}));
+addEventListener('pagehide',savePos);addEventListener('beforeunload',savePos);
+addEventListener('load',()=>{restorePos();setTimeout(restorePos,250);setTimeout(()=>{posOK=true},320)});
+const h=location.hash.match(/^#s(\d+)$/);
+if(POS){try{history.scrollRestoration='manual'}catch(e){}mark(Math.min(POS.s,secs.length-1));restorePos()}else if(h)go(+h[1]-1);else mark(0);
 
 /* ================= コメント機能 =================
    文章：コメントモードで原稿の文章を選ぶ → その範囲にコメント（引用＋前後の文脈＋文字位置で記録）
@@ -712,7 +729,7 @@ function moveDrag(e){const [x,y,w,hh]=dragRect(e);Object.assign(drag.tmp.style,{
 document.addEventListener('mousemove',e=>{if(drag)moveDrag(e)});
 function endDrag(e){
   let [x,y,w,hh]=dragRect(e);const d=drag;drag=null;
-  if(w*d.b.width<8&&hh*d.b.height<8){w=.04;hh=.06;x=clamp(d.x0-w/2);y=clamp(d.y0-hh/2);}  // クリックだけなら小さな枠
+  if(w*d.b.width<8&&hh*d.b.height<8){d.tmp.remove();return}   // クリックだけではコメントを始めない（囲んだときだけ）
   const rect=[x,y,w,hh].map(v=>Math.round(v*1000)/1000);
   Object.assign(d.tmp.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:hh*100+'%'});
   if(d.ans){const c=IT.find(c=>c.id===d.ans.cid);if(!c){d.tmp.remove();return;}
@@ -1287,5 +1304,6 @@ $('#cm-msg').textContent=msgBase();
 load();render();if(RO){legacyNote();liveProbe()}
 /* 広い画面では、コメントか答えがあればサイドバーを開いて始める（閉じたら覚える）。狭い画面は閉じて始め、印を押すと下から出る */
 try{if(matchMedia('(min-width:900px)').matches&&localStorage.getItem(PANELKEY)!=='closed'&&IT.length)setPanel(true);}catch(e){}
+restorePos();
 liveStart();
 </script></body></html>
