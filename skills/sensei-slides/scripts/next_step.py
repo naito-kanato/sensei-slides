@@ -224,8 +224,9 @@ def standard_steps(work: Path, kind: str):
                          f"OK が出たら、制作の担当1人を起動（`brief.py 制作の担当 {w}`）")
         return out, (f"制作の担当1人を起動（`brief.py 制作の担当 {w}`）。scaffold（設計メモから組む）→ 図 → 残った TODO と原稿 → make_deck（3回まで）→ 原稿HTML")
     return out, (f"手順7：制作の担当の返答に make_deck の「渡す前の確認：渡してよい」があれば、そのままユーザーに渡す（check_done は make_deck が最後の回に走らせ済み。"
-                 f"返答に無いときだけ python {SKILL}/scripts/check_done.py \"{pptx.as_posix()}\"）。" + handoff_text(work) +
-                 "✘ が残ったら（制作の担当が make_deck の上限で止まったとき）、残った所を報告してユーザーに【質問】（越えて直す・このまま受け取る）。"
+                 f"返答に無いときだけ python {SKILL}/scripts/check_done.py \"{pptx.as_posix()}\"）。" + "渡す前に、メインが一覧の画像を1回見て、話の誤り・枚どうしの食い違い・読めない図があれば、自分で直して `make_deck.py <work> --main`（2回まで。steps.md 5節「メインの仕上げ直し」）。"
+                 + handoff_text(work) +
+                 "✘ が残ったら（制作の担当が make_deck の上限で止まったとき）も、同じ2回で直す。それでも残ったら、残った所を報告してユーザーに【質問】（越えて直す・このまま受け取る）。"
                  "越えて直すなら、制作の担当に【続けて頼む】（`make_deck.py <work> --over` で残った所だけ。"
                  "新しい担当を起動しない：起動のたびに資料と設計メモを読み直す分が丸ごと増える）")
 

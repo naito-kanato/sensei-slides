@@ -120,6 +120,30 @@ def test_make_deck_stops_at_the_cap(tmp_path, capsys):
     assert make_deck.run_budget(tmp_path) == (stage, 0, budget.MAKE_DECK_CAPS[stage])
 
 
+def test_main_can_fix_twice_after_the_worker(tmp_path, capsys):
+    """制作の担当の回数を使い切っても、メインの仕上げ直し（--main）は別に2回まで。組む前には使えず、担当の回数にも足さない。"""
+    import json
+    import budget
+    import build_log
+    import make_deck
+    (tmp_path / "build.py").write_text("", encoding="utf-8")
+    assert make_deck.gate(tmp_path, [str(tmp_path), "--main"]) == 1 and "組み終えたあと" in capsys.readouterr().out
+    log = tmp_path / build_log.LOG
+
+    def write(mains):
+        rows = [{"t": "2026-12-22 10:00:0%d" % i, "sig": [str(i)]} for i in range(budget.STANDARD_MAKE_DECK)]
+        rows += [{"t": "2026-12-22 11:00:0%d" % i, "sig": ["m%d" % i], "main": True} for i in range(mains)]
+        log.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    write(1)
+    assert make_deck.gate(tmp_path, [str(tmp_path)]) == 1                       # 担当の回は止まったまま
+    assert make_deck.run_budget(tmp_path)[1] == budget.STANDARD_MAKE_DECK        # メインの回は担当の回に足さない
+    r = make_deck.gate(tmp_path, [str(tmp_path), "--main"])
+    assert (r.stage, r.used, r.cap) == (budget.MAIN_FIX, 1, 2)
+    write(2)
+    capsys.readouterr()
+    assert make_deck.gate(tmp_path, [str(tmp_path), "--main"]) == 1 and "ユーザーに【質問】" in capsys.readouterr().out
+
+
 def test_libreoffice_gap_shift():
     import check_layout
     assert check_layout.LO_GAP_SHIFT >= 3.9   # 2つのデッキで実測した PowerPoint との差の最小

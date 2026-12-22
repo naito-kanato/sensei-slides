@@ -4,9 +4,10 @@
     python <skill>/scripts/make_deck.py <work> --no-render   # 描かずに組むだけ（ふだんは使わない）
     python <skill>/scripts/make_deck.py <work> --no-pp       # ERROR 0 の回も PowerPoint で確かめない
     python <skill>/scripts/make_deck.py <work> --over        # 回数の上限を超えて回す（ユーザーが許したときだけ）
+    python <skill>/scripts/make_deck.py <work> --main        # メインの仕上げ直し（制作の担当が戻ったあと、2回まで。許可は要らない）
     python <skill>/scripts/make_deck.py <work> --final       # 上限のあと、直したものを描いて確かめるだけの1回（段階ごとに1回。回数に数えない）
 
-回数の上限：仕上げは4回、完成後のレビューのあとの直しは2回（budget.py。オプション「回数の上限」で多め・なしにできる）。上限に来たら組まずに止まる。
+回数の上限：仕上げは4回（担当2人の回は3回）、完成後のレビューのあとの直しは2回、メインの仕上げ直しは2回（budget.py。オプション「回数の上限」で多め・なしにできる）。上限に来たら組まずに止まる。
 描くのは、ふだんは PowerPoint を使わない描画（render_check_py.py。pptx だけから文字の配置を計算し、PowerPoint と同じ形の
 shapes.json と画像を作る）。PowerPoint がある PC では、それで ERROR 0 になった回にだけ PowerPoint で1回描いて確かめ、
 PowerPoint の結果を検査の結果にする（食い違った所は出す）。PowerPoint が無い PC（Mac・Linux など）は新しい描画だけで最後まで進む。
@@ -307,16 +308,19 @@ def final_used(work: Path, stage: str) -> bool:
     return any(r.get("t", "") >= t0 for r in recs)
 
 
-def run_budget(work: Path) -> tuple[str, int, int]:
-    """(段階の名前, この段階で回した回数, 上限)。review.md ができたあとは、そのあとに回した回数を数える。"""
+def run_budget(work: Path, main_fix: bool = False) -> tuple[str, int, int]:
+    """(段階の名前, この段階で回した回数, 上限)。review.md ができたあとは、そのあとに回した回数を数える。
+    main_fix＝メインの仕上げ直し（--main）：担当の回とは別に数える。"""
     work = Path(work)
     recs = build_log.load(work)
-    if (work / "review.md").exists():
+    if main_fix:
+        stage, used = budget.MAIN_FIX, sum(1 for i, r in enumerate(recs) if r.get("main") and not build_log.same_as_before(recs, i))
+    elif (work / "review.md").exists():
         t0 = review_started(work)
         stage, used = "完成後のレビューのあとの直し", sum(1 for i, r in enumerate(recs)
-                                                    if r.get("t", "") >= t0 and not r.get("final") and not build_log.same_as_before(recs, i))
+                                                    if r.get("t", "") >= t0 and not r.get("final") and not r.get("main") and not build_log.same_as_before(recs, i))
     else:
-        stage, used = "仕上げ", sum(1 for i, r in enumerate(recs) if not r.get("final") and not build_log.same_as_before(recs, i))
+        stage, used = "仕上げ", sum(1 for i, r in enumerate(recs) if not r.get("final") and not r.get("main") and not build_log.same_as_before(recs, i))
     # 中身が前の回とまったく同じ回（何も直さずにもう一度回した）は数えない。Codex の試しで、仕上げの4回のうち2回がこれだった
     base = budget.STANDARD_MAKE_DECK if stage == "仕上げ" and budget.standard_flow(work) else budget.MAKE_DECK_CAPS[stage]
     c = budget.cap(work, base)   # オプション「回数の上限」（標準・多め・なし）
@@ -353,7 +357,11 @@ class Round:
 def gate(work: Path, argv: list):
     """組む前に止める所（回数の上限・トークンの上限・--final の使い済み・build.py が無い・担当を起動せずに組んだ）。
     止めるなら終わりの番号（int）、進むなら Round。"""
-    stage, used, cap = run_budget(work)
+    main_fix = "--main" in argv
+    stage, used, cap = run_budget(work, main_fix)
+    if main_fix and ("--final" in argv or not budget.standard_flow(work) or not build_log.load(work)):
+        print("✘ --main は、制作の担当が組み終えたあとに、メインが仕上げを直すときだけ（質問回答のデッキ・まだ組んでいない回では使わない。--final とは一緒に使わない）")
+        return 1
     tok, tok_note = budget.tokens_guard(work, "--over" in argv)
     if tok:
         print(tok)
@@ -364,10 +372,14 @@ def gate(work: Path, argv: list):
     if final and final_used(work, stage) and not second_final_ok(work):
         print(f"✘ 最後の確かめ（--final）は、{stage}で1回だけ。もう使った。残った所を返答に書いて終える")
         return 1
+    if main_fix and used >= cap and "--over" not in argv:
+        print(f"✘ make_deck の上限：{stage}は {cap} 回まで（もう {used} 回回した）。ここで止め、残った所を報告してユーザーに【質問】（越えて直す・このまま受け取る）。"
+              "越えるのは、ユーザーが許したときだけ（--main --over）")
+        return 1
     if used >= cap and "--over" not in argv and not final:
         standard = budget.standard_flow(work)
         print(f"✘ make_deck の上限：{stage}は {cap} 回まで（もう {used} 回回した）。ここで止める。"
-              + ("残った ERROR・WARN・✘ を返答に書いて終える（ユーザーが越えてよいと言ったら、メインがあなたに続けて頼む。"
+              + ("残った ERROR・WARN・✘ を返答に書いて終える（残りはメインが --main で2回まで直す。担当は --main を使わない。ユーザーが越えてよいと言ったら、メインがあなたに続けて頼む。"
                  "そのときは --over を付けて、残った所だけ直す）。" if standard else
                  "残った ERROR・WARN・✘ を返答に書いて終える（完成後のレビューが、直すかを決める）。")
               + ("完成後のレビューのあとの直しには、これとは別に回数がある（許可は要らない）。" if stage == "仕上げ" and not standard else "")
@@ -505,10 +517,11 @@ def report(r: Round):
     r.color_todo = any(item == "原稿と図の色" and mk == "△" for mk, item, _ in r.notes)
     r.todo = bool(r.n_err or r.n_x or r.color_todo)
     # WARN は止めない。ERROR・✘ が0になった最初の回に、画像を見て1回だけ「直す／残す（理由）」を決めさせる（steps.md 5節）。
-    # 並べるだけだと手付かずのまま渡り、WARN を追わせると組み直しが重なって新しい ERROR・✘ を生んだので、判断は1回にする
-    judged = any(x.get("judge") for x in build_log.load(work))
+    # 並べるだけだと手付かずのまま渡り、WARN を追わせると組み直しが重なって新しい ERROR・✘ を生んだので、判断は1回にする（メインの仕上げ直しでは求めない：担当がもう判断した）
+    judged = r.stage == budget.MAIN_FIX or any(x.get("judge") for x in build_log.load(work))
     r.judge = not r.todo and bool(r.n_warn) and not judged and not r.final
-    runs = build_log.append(work, r.pptx, r.n_err, r.n_warn, r.n_x, final=r.final, judge=r.judge)
+    runs = build_log.append(work, r.pptx, r.n_err, r.n_warn, r.n_x, final=r.final, judge=r.judge,
+                            main=r.stage == budget.MAIN_FIX)
     recs = build_log.load(work)
     same = bool(recs) and build_log.same_as_before(recs, len(recs) - 1)
     changed = []
