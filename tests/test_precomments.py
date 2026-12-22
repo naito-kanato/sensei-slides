@@ -54,6 +54,34 @@ def test_lines_are_read_and_checked():
     assert marks(pc.lines_check(REVIEW.split("## AI の問い")[0] + "## AI の問い\n- なし（根で全部閉じた）\n", TEXTS))["AI の問い"][1].startswith("根の問いが無い根")
 
 
+def test_questions_are_capped_by_body_slides():
+    """問いの総数は本文の枚数まで。超えたら ✘（問いに回しすぎて本文が粗くなった）。枚数が分からないときは数えない。"""
+    assert marks(pc.lines_check(REVIEW, TEXTS, body_n=3))["AI の問い"][0] == "✔"
+    m, msg = marks(pc.lines_check(REVIEW, TEXTS, body_n=2))["AI の問い"]
+    assert m == "✘" and "3 件" in msg and "2 枚" in msg and "本文・原稿に中身を入れる" in msg
+    assert marks(pc.lines_check(REVIEW, TEXTS))["AI の問い"][0] == "✔"
+
+
+def test_cap_counts_body_slides_of_the_memo_and_care_in_the_script_is_a_destination(tmp_path):
+    """設計メモの表の本文の枚（表紙・まとめは除く）で数える。原稿に入れた穴の行も行き先になる。"""
+    import check_outline as co
+    import check_memo
+    head = "- 聞き手のテーマへの詳しさ：多少知っている\n\n## 2. 話の順番\n\n| # | ●見出し | 青帯 |\n|---|---|---|\n| 1 | 表紙 | — |\n"
+    care = "\n## 9. 引っかかりへの手当て\n- [3] 根R1 → 原稿の最初に\n- [5] 根R1 の言い直し：「待ちが減るのは越える回数が増えるから」（原稿）\n"
+    two = head + "| 3 | 山を越える | a |\n| 5 | 待ち時間 | b |\n| 7 | まとめ | c |\n" + care
+    assert len(check_memo.body_rows(two)) == 2
+    rv = tmp_path / "memo_review.md"
+    rv.write_text(REVIEW, encoding="utf-8")
+
+    def run(text):
+        return co.reasoning(tmp_path / "memo.md", text, review="memo_review.md", default_level=0, what="設計メモ")
+    assert any(m == "✘" and "本文の 2 枚より多い" in msg for m, _, msg in run(two))
+    rv.write_text(REVIEW.replace("- [6] 穴「単位 meV ⇒ 温度」｜根：なし｜引用：「meV」｜問い：meV は温度でいうとどれくらい？\n", ""), encoding="utf-8")
+    assert any(m == "✘" and "[6]" in msg for m, item, msg in run(two) if item == "推論距離の手当て")
+    ok = run(two + "- [6] 穴 → 本文に「1 meV は約 12 K」（根と別）\n")
+    assert {m for m, item, _ in ok if item in ("AI の問い", "推論距離の手当て")} == {"✔"}
+
+
 def test_items_have_the_paper_shape_and_order(tmp_path):
     """読む人のコメントと同じ形（kind text・引用の位置）に "by":"ai"、根の問いは "root":true。番号はスライドの順。"""
     ai, err = pc.build(REVIEW, NOTES)

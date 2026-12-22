@@ -16,7 +16,7 @@
     （構成案のレビューの推論距離の監査が、これを前提にする。references/inference-distance.md）
   推論距離の行き先：構成案のレビューの結果（outline.md と同じフォルダの outline_review.md）の
     穴の行（「[番号] 「A ⇒ B」｜種類｜要否｜…」、穴1つに1行。要否は 筋・語・あと・像・深 のうち当たるもの全部）で、要1・要2・要4があるスライドと、要3が丁寧さより多いスライドに、
-    行き先がある：outline.md の「## 引っかかりへの手当て」（根で閉じた・採らない）か、outline_review.md の「## AI の問い」か「## 設計に戻す穴」に [番号] で載っている。
+    行き先がある：outline.md の「## 引っかかりへの手当て」（根で閉じた・本文か原稿に入れた・採らない）か、outline_review.md の「## AI の問い」か「## 設計に戻す穴」に [番号] で載っている。
     「深」と、要と深の両方の行（迷い）は数えない（迷いは一覧に出す）。載っていなければ ✘。
     レビューの前（outline_review.md が無い）・根の段の前（「## 根」が無い）なら数えない。AI の問いの行の形は precomments.lines_check
   照合できるのは、数えた結果と手当てが食い違っていないかまで。穴の数そのものは推論距離の担当の判断。
@@ -420,20 +420,25 @@ def reasoning(outline: Path, text: str, require_review: bool = False, small: boo
         return res + root_care(rv_text, text, measure=True)
     res += root_care(rv_text, text)
     if not re.search(r"^##\s*根\s*$", rv_text, re.M):   # 推論距離の担当は穴を書くだけ。行き先は根の担当が根のあとに決める
-        res.append(("・", "推論距離の手当て", f"まだ（根の担当が根をまとめて手当てしたあと、残りの穴を1つずつ AI の問い・設計に戻す・採らない に振り分ける）"))
+        res.append(("・", "推論距離の手当て", f"まだ（根の担当が根をまとめて手当てしたあと、残りの穴を1つずつ 本文か原稿に入れる・AI の問い・設計に戻す・採らない に振り分ける）"))
         return res
     import precomments
-    res += precomments.lines_check(rv_text, precomments.script_texts(outline.parent))
+    if what == "設計メモ":
+        import check_memo
+        body = check_memo.body_rows(text)
+    else:
+        body = body_rows(text)
+    res += precomments.lines_check(rv_text, precomments.script_texts(outline.parent), body_n=len(body) if body else None)
     asked = {q["slide"] for q in precomments.parse(rv_text)[0] if not q["source"]}   # 資料の問いは穴の行き先にならない
     back = returned_slides(rv_text)
     missing = [i for i in need if i not in cared(text) | asked | back]
     if missing:
         res.append(("✘", "推論距離の手当て", "穴の行き先が無いスライド：" + "・".join(f"[{i}]" for i in missing)
                     + f"（筋・語・像がある、または あと が丁寧さ {lv} より多い。穴を1つずつ：根で閉じたなら手当てに `- [番号] 穴 → 根R1 に置き換え`、"
-                    f"閉じなければ {REVIEW} の「## AI の問い」に問いを、話の筋が切れるなら「## 設計に戻す穴」へ。採らないなら手当てに理由つきで。「深」は書かなくてよい）"))
+                    f"抜けると説明が粗くなるなら本文か原稿に中身を入れて手当てに `- [番号] 穴 → 原稿に「…」（根と別）`、抜けても通るなら {REVIEW} の「## AI の問い」に問いを、話の筋が切れるなら「## 設計に戻す穴」へ。採らないなら手当てに理由つきで。「深」は書かなくてよい）"))
     else:
         res.append(("✔", "推論距離の手当て", f"穴の要る {len(need)} 枚（{'・'.join(f'[{i}]' for i in need) or 'なし'}）に行き先がある"
-                    "（根で閉じた・AI の問い・設計に戻す・採らない）"))
+                    "（根で閉じた・本文か原稿に入れた・AI の問い・設計に戻す・採らない）"))
     doubt = sorted({i for i, hl in hs.items() if any(unsure(need) for _, _, need in hl)} - set(need) - cared(text))
     if doubt:
         res.append(("・", "推論距離の迷い", "要と深の両方が付いた穴のある枚：" + "・".join(f"[{i}]" for i in doubt)

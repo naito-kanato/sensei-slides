@@ -1,7 +1,7 @@
 """AI の問い（事前のコメント）：根の担当がレビューの結果（講座 memo_review.md・発表 outline_review.md）の
 「## AI の問い」に書いた行を確かめ、読む人のコメントと同じ形にして、原稿のページのコメントの置き場（comments/live.json）に入れる。
 
-スライドの手当ては根だけ（inference-distance.md 5節）。根で閉じなかった穴は、スライドに足さず、ここで AI の問いにして、
+抜けると説明が粗くなる穴は本文・原稿に入れてある（inference-distance.md 5節）。残りの、もう一段深く知りたい人のための穴を、ここで AI の問いにして（総数は本文の枚数まで）、
 渡したあとで回答の担当が答える（答えは根の言葉で）。paper-live-diagram の事前のコメントと同じ形・同じ印・同じ順：
 入れたコメントには "by": "ai"（根の問いは "root": true も）が付き、ページでは「AI の問い」「AI の問い（土台）」の印が出る。
 答える順は、読む人のコメントが先、AI の問いは1件ずつ（根の問いが先。answers_add.pick）。
@@ -103,9 +103,10 @@ def script_texts(work: Path) -> dict:
     return out
 
 
-def lines_check(review_text: str, texts: dict | None = None, measure: bool = False):
+def lines_check(review_text: str, texts: dict | None = None, measure: bool = False, body_n: int | None = None):
     """「## AI の問い」の [(印, 項目, 説明)]。根の段（「## 根」）より前は何も出さない。
-    ✘：形の崩れた行・根の問いの無い根・無い根を指す行・「## 推論距離」に無い穴・引用がその枚の原稿に無い（texts があるとき）"""
+    ✘：形の崩れた行・根の問いの無い根・無い根を指す行・「## 推論距離」に無い穴・引用がその枚の原稿に無い（texts があるとき）・
+    問いの総数が本文の枚数 body_n を超える（分かるとき）"""
     import check_outline as co
     if measure or not re.search(r"^##\s*根\s*$", review_text, re.M):
         return []
@@ -138,6 +139,10 @@ def lines_check(review_text: str, texts: dict | None = None, measure: bool = Fal
     dup = len(qs) - len({qid(q) for q in qs})
     if dup:
         res.append(("✘", "AI の問い", f"同じ穴・同じ根の問いが {dup} 件重なっている（1つの穴・根に問い1つ）"))
+    if body_n is not None and len(qs) > body_n:
+        res.append(("✘", "AI の問い", f"問いが {len(qs)} 件で、本文の {body_n} 枚より多い（{len(qs) - body_n} 件減らす）。"
+                    "①抜けると説明が粗くなる穴は、問いにせず本文・原稿に中身を入れる ②同じことを聞く問いを1つにまとめる "
+                    "③話の筋に遠いものを、手当てに理由つきで採らない（inference-distance.md 5節4）"))
     if not any(m == "✘" for m, _, _ in res):
         nr, ns = sum(q["root"] for q in qs), sum(bool(q["source"]) for q in qs)
         res.append(("✔", "AI の問い", f"根の問い {nr}・穴の問い {len(qs) - nr - ns}・資料の問い {ns}（渡したあとで回答の担当が答える）"))

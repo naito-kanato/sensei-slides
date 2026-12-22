@@ -209,7 +209,7 @@ def standard_steps(work: Path, kind: str):
             if "根の担当" in launched:
                 return out, "根の担当が書き終えるのを待つ（終わりの知らせを待つ）"
             return out, (f"根の担当1人を起動（`brief.py 根の担当 {w}`）。推論距離の穴の行だけを本文を読まずに眺めて根をまとめ（{review.name} の「## 根」）、"
-                         "根の手当てを入れ、残りの穴を1つずつ行き先（根で閉じた・AI の問い・設計に戻す）に振り分ける。"
+                         "根の手当てを入れ、残りの穴を1つずつ行き先（根で閉じた・本文か原稿に入れる・AI の問い（本文の枚数まで）・設計に戻す）に振り分ける。"
                          "戻ったら、その返答の最後の「次：」の行のとおりに（無ければ next_step をもう一度）")
     pptx = find_pptx(work) if build.exists() else None
     import language
