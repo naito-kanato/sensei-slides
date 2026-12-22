@@ -6,7 +6,7 @@
 
 ![依頼から、AI が話の筋を決め、枚の順とつなぎを決め、聞き手が止まる所を埋め、検査で止めて直させ、スライドと読み上げ原稿ができ、ライブで開いた原稿のページで文を選んで書いたコメントを AI が見つけて、そのページに答え（一覧に「未読の答え 1 件」）、次の回へ進むまで（講座の見本で、動く絵）](docs/flow.gif)
 
-版 0.13.0（2026-12-16）。**[最新版をダウンロード](https://github.com/naito-kanato/sensei-slides/releases/latest/download/sensei-slides.zip)**（スキル入りの作業フォルダ一式の zip）。変更の記録は [CHANGELOG.md](CHANGELOG.md)。
+版 0.14.0（2026-12-22）。**[最新版をダウンロード](https://github.com/naito-kanato/sensei-slides/releases/latest/download/sensei-slides.zip)**（スキル入りの作業フォルダ一式の zip）。変更の記録は [CHANGELOG.md](CHANGELOG.md)。
 
 Codex や Claude Code などの AI エージェントで使うスキルです（Antigravity・GitHub Copilot でも読めます）。頼むだけで、**PowerPoint のスライド（.pptx）・読み上げ原稿・原稿を読むための HTML** ができます。
 使い方は2つあります。
