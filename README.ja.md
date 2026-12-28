@@ -10,7 +10,7 @@ Codex や Claude Code などの AI エージェントに入れて使うスキル
 - 読み上げ原稿（各スライドのノート欄。出典も）
 - スライドと原稿を並べて読むページ（HTML）。文や図にコメントすると、同じページに答えが出ます
 
-版 0.14.0（2026-12-23）。**[最新版をダウンロード](https://github.com/naito-kanato/sensei-slides/releases/latest/download/sensei-slides.zip)**（スキル入りの作業フォルダ一式の zip）。変更の記録は [CHANGELOG.md](CHANGELOG.md)。
+版 1.0.0（2026-12-28）。**[最新版をダウンロード](https://github.com/naito-kanato/sensei-slides/releases/latest/download/sensei-slides.zip)**（スキル入りの作業フォルダ一式の zip）。変更の記録は [CHANGELOG.md](CHANGELOG.md)。
 
 ## 頼むと起きること
 
