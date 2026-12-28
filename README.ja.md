@@ -25,23 +25,27 @@ Codex や Claude Code などの AI エージェントに入れて使うスキル
 
 ## 見本
 
-「GPS はどうやって場所を知るのか、なぜ相対論が要るのか」を、英語の一言と2つの返事だけで頼んで作った1回分です（23枚。原稿は英語です）。選んだのではなく、1回頼んでできた物です。頼む人の返事と2件のコメントは、見本のために書いた物です。手で直したのは、スライドの出典の1行と、答えの出典の書き方、コメントの付いた位置です。
+タンパク質の形を当てる AI「AlphaFold」の論文を渡して、一言と2つの返事だけで作った、ゼミ発表1回分です（32枚、話すと40分ほど）。頼んだ文と返事は次のとおりです。
 
-![原稿のページ：スライドと原稿が並び、右の一覧にコメントと答えが出ている](docs/sample-notes.jpg)
+> 先生スライドで、この論文の発表スライドを作って
+>
+> （2つの問いへの返事）研究室のゼミで話します。聞くのは情報系の学生で、ニューラルネットは授業で習って、自分で学習を回したことがあります。タンパク質は高校の生物で習ったくらいで、アミノ酸がつながった物だと言える程度です。Transformer や attention は、名前を聞いたことがあるくらい。終わったら、AlphaFold は何を入れると何が出てくるのか、なぜ急に当たるようになったのか、予測をどこまで信じていいのかを、自分の言葉で話せるようになってほしいです。
 
-![見本のスライド（1〜4枚目）](docs/sample-slides-1.jpg)
+選んだのではなく、1回頼んでできた物を、手を入れずに載せています。返事と2件のコメントは、見本のために書いた物です。
+
+![原稿のページ：スライドと原稿が並び、右の一覧にコメントと答えが出ている](docs/sample-notes.ja.jpg)
+
+![見本のスライド（1〜4枚目）](docs/sample-slides-1.ja.jpg)
 
 <details>
-<summary><b>残りのスライドを全部見る（5〜23枚目）</b></summary>
+<summary><b>残りのスライドを全部見る（5〜32枚目）</b></summary>
 
-![見本のスライド（5〜23枚目）](docs/sample-slides-2.jpg)
+![見本のスライド（5〜32枚目）](docs/sample-slides-2.ja.jpg)
 </details>
 
-ページそのものは [samples/](samples/How%20GPS%20knows%20where%20you%20are_script.html) にあります（落としてブラウザで開く）。頼んだ文と返事は次のとおりです。
+ページそのものは [samples/](samples/AlphaFold%E3%81%AF%E3%81%AA%E3%81%9C%E6%80%A5%E3%81%AB%E5%BD%93%E3%81%9F%E3%82%8B%E3%82%88%E3%81%86%E3%81%AB%E3%81%AA%E3%81%A3%E3%81%9F%E3%81%AE%E3%81%8B_%E5%8E%9F%E7%A8%BF.html) にあります（落としてブラウザで開く）。テーマだけから作った講座の見本（[GPS と相対論](samples/How%20GPS%20knows%20where%20you%20are_script.html)、英語）もあります。
 
-> Make me a lecture on how GPS knows where I am, and why it has to care about relativity.
->
-> （2つの問いへの返事）I use maps on my phone every day but never studied physics past high school. … Afterwards I'd like to explain to a friend how the phone works out where I am, why it needs that many satellites, and why GPS would go wrong if nobody corrected for relativity.
+論文の図は Jumper et al., [Nature 596, 583–589 (2021)](https://doi.org/10.1038/s41586-021-03819-2) から、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) で使っています（[くわしく](samples/ATTRIBUTION.md)）。
 
 ## 入れ方
 
@@ -76,4 +80,4 @@ Codex や Claude Code などの AI エージェントに入れて使うスキル
 
 ## ライセンス
 
-[MIT](LICENSE)
+[MIT](LICENSE)。見本に入っている論文の図は [CC BY 4.0](samples/ATTRIBUTION.md)

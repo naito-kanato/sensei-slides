@@ -5,6 +5,8 @@
     docs/sample-slides-1.jpg   見本のスライド（1〜4枚目）
     docs/sample-slides-2.jpg   残りのスライド
     docs/sample-notes.jpg      原稿のページ（スライドと原稿と、コメントの答え）
+
+英語の見本は上の名前、日本語の見本は `.ja.jpg`（sample-slides-1.ja.jpg など）。
 """
 from __future__ import annotations
 
@@ -59,11 +61,12 @@ def notes_shot(html: Path, out: Path):
 
 
 def main() -> int:
-    html = try_sample.sample_page()
-    ims = slides(html)
-    tile(ims[:4], 2).save(DOCS / "sample-slides-1.jpg", quality=86)
-    tile(ims[4:], 3).save(DOCS / "sample-slides-2.jpg", quality=84)
-    notes_shot(html, DOCS / "sample-notes.jpg")
+    for lang, ext in (("en", ".jpg"), ("ja", ".ja.jpg")):
+        html = try_sample.sample_page(lang)
+        ims = slides(html)
+        tile(ims[:4], 2).save(DOCS / f"sample-slides-1{ext}", quality=86)
+        tile(ims[4:], 3).save(DOCS / f"sample-slides-2{ext}", quality=84)
+        notes_shot(html, DOCS / f"sample-notes{ext}")
     return 0
 
 
