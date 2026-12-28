@@ -21,7 +21,7 @@ import render as M  # noqa: E402
 from pptx import Presentation  # noqa: E402
 
 # 部品で組むデッキの寸法に合わせた目安。自由に置いた枚では壊れとは限らない
-LOOK = re.compile(r"青帯にかかっている|余白が狭い|間隔が狭い|タイトルが|図の文字が小さい|の図」と言うが|重なり: .*Connector")
+LOOK = re.compile(r"余白が狭い|間隔が狭い|タイトルが|図の文字が小さい|の図」と言うが|重なり: .*Connector")
 
 # 良し悪しの目安は、ここでは決めない
 TASTE = re.compile(r"本文が少ない|赤字が無い|文字量|文の塊|箱が小さい|箱の図のまわり|文章調|文の形の行")

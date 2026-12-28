@@ -25,7 +25,23 @@ Codex や Claude Code などの AI エージェントに入れて使うスキル
 
 ## 見本
 
-@@SAMPLE_JA@@
+「GPS はどうやって場所を知るのか、なぜ相対論が要るのか」を、英語の一言と2つの返事だけで頼んで作った1回分です（23枚。原稿は英語です）。1回頼んで、できた物をそのまま載せています。手で直したのは、出典の1行に残った手元のファイル名だけです。
+
+![原稿のページ：スライドと原稿が並び、右の一覧にコメントと答えが出ている](docs/sample-notes.jpg)
+
+![見本のスライド（1〜4枚目）](docs/sample-slides-1.jpg)
+
+<details>
+<summary><b>残りのスライドを全部見る（5〜23枚目）</b></summary>
+
+![見本のスライド（5〜23枚目）](docs/sample-slides-2.jpg)
+</details>
+
+ページそのものは [samples/](samples/How%20GPS%20knows%20where%20you%20are_script.html) にあります（落としてブラウザで開く）。頼んだ文と返事は次のとおりです。
+
+> Make me a lecture on how GPS knows where I am, and why it has to care about relativity.
+>
+> （2つの問いへの返事）I use maps on my phone every day but never studied physics past high school. … Afterwards I'd like to explain to a friend how the phone works out where I am, why it needs that many satellites, and why GPS would go wrong if nobody corrected for relativity.
 
 ## 入れ方
 

@@ -108,3 +108,16 @@ def test_the_steps_name_only_files_that_exist():
     for md in SKILL.glob("*.md"):
         for name in re.findall(r"`?(?:<K>/|<S>/)([\w./一-龥ぁ-んァ-ヶ]+\.(?:py|md))", md.read_text(encoding="utf-8")):
             assert (SKILL / name).exists() or (SKILL / "scripts" / name).exists(), f"{md.name}：{name}"
+
+
+def test_long_title_breaks_near_the_middle(frame, tmp_path):
+    """英語の題は空白で、日本語の題は「、」で切る。1行に入る題は切らない。’ のあとが広くあかない"""
+    f = frame(lang="en-US")
+    one, _ = f.slide("Part", "Satellites only talk; your phone does the working out")
+    two, a = f.slide("Part", "Why the satellites’ clocks have to be corrected for relativity before launch")
+    f.save(tmp_path / "t.pptx")
+    assert "\v" not in one.shapes.title.text_frame.text
+    first, second = two.shapes.title.text_frame.text.split("\v")
+    assert abs(len(first) - len(second)) < 12 and "’" not in first and a.y > 1.3
+    s, _ = frame().slide("段", "超伝導の対の形は、探針を近づけたときの割れ方から、ここまで決められる")
+    assert "、\v" in s.shapes.title.text_frame.text

@@ -32,7 +32,7 @@ def test_clean_slide_has_no_error(tmp_path, capsys):
 def test_text_over_the_band_is_an_error(tmp_path, capsys):
     code, out = run(tmp_path, [title(), box(1, "TextBox 2", 72, 400, 400, 120, "下まで伸びた本文")], capsys)
     assert code == 1
-    assert "青帯にかかっている" in out
+    assert "下の余白が狭い" in out
 
 
 def test_overlap_is_an_error(tmp_path, capsys):
