@@ -51,10 +51,9 @@ def notes_shot(html: Path, out: Path):
         page = b.new_page(viewport={"width": 1500, "height": 860})
         page.goto(html.as_uri())
         page.wait_for_timeout(1200)
-        n = page.evaluate("(()=>{const m=document.querySelector('section .cm-mark, .slide .cm-mark, [id^=s] mark');"
-                          "const s=m&&m.closest('[id^=s]');return s?+s.id.slice(1):3})()")
+        n = page.evaluate("(()=>{const s=document.querySelector('.notes mark.cm-hl')?.closest('section');return s?+s.id.slice(1):3})()")
         page.evaluate(f"go({n - 1})")
-        page.wait_for_timeout(1000)
+        page.wait_for_timeout(3000)          # なめらかに送り終わるまで
         page.screenshot(path=str(out), type="jpeg", quality=88)
         b.close()
 

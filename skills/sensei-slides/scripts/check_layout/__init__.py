@@ -378,7 +378,7 @@ def main(path, pptx_path=None, template=None, lang=None, brief=False):
                 msgs.append(("ERROR", f"スライド外にはみ出し: {label(s)} rect={[round(v) for v in r]}"))
             limit = band_top - 2 + (LO_BOTTOM_TOL if lo else 0)   # 描画の誤差 2pt（LibreOffice はさらに高く測る分）
             if r[3] > limit and r[1] < H:
-                what = "青帯にかかっている" if band_top == BAND_TOP else "下の余白が狭い（ページ番号にかかる）"
+                what = "下の余白が狭い（下の帯かページ番号にかかる）"
                 msgs.append(("ERROR", f"{what}(下端 {r[3] / PT:.2f}in > {limit / PT:.2f}in): {label(s)}"))
             if (r[0] < MARGIN or r[2] > W - MARGIN) and id(s) not in edge:   # 本文の場所からはみ出す ERROR を出したものは重ねて言わない
                 msgs.append(("WARN", f"左右の余白が狭い: {label(s)}"))

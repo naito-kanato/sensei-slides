@@ -27,7 +27,23 @@ An AI is bad at seeing the gaps in its own explanation, so the reviewing and the
 
 ## Sample
 
-@@SAMPLE_EN@@
+One lecture (23 slides), made from a one-line request and one reply to the two questions. It is the first result, not picked from several. The only edit by hand removed a local file name from one source line.
+
+> Make me a lecture on how GPS knows where I am, and why it has to care about relativity.
+>
+> (Reply to the two questions) I use maps on my phone every day but never studied physics past high school. … Afterwards I'd like to explain to a friend how the phone works out where I am, why it needs that many satellites, and why GPS would go wrong if nobody corrected for relativity.
+
+![The page: slides next to the script, with comments and answers in the list on the right](docs/sample-notes.jpg)
+
+![Sample slides 1-4](docs/sample-slides-1.jpg)
+
+<details>
+<summary><b>All remaining slides (5-23)</b></summary>
+
+![Sample slides 5-23](docs/sample-slides-2.jpg)
+</details>
+
+The page itself is in [samples/](samples/How%20GPS%20knows%20where%20you%20are_script.html). Download it and open it in your browser.
 
 ## Quick start
 

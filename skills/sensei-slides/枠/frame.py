@@ -17,18 +17,19 @@ LINE = 30.9   # 28pt の題が1行に入る幅（全角いくつ分か）
 
 
 def width(text):
-    return sum(0.33 if c == " " else 0.55 if c in "、。「」・（）：" else 0.7 if c.isascii() else 0.97 for c in text)
+    return sum(0.34 if c in " ilj.,;:'!|" else 0.55 if c in "、。「」・（）：‘’“”" else 0.95 if c in "mwMW" else 0.67 if c.isascii() else 0.97 for c in text)
 
 
 def wrap(title):
-    """1行に入らない題を、まん中に近い「、」「。」で2行に分ける（2行目が「る」だけになるのを防ぐ）。"""
+    """1行に入らない題を、まん中に近い「、」「。」（英語などは空白）で2行に分ける（2行目が「る」だけになるのを防ぐ）。"""
     if "\n" in title or width(title) <= LINE:
         return title
-    cuts = [i for i, c in enumerate(title[:-1], 1) if c in "、。" and max(width(title[:i]), width(title[i:])) <= LINE]
+    marks = " " if sum(map(str.isascii, title)) > len(title) * 0.8 else "、。"
+    cuts = [i for i, c in enumerate(title[:-1], 1) if c in marks and max(width(title[:i]), width(title[i:])) <= LINE]
     if not cuts:
         return title
     i = min(cuts, key=lambda i: abs(width(title[:i]) - width(title[i:])))
-    return title[:i] + "\n" + title[i:]
+    return title[:i].rstrip() + "\n" + title[i:]
 
 
 class Frame:
@@ -74,6 +75,8 @@ class Frame:
 
     def save(self, path):
         for s in self.prs.slides:
+            for t in s._element.iter(qn("a:t")):         # 英字のあとの ’ は、この書体だと後ろが広くあく
+                t.text = re.sub("(?<=[A-Za-z])’", "'", t.text or "")
             for r in list(s._element.iter(qn("a:r"))):   # ₂ や ⁻ を、本物の下付き・上付きに直す
                 parts = [p for p in SMALL.split(r.find(qn("a:t")).text or "") if p]
                 if not any(map(SMALL.match, parts)):
