@@ -27,7 +27,7 @@ An AI is bad at seeing the gaps in its own explanation, so the reviewing and the
 
 ## Sample
 
-One lecture (23 slides), made from a one-line request and one reply to the two questions. It is the first result, not picked from several. The only edit by hand removed a local file name from one source line.
+One lecture (23 slides), made from a one-line request and one reply to the two questions. It is the first result, not picked from several. The learner's reply and the two comments were written for this sample. Edits by hand: one source line on a slide, the source labels in the answers, and where one comment is attached.
 
 > Make me a lecture on how GPS knows where I am, and why it has to care about relativity.
 >
