@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "sensei-slides: an agent skill for lecture and seminar slides that audiences can follow"
+title: "sensei-slides: an agent skill for slides that leave viewers able to explain the topic"
 type: software
 authors:
   - family-names: Naito
@@ -10,15 +10,13 @@ date-released: 2026-12-23
 license: MIT
 repository-code: "https://github.com/naito-kanato/sensei-slides"
 abstract: >-
-  An agent skill that makes lecture and seminar slides, speaker notes and a
-  commentable notes page, either as an AI-taught course built one session at a
-  time or as a single talk from a paper or textbook. It audits the inferential
-  distance for a stated audience (the premises the listener must supply), plans
-  the story as questions and answers, has separate agents write and review, and
-  checks the rendered slides with scripts.
+  An agent skill that turns a one-line request (a paper, a textbook section or
+  just a topic) into slides, a read-aloud script and a commentable page, so
+  that the viewer can explain the topic in their own words afterwards. One
+  agent makes the deck, a second reviews it as the viewer, and a third checks
+  it against the sources; comments left on the page are answered there.
 keywords:
   - presentation slides
   - instructional design
   - LLM agents
-  - inferential distance
-  - curse of knowledge
+  - self-study

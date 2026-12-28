@@ -13,7 +13,7 @@ Three listeners who all "know the topic well" can still stop at different places
 
 Two beginners can differ in the same way: someone learning for its own sake wants the mechanism to connect in everyday pictures, while someone sizing it up as an investment wants to know who earns what, and when.
 
-sensei-slides calls the premises a listener has to supply on their own the **inference distance**, and closes those gaps before the slides are built ([README, principle 1](../README.md#design-principles)).
+sensei-slides calls the premises a listener has to supply on their own the **inference distance**, and an AI that did not make the slides closes those gaps when it reviews them.
 Inference distance can be restated as **the distance from what the listener knows now to their landing point**.
 
 ## Three parts
@@ -68,9 +68,8 @@ With a landing point in place, the places where a listener gets stuck fall into 
 
 ## How the skill uses it
 
-- The plan (for courses, each lecture's design memo) can carry one optional line, `listener's landing point: floor = … / direction = … / currency = …`. It is written only when the listener's field, role or purpose is known, and it is passed on as a picture of the listener, not as a rule.
-- The **design agent** takes the reason for each slide's conclusion down to the floor, and picks evidence in the listener's currency.
-- The **inference-distance agent** does not count "why" questions below the floor as gaps, and looks for wrong-direction and currency-mismatch gaps.
+- Before making anything, it asks what the viewer already knows and what they want to be able to explain afterwards.
+- The reviewing AI looks for places where the depth does not fit the listener: not starting from what they know, stopping before a "why" they need, or going deeper than they need.
 
 ## How it was found
 
