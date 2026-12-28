@@ -10,7 +10,7 @@ This is a skill for AI coding agents such as Codex and Claude Code. Give it a pa
 - A read-aloud script in the speaker notes, with sources
 - A page (HTML) that shows each slide next to its script. Comment on a sentence or a figure, and the answer appears on the same page
 
-Version 0.14.0 (2026-12-23). **[Download the latest release](https://github.com/naito-kanato/sensei-slides/releases/latest/download/sensei-slides.zip)** (a ready-to-use work folder with the skill inside). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
+Version 1.0.0 (2026-12-28). **[Download the latest release](https://github.com/naito-kanato/sensei-slides/releases/latest/download/sensei-slides.zip)** (a ready-to-use work folder with the skill inside). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
 
 > The instructions inside the skill and the check messages are in Japanese. The slides, script and page are made in the language you ask in.
 
