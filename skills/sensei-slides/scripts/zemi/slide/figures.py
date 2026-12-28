@@ -48,7 +48,7 @@ def readable_width(path, w: float, cap: float) -> float:
 
 
 class FiguresMixin:
-    # -- スライドの型（references/figures.md「スライドの型」）。「左に文・右に図」だけが続かないように、内容で選ぶ
+    # -- スライドの型。「左に文・右に図」だけが続かないように、内容で選ぶ
     def figure_below(self, path, gap: float = 0.35, caption: str | None = None, name: str = "下の図") -> Box:
         """上に文・下に横長の図の型（横長のグラフ・時系列・2枚並べた図）。本文のカーソルの下に、図を中央に置く（描いた幅のまま）。"""
         with Image.open(path) as im:

@@ -1,8 +1,3 @@
-"""コメントへの答えを原稿のページの右のサイドバーに入れる（既定の答え方。references/answer-deck.md「既定：原稿のページに答える」）。
-
-答えは answers_add.py が answers.json にためて、原稿HTMLの答えの欄（<script id="cm-answers">）だけを書き換える。
-入れ直しても前の答えが消えない・notes_html.py で作り直しても答えが残る・ブラウザのコメントが無くても答えの組が出る、を確かめる。
-"""
 import json
 import re
 
@@ -10,12 +5,8 @@ import pytest
 from PIL import Image
 
 import answers_add as aa
-import brief
-import check_done as cd
 import comments_read
-import next_step
 import notes_html as nh
-import slide_profile as sp
 
 ITEMS = [("第1回 題", "", "", "表紙の原稿。"), ("T", "液面", "細い管ほど高い", "一文目です。\n二文目です。"),
          ("T", "確認問題", "", "")]
@@ -128,24 +119,6 @@ def test_comments_read_copies_the_export_and_skips_answered(tmp_path, capsys, mo
     assert "※答え済み" in capsys.readouterr().out
 
 
-def test_rebuilding_the_page_keeps_the_answers(tmp_path, monkeypatch):
-    w, html = setup(tmp_path, [comment(1)])
-    draft(w, {"#1": "答え。"})
-    aa.main([str(w)])
-    # 作業フォルダが見つからなくても、前のページの答えを引き継ぐ
-    monkeypatch.setattr(cd, "find_work", lambda p: None)
-    n, block = nh.carried_answers(html.with_name("01_題_スライド.pptx"), html)
-    assert n == 2 and "c1" in block     # 答え1件と、コメントの写し1件（ファイルで開いても全部見える）
-    page = nh.build_html("第1回 題", ITEMS, ["", "", ""], answers=block)
-    html.write_text(page, encoding="utf-8")
-    assert set(page_answers(html)) == {"c1"}
-    # 作業フォルダの answers.json があれば、そちらから（図のある答えも入る）
-    monkeypatch.setattr(cd, "find_work", lambda p: w.parent)
-    html.write_text(nh.build_html("第1回 題", ITEMS, ["", "", ""]), encoding="utf-8")   # 答えの欄が空のページ
-    n, block = nh.carried_answers(html.with_name("01_題_スライド.pptx"), html)
-    assert n == 2 and "c1" in block     # 答え1件と、コメントの写し1件（ファイルで開いても全部見える）
-
-
 def test_page_has_the_sidebar_parts_and_english_words():
     ja = nh.build_html("Deck", ITEMS, ["", "", ""])
     assert '<script id="cm-answers" type="application/json">{"answers":[]}</script>' in ja
@@ -158,65 +131,3 @@ def test_page_has_the_sidebar_parts_and_english_words():
     assert "</script>" not in block and json.loads(block.replace("<\\/", "</"))["answers"][0]["text"] == "a</script>b"
 
 
-def test_next_step_and_check_done_follow_the_inline_flow(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    w, html = setup(tmp_path, [comment(1)])
-    out, nxt = next_step.steps_for(w)
-    assert "回答の担当1人を起動" in nxt and "brief.py 回答の担当" in nxt
-    assert "live_server.py" in nxt and "--detach" in nxt and "live_wait.py" in nxt     # 既定はライブで始める
-    draft(w, {"#1": "答え。"})
-    aa.main([str(w)])
-    out, nxt = next_step.steps_for(w)
-    assert all(ok for ok, _, _ in out) and nxt.startswith("ユーザーに伝える（ライブ）") and "live_wait.py" in nxt and "--off" in nxt
-    # 設定「コメントへの答え：書き出し」なら、今までどおり（開き直すと出る）
-    (w.parent / "memo.md").write_text("# 設計メモ\n\n## オプション\n\n| オプション | 今の値 |\n|---|---|\n| コメントへの答え | 書き出し |\n",
-                                      encoding="utf-8")
-    assert next_step.answer_mode(w) == "export" and next_step.steps_for(w)[1].startswith("ユーザーに渡す")
-    (w.parent / "memo.md").unlink()
-    # ページを答えなしで作り直すと、next_step も check_done も入れ直しを求める
-    html.write_text(nh.build_html("第1回 題", ITEMS, ["", "", ""]), encoding="utf-8")
-    assert "answers_add.py" in next_step.steps_for(w)[1]
-    assert set(aa.load_answers(w)) - aa.page_ids(html) == {"c1"}   # check_done の「コメントへの答え」と同じ判定
-    assert "コメントへの答え" in (cd.__file__ and open(cd.__file__, encoding="utf-8").read())
-
-
-def test_deck_option_and_brief(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "X講座").mkdir()
-    w = tmp_path / "_work" / "X講座_01" / "質問回答"
-    w.parent.mkdir(parents=True)
-    (w.parent / "memo.md").write_text("# 設計メモ\n\n## オプション\n\n| オプション | 今の値 |\n|---|---|\n| コメントへの答え | スライドの回答デッキ |\n",
-                                      encoding="utf-8")
-    t = brief.build("回答の担当", "_work/X講座_01/質問回答", count=False)
-    assert w.is_dir() and "「回答の担当」です（講座の質問回答）" in t
-    assert "_work/X講座_01/memo.md 3 3b" in t and "answers_add.py" in t and "既定：原稿のページに答える" in t
-    assert '{"#3": "答え"' in t
-    assert next_step.deck_answers_chosen(w)
-    assert "answers.md" in next_step.steps_for(w)[1]
-    assert any(k == "コメントへの答え" and d == "ライブ" for k, d, _, _ in sp.OPTIONS)
-    # 前の版の値「原稿に差し込む」と、空は既定（ライブ）。書き出し・回答デッキはそのとおり
-    assert [sp.answer_mode({"オプション": {"コメントへの答え": v}}) for v in ("原稿に差し込む", "", "ライブ", "書き出し", "スライドの回答デッキ")] \
-        == ["live", "live", "live", "export", "deck"]
-    assert sp.answer_mode({}) == "live"
-
-
-def test_worker_hands_over_after_per_worker_answers(tmp_path, capsys, monkeypatch):
-    """1人の担当が PER_WORKER 件答えたら、--wait で待たずに「交代」と出して終わる（会話が伸びるほど読み直しが重い。2026-12-22）。
-    新しい担当（brief.py 回答の担当）で数え直し、新しい担当が --all で読むと、答え済みには答えの1行目が付く"""
-    monkeypatch.chdir(tmp_path)
-    n = aa.PER_WORKER
-    w, html = setup(tmp_path, [comment(i) for i in range(1, n + 2)])
-    import live_wait
-    waited = []
-    monkeypatch.setattr(live_wait, "main", lambda argv: waited.append(argv) or 0)
-    for i in range(1, n + 1):
-        draft(w, {f"#{i}": f"そう。理由{i}です。"})
-        assert aa.main([str(w), "--wait", "1"]) == 0
-    out = capsys.readouterr().out
-    assert len(waited) == n - 1 and "交代：この担当は" in out and "次：回答の担当を新しく起動（交代）" in out
-    brief.build("回答の担当", "_work/X講座_01/質問回答", count=True)
-    assert aa.shift_count(w) == 0
-    capsys.readouterr()
-    comments_read.main([str(w / "comments" / "comments.json"), "--all", "--no-move"])
-    out = capsys.readouterr().out
-    assert "※答え済み　答えの1行目：そう。理由1です。" in out

@@ -1,11 +1,10 @@
 """コメントの置き場の定義と、ライブ（原稿のページを開いたまま、コメントが置き場に保存され、答えがそのままページに出る流れ）の小さな部品。
 
-live_server.py・live_wait.py・answers_add.py・comments_read.py・notes_html.py・next_step.py・check_done.py・brief.py が読む。
+live_server.py・live_wait.py・answers_add.py・comments_read.py・notes_html.py が読む。
 置き場 W は、原稿のページと同じフォルダの コメント/<ページの名前>/（英語などのデッキは comments/<名前>/。store_dir）。
 講座なら講座フォルダの中、発表なら資料フォルダの中で、利用者が見るのはフォルダ1つ（コメント/）だけ。ページの名前は
 「01_題_原稿.html」から「_原稿」を外したもの（回ごと・デッキごとに1つ。回答デッキのページも別に1つ）。
-前は <回の作業フォルダ>/質問回答/ に置いていた。qa_work が新しい置き場を返すとき、前の置き場のコメントと答えを写す（move_store）。
-回の作業フォルダ（_work/<名前>/）は AI の作業（設計・組み・回答デッキ）の場所で、置き場とは別。W の中の約束：
+W の中の約束：
 
     W/comments/live.json    ライブのページが自動で保存するコメント（形は「書き出し」と同じ zemi-comments）
     W/comments/comments.json  comments_read.py --out が写す、読んだコメント（ふだんの流れと同じ。answers_add.py が読む）
@@ -15,7 +14,6 @@ live_server.py・live_wait.py・answers_add.py・comments_read.py・notes_html.p
     W/live_server.json      動いているサーバーの番号・ページの場所・プロセスの番号（live_wait.py・live_server.py --stop が読む）
     W/live_server.log       live_server.py --detach で始めたサーバーの出力
     W/live_id               ページの印（page_id。notes_html.py がページに入れる）
-    W/moved_from.json       前の置き場から写したときの記録（どこから・写したファイルの指紋。move_store）
 """
 from __future__ import annotations
 
@@ -34,10 +32,7 @@ LIVE_NAME = "live.json"
 WORK_NAME = "live_working.json"
 SERVER_NAME = "live_server.json"
 LOG_NAME = "live_server.log"
-QA_DIR = "質問回答"   # 前の置き場（<回の作業フォルダ>/質問回答）。回答デッキの作業フォルダの名前でもある
 STORE_TOP = ("コメント", "comments")   # 置き場の上のフォルダ（日本語のデッキ・それ以外）
-MOVED_NAME = "moved_from.json"
-MOVE_ITEMS = ("comments", "ans", "answers.json", "answers_add.json", "ans_figs.py")   # 前の置き場から写すもの（サーバーの記録・控えは写さない）
 ATTEND_AGE = 1800     # 控えの時刻がこれより新しければ、AI がライブに付いている（答えを書いている最中）とみなす
 WAIT_AGE = 45         # 待ち受け（live_wait.py）の知らせがこれより新しければ、付いているとみなす
 PORT0, PORTS = 8900, 200
@@ -57,106 +52,20 @@ def is_store(p) -> bool:
     return Path(p).parent.name in STORE_TOP
 
 
-class Conflict(Exception):
-    """前の置き場と新しい置き場の両方に、中身の違う同じファイルがある（どちらを使うか、本人が決める）"""
-
-
-def _digests(root: Path) -> dict:
-    """置き場の中身（MOVE_ITEMS）の、ファイルごとの指紋 {相対パス: sha256}"""
-    import hashlib
-    out = {}
-    for name in MOVE_ITEMS:
-        p = root / name
-        files = [p] if p.is_file() else sorted(q for q in p.rglob("*") if q.is_file()) if p.is_dir() else []
-        for f in files:
-            out[f.relative_to(root).as_posix()] = hashlib.sha256(f.read_bytes()).hexdigest()
-    return out
-
-
-def _rel(p: Path, base: Path) -> str:
-    """記録に書く場所は、置き場から見た相対の形（置き場は講座フォルダの中。人に渡すこともあるので、ユーザー名の入った絶対パスを書かない）"""
-    try:
-        return Path(os.path.relpath(Path(p).resolve(), Path(base).resolve())).as_posix()
-    except ValueError:     # ドライブが違う
-        return Path(p).name
-
-
-def move_store(old, rnd, new) -> str:
-    """前の置き場 old（<回の作業フォルダ>/質問回答）のコメントと答えを、新しい置き場 new へ写す。前の置き場は消さない。
-    - 新しい置き場に無いファイルだけを写し、写した記録（moved_from.json：どこから・前の置き場のファイルの指紋）を残す
-    - 両方にあって中身が違うファイルがあれば、何も写さずに Conflict（どちらを使うかは本人が決める。推測で選ばない）
-    - 写したあとで前の置き場が変わっていたら（前の版のスキルで答えた等）、Conflict（新しい置き場だけを読むと、その分を見落とす）
-    - ページの印（回の作業フォルダ rnd の live_id）は、新しい置き場に無ければ写す（前に作ったページの印がそのまま使える）
-    戻り値は表示する1行（何もしなければ空）"""
-    old, new = Path(old), Path(new)
-    rid = Path(rnd) / ID_NAME if rnd is not None else None
-    if rid is not None and rid.is_file() and not (new / ID_NAME).exists():
-        new.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(rid, new / ID_NAME)
-    olds = _digests(old) if old.is_dir() else {}
-    mark = new / MOVED_NAME
-    if mark.exists():
-        rec = read_json(mark, {}) or {}
-        was = rec.get("files") if isinstance(rec, dict) else None
-        changed = sorted(k for k, v in olds.items() if not isinstance(was, dict) or was.get(k) != v)
-        if changed:
-            raise Conflict(f"前の置き場 {old} の {'・'.join(changed[:6])} が、{new} へ写したあとで変わっています（前の版で答えた・書いた分）。"
-                           f"どちらを使うか決めて、要る分を {new} に入れてから {mark.name} を消し、もう一度")
-        return ""
-    if not olds:
-        return ""
-    news = _digests(new) if new.is_dir() else {}
-    clash = sorted(k for k, v in olds.items() if k in news and news[k] != v)
-    if clash:
-        raise Conflict(f"前の置き場 {old} と新しい置き場 {new} の両方に、中身の違う {'・'.join(clash[:6])} があります。"
-                       "どちらを使うか決めて、要らないほうを別の名前にしてから、もう一度（前の置き場は消さない）")
-    todo = [k for k in olds if k not in news]
-    for k in todo:
-        (new / k).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(old / k, new / k)
-    write_atomic(mark, json.dumps({"from": _rel(old, new), "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "files": olds},
-                                  ensure_ascii=False, indent=1))
-    return f"コメントと答えを、前の置き場 {old} から {new} へ写した（{len(todo)} 個。前の置き場は消していない）"
-
-
 def qa_work(p) -> Path:
-    """コメントの置き場 W。置き場そのもの・回の作業フォルダ（memo.md・outline.md・build.py がある所）・その下の 質問回答 のどれを渡してもよい。
-    回の作業フォルダからは、作ったデッキの原稿のページ（find_page）の置き場（store_dir）。前の置き場（質問回答）にコメントと答えがあれば、
-    先に写す（move_store。両方にあって食い違えば、✘ で止めて知らせる）。デッキの原稿のページがまだ無ければ、前の置き場（質問回答）"""
+    """コメントの置き場 W。置き場そのものか、原稿のページのあるフォルダ（ページが1つのとき）を渡してよい。"""
     p = Path(p)
     if is_store(p):
         return p
-    if p.name == QA_DIR:
-        rnd = p.parent
-    elif (p / QA_DIR).is_dir() or any((p / n).exists() for n in ("memo.md", "outline.md", "build.py")):
-        rnd = p
-    else:
-        return p
-    html = find_page(rnd)
-    if html is None:
-        return rnd / QA_DIR
-    new = store_dir(html)
-    try:
-        msg = move_store(rnd / QA_DIR, rnd, new)
-    except Conflict as e:
-        sys.exit(f"✘ {e}")
-    if msg:
-        print(msg)
-    return new
+    html = find_page(p)
+    return store_dir(html) if html else p
 
 
 def find_page(work):
-    """回の作業フォルダから作ったデッキの原稿のページ（X_スライド.pptx の隣の X_原稿.html）。見つからなければ None"""
-    try:
-        import language
-        import next_step
-        pptx = next_step.find_pptx(Path(work).parent if Path(work).name == QA_DIR else Path(work))
-    except Exception:   # noqa: BLE001
-        return None
-    if pptx is None:
-        return None
-    html = language.sibling(pptx, "slides", "script")
-    return html if html.exists() else None
+    """フォルダの中の原稿のページ（X_原稿.html・X_script.html）。1つに決まらなければ None"""
+    import language
+    pages = [h for h in Path(work).glob("*.html") if h.stem.endswith(tuple(language.SUFFIXES["script"]))] if Path(work).is_dir() else []
+    return pages[0] if len(pages) == 1 else None
 
 
 def live_path(work) -> Path:
@@ -444,15 +353,13 @@ ID_RE = re.compile(r"[0-9a-f]{16}")
 
 
 def page_id(work, make=True):
-    """ページの印：置き場（コメント/<名前>/。前の形の 質問回答 を渡したら、回の作業フォルダ）の live_id に置いた乱数
+    """ページの印：置き場（コメント/<名前>/）の live_id に置いた乱数
     （はじめて要るときに1回だけ作る。make=False なら、無ければ None）。場所からは作らない（原稿HTMLは公開されうる。
     場所にはユーザー名や所属が入り、場所から作った値は、場所の候補を当てれば確かめられる）。
     notes_html.py がページに入れ（body の data-page-id）、ページがライブのサーバーに送り、サーバーが自分の作業フォルダの印と照らす。
     違うページ（同じ番地で前に動いていた、別の作業フォルダのライブのタブ）からの保存・読み出しは断る。題と名前が同じデッキの
     別の作業フォルダ（試しの回）とも分かれる。ライブのページのブラウザの保存の鍵にも入れる。作業フォルダを丸ごと写すと、印も写る"""
     w = Path(work)
-    if w.name == QA_DIR:
-        w = w.parent
     p = w / ID_NAME
     for _ in range(2):
         try:
@@ -488,7 +395,7 @@ def deck_of(html) -> str:
     """原稿のページの題（<title> から「 原稿」「 Script」を外したもの。書き出しの deck と同じ）"""
     t = Path(html).read_text(encoding="utf-8", errors="replace")
     m = re.search(r"<title>(.*?)</title>", t, re.S)
-    title = htmllib.unescape(m.group(1).strip()) if m else ""
+    title = " ".join(htmllib.unescape(m.group(1)).split()) if m else ""   # 2行の題：ブラウザの document.title は改行を空白1つにする
     return re.sub(r" (原稿|Script)$", "", title)
 
 

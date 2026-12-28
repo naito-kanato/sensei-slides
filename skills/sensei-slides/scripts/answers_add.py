@@ -1,4 +1,4 @@
-"""原稿のページへのコメントの答えを、原稿HTMLの右のサイドバーに入れる（既定の答え方。references/answer-deck.md）。
+"""原稿のページへのコメントの答えを、原稿HTMLの右のサイドバーに入れる（既定の答え方。答える.md）。
 
     python answers_add.py <置き場>                       # 下書きを確かめて answers.json に足し、原稿HTMLに入れる
     python answers_add.py <置き場> --replace             # 前に答えたコメントの答えを書きかえる
@@ -10,8 +10,8 @@
                                                                     # あとから図を足す：前に入れた答えの文はそのままで、図だけを付ける
                                                                     # （名前だけでもよい。ans/名前.png と、あれば ans/名前.js を付ける）
 
-<置き場> はコメントの置き場（原稿のページと同じフォルダの コメント/<ページの名前>/。livelib.store_dir）。回の作業フォルダ
-（_work/<名前>/）か、その下の 質問回答/ を渡しても、置き場に読み替える（livelib.qa_work。前の置き場の中身は写す）。置き場の中：
+<置き場> はコメントの置き場（原稿のページと同じフォルダの コメント/<ページの名前>/。livelib.store_dir）。ページのあるフォルダを
+渡しても、置き場に読み替える（livelib.qa_work）。置き場の中：
 - comments/comments.json … comments_read.py --out <work>/comments が写す、読んだコメントの書き出し（いちばん新しいもの）
 - answers_add.json … 今回の答えの下書き（毎回書きかえる）。{"#3": "答え", "#5": {"text": "答え", "fig": "ans/x.png", "alt": "図が何を示すかの1文"}}。
   キーはコメントの番号 "#3" か、書き出しの id。確認問題への答え（「1-1 への答え」）も同じく番号で。
@@ -19,7 +19,7 @@
 - answers.json … たまった答え（手で直さない）。コメント本体（番号・枚・選んだ文・前後・範囲・コメントの文）も写して持つので、
   ブラウザでコメントを消しても・別のブラウザで開いても、答えはページに出る
 - ans/*.png … 答えの図（1つの答えに1枚まで）
-- ans/*.js … 動かせる図（つまみ・▶ で動く図。references/jsfig.md）。答えは {"text": …, "fig": "ans/名前.png", "js": "ans/名前.js", "alt": "動かせる図。…"}。
+- ans/*.js … 動かせる図（つまみ・▶ で動く図。動く図.md）。答えは {"text": …, "fig": "ans/名前.png", "js": "ans/名前.js", "alt": "動かせる図。…"}。
   fig は jsfig_check.py が作る止まった図（スクリプトが動かないときに出る）。js があるときだけ、原稿HTMLに描画部品（assets/jsfig.js）が入る
   （答えの欄の "jsfig"。外の部品は読まないので、ファイルをじかに開いても動く）
 
@@ -32,10 +32,10 @@
   動かせる図（js）のファイルが無い・js に止まった図（fig）が付いていない（下書きでは要る）・js と fig の名前が違う
 WARN：答えが長い（目安は2〜5文。6文以上・200字超（日本語）。[式] の行は数えない）・式が文字で書いてある（[式] の行か $…$ で組んで出す）・
   まだ確かめていない動かせる図（--fig で js だけを付けた・止まった図より js が新しい）
-答えの式：[式] の行（白い帯に組んだ式）と、文の中の $…$。書き方は references/answer-deck.md「答えの書き方」
+答えの式：[式] の行（白い帯に組んだ式）と、文の中の $…$。書き方は 答える.md「答えの書き方」
 取りこんだら下書きを {} に戻し、原稿HTMLの答えの欄（<script id="cm-answers">）だけを書き換える（スライドの画像は作り直さない）。
 終わりに、まだ答えていないコメントの番号を出す。
-ライブ（live_server.py。references/answer-deck.md「ライブ」）が動いていれば、取りこんだ答えは、開いているページにそのまま出る。
+ライブ（live_server.py。答える.md「ライブ」）が動いていれば、取りこんだ答えは、開いているページにそのまま出る。
 """
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ STORE = "answers.json"
 COMMENTS = Path("comments") / "comments.json"
 # 担当の交代：1人の担当が答える件数。会話が長くなるほど、呼ぶたびの読み直しが重くなる（2026-12-21 の講座：28件を1人で答え、
 # 会話が 1.7万→26万トークンに伸び、後ろの4分の1の呼び出しが前の4分の1の約3倍を使った）。この件数で待たずに返し、メインが新しい担当を起動する
-SHIFT = "answer_shift.json"   # この担当が入れた答えの件数（brief.py 回答の担当 が 0 に戻す）
+SHIFT = "answer_shift.json"   # この担当が入れた答えの件数（「交代」を出したら 0 に戻す）
 PER_WORKER = 6
 BLOCK = re.compile(r'(<script id="cm-answers" type="application/json">)(.*?)(</script>)', re.S)
 KEEP = ("id", "n", "slide", "kind", "quote", "start", "end", "prefix", "suffix", "rect", "q", "comment")
@@ -152,7 +152,7 @@ def todo_entries(comments: list, answers: dict) -> list:
 
 
 def is_ai(c: dict) -> bool:
-    """AI の問い（根の担当が書き、precomments.py が入れた事前のコメント。"by": "ai"）か"""
+    """AI の問い（前の版が入れた事前のコメント。"by": "ai"）か"""
     return isinstance(c, dict) and c.get("by") == "ai"
 
 
@@ -369,7 +369,7 @@ def math_issues(key: str, text: str):
                 errs.append(f"{key}：式の {{ }} が閉じていない：{x.strip()[:40]}")
             unk = sorted(set(re.findall(r"\\([A-Za-z]+)", x)) - MATH_CMD)
             if unk:
-                errs.append(f"{key}：ページが組めない式の命令 {' '.join(chr(92) + u for u in unk)}（references/answer-deck.md「答えの書き方」）")
+                errs.append(f"{key}：ページが組めない式の命令 {' '.join(chr(92) + u for u in unk)}（答える.md「答えの書き方」）")
         if not m and "://" not in ln and PLAIN_MATH.search(INLINE_MATH.sub("", ln)):
             warns.append(f"{key}：式が文字で書いてある（[式] の行か $…$ で組んで出す）：{ln.strip()[:40]}")
     return errs, warns
@@ -519,8 +519,8 @@ def main(argv=None):
     n = shift_count(livelib.qa_work(a.work))
     if n >= PER_WORKER:
         print(f"\n交代：この担当は {n} 件答えた（{PER_WORKER} 件で交代。会話が長くなるほど、呼ぶたびの読み直しが重くなる）。"
-              "待たずに、ここで返答して終える。返答の最後の行は「次：回答の担当を新しく起動（交代）」"
-              "（まだ答えていないコメントは、新しい担当が答える）")
+              "待たずに、ここで返答して終える。返答の最後の行に「交代」と書く（まだ答えていないコメントは、新しい AI が答える）")
+        shift_set(livelib.qa_work(a.work), 0)
         return 0
     print("\n— 続けて次を待つ（live_wait.py）—")
     sys.stdout.flush()

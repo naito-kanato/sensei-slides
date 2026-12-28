@@ -5,9 +5,7 @@ from pptx import Presentation
 from PIL import Image
 
 import check_layout as cl
-import make_deck
 import render_check_py
-from scaffold.write import red_answer, red_pair
 from zemi import Deck, autofix
 
 
@@ -150,15 +148,6 @@ def test_compound_direction_is_a_panel_and_is_not_checked():
     assert cl.notes_where_mismatch("次に下の図です。", fig_right_top, 960) == "下"
 
 
-def test_make_deck_puts_the_same_fix_into_notes_md(tmp_path):
-    (tmp_path / "notes.md").write_bytes("## 1\r\n表紙\r\n\r\n## 2\r\n右の図を見る。※ 右の図は資料から\r\n\r\n## 3\r\n右の図\r\n".encode("utf-8"))
-    text = "自動で直した：図の向き 1（止めずに直した。直し方が1つに決まるものだけ）\n  原稿の図の向き [2] 右→左\nsaved x.pptx (3 slides)\n"
-    lines = make_deck.autofixed(tmp_path, text)
-    assert lines[0].startswith("自動で直した：") and "notes.md も直した：[2] 右→左" in lines[1]
-    assert (tmp_path / "notes.md").read_bytes().decode("utf-8") == "## 1\r\n表紙\r\n\r\n## 2\r\n左の図を見る。※ 左の図は資料から\r\n\r\n## 3\r\n右の図\r\n"
-    assert make_deck.autofixed(tmp_path, "saved x.pptx (3 slides)\n") == []
-
-
 # ---- 語の途中の改行 ----------------------------------------------------------------------------------------------
 def test_break_before_a_particle_moves_to_a_phrase_boundary(tmp_path, capsys):
     d = Deck(workdir=tmp_path / "build")
@@ -210,33 +199,3 @@ def test_fixed_deck_has_no_such_errors(tmp_path):
         assert kind not in out, kind
 
 
-# ---- まとめの枚の赤字（scaffold） ---------------------------------------------------------------------------------------
-def test_recap_pair_that_carries_the_conclusion_is_red():
-    pairs = [("相転移で固まった固体", "並び直しが止まった液体"), ("Tg は物質の定数", "冷やし方で動く値")]
-    assert red_pair(pairs, "ガラスは並び直しが観測時間内に終わらなくなった液体")[0][1] == "{r:並び直しが止まった液体}"
-    assert red_pair(pairs, "まったく別の話")[0][1] == "並び直しが止まった液体"   # 重なる語が無い：付けない（AI が選ぶ）
-    already = [("前", "{r:後}"), ("前2", "並び直しが止まった液体")]
-    assert red_pair(already, "並び直し") == already                     # もう赤がある
-    assert red_pair([("TODO 前", "TODO 並び直し")], "並び直し") == [("TODO 前", "TODO 並び直し")]
-
-
-def test_recap_answer_gets_one_short_clause_in_red():
-    ans = "言える。地上で数えた20 kHz の圧力のリズムが宇宙でも出て、比推力も理想どおり"
-    assert red_answer(ans, "同じリズムと理想どおりの推力で確認") == "言える。地上で数えた20 kHz の圧力のリズムが宇宙でも出て、{r:比推力も理想どおり}"
-    long_only = "地上で数えた二十キロヘルツの圧力のリズムが宇宙でも同じように出てきた"   # 20字を超える句しか無い
-    assert red_answer(long_only, "圧力のリズム") == long_only
-    assert red_answer("{r:もう赤}、ほか", "もう赤") == "{r:もう赤}、ほか"
-
-
-def test_scaffold_puts_the_recap_key_word_in_red(root, tmp_path):
-    """scaffold が組むまとめの枚（前と後）に、結論と重なる答えの側の1か所の赤字が入る（設計メモで★を付けていなくても）。"""
-    import shutil
-    import scaffold
-    src = root / "examples" / "course" / "_work" / "AI活用講座_01"
-    work = tmp_path / "AI活用講座_01"
-    work.mkdir()
-    for f in ("memo.md", "memo_review.md"):
-        shutil.copy2(src / f, work / f)
-    assert scaffold.main([str(work)]) == 0
-    recap = next(l for l in (work / "build.py").read_text(encoding="utf-8").splitlines() if l.startswith("s.recap("))
-    assert recap.count("{r:") == 1 and "{r:次の言葉を選び足す}" in recap

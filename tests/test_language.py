@@ -2,13 +2,9 @@
 import json
 import re
 
-import brief
-import cards
 import check_layout as cl
-import check_notes
 import language as LG
 import notes_html
-import slide_profile as sp
 import zemi
 
 W, H = 960, 540
@@ -33,14 +29,6 @@ def test_sentence_lines_and_quiz_headings():
     assert LG.quiz_kind("Review Questions (1-1 to 1-3)") == "確認問題" and LG.quiz_kind("Answers (1-1 to 1-3)") == "解答"
     assert LG.quiz_kind("●確認問題（1-1〜1-3）") == "確認問題" and LG.quiz_kind("●解答（1-1〜1-3）") == "解答"
     assert LG.quiz_kind("How to Ask") is None
-
-
-def test_option_row_and_deck_options(tmp_path):
-    assert "| 言語 | 日本語 |" in sp.options_table(kind="講座")
-    (tmp_path / "outline.md").write_text("## オプション\n\n| オプション | 今の値 |\n|---|---|\n| 言語 | English |\n", encoding="utf-8")
-    p = sp.load_profile(tmp_path)
-    assert sp.language(p) == "英語" and sp.deck_options(p)["lang"] == "英語"
-    assert "lang" not in sp.deck_options({})                           # 日本語なら渡さない（今までの build.py と同じ）
 
 
 def test_deck_marks_language_and_uses_its_words(tmp_path):
@@ -97,18 +85,6 @@ def test_layout_japanese_is_unchanged(tmp_path, capsys, monkeypatch):
     assert "（言語：" not in out and "[ERROR] 文章調の行が 1 行" in out and "動詞で終わる" not in out   # 「〜いる」の短い言い切りは数えない
 
 
-def test_notes_are_counted_in_words(tmp_path):
-    plan = "## オプション\n\n| 項目 | 値 |\n|---|---|\n| 言語 | 英語 |\n| 発表時間 | 1分 |\n"
-    (tmp_path / "outline.md").write_text(plan, encoding="utf-8")
-    long = " ".join(["word"] * 45) + "."
-    (tmp_path / "notes.md").write_text("## 1\n" + " ".join(["Gravitational waves stretch space."] * 37) + "\n\n## 2\n" + long + "\nNext slide.\n",
-                                       encoding="utf-8")
-    res = {item: (m, msg) for m, item, msg in check_notes.check(tmp_path)}
-    assert res["原稿の1文の長さ"][0] == "△" and "40語" in res["原稿の1文の長さ"][1]
-    assert res["原稿のつなぎ"][0] == "△"
-    assert "語" in res["原稿の長さ"][1]                                  # 1分150語に対して語数で見る
-
-
 def test_notes_page_speaks_the_deck_language():
     items = [("Title", "Head", "", "Hello there."), ("Q", "Review Questions (1-1 to 1-3)", "", "")]
     page = notes_html.build_html("Deck", items, ["", ""], [[], [("1-1", "What?")]], lang="英語")
@@ -130,35 +106,6 @@ def test_every_ui_en_row_still_hits_the_page():
     assert not dead, dead
 
 
-def test_briefs_and_cards_tell_the_language(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    work = tmp_path / "_work" / "X"
-    work.mkdir(parents=True)
-    (work / "outline.md").write_text("## オプション\n\n| オプション | 今の値 |\n|---|---|\n| 言語 | 英語 |\n", encoding="utf-8")
-    text = brief.build("設計の担当", str(work), "発表")
-    assert "出力の言語：英語" in text and "●見出し" in text.split("出力の言語")[1]
-    (work / "outline.md").write_text("## オプション\n\n| オプション | 今の値 |\n|---|---|\n| 言語 | 日本語 |\n", encoding="utf-8")
-    assert "出力の言語" not in brief.build("設計の担当", str(work), "発表")
-    assert "言語：英語" in brief.build("地図の担当", "X講座", note="学習者：学生／言語：英語")
-    rules = "\n".join(cards.language_rules("英語", "380字"))
-    assert "190語" in rules and "Review Questions" in rules and "Yes／No" in rules
-    assert cards.language_rules("日本語", "380字") == []
-
-
-def test_table_starts_with_the_language_line(capsys):
-    assert sp.language_line(overrides={"言語": "English"}).startswith("**英語で作ります**")
-    assert sp.language_line().startswith("**日本語で作ります**")
-    import sys
-    argv = sys.argv
-    try:
-        sys.argv = ["slide_profile.py", "--table", "--set", "言語=英語"]
-        sp.main()
-    finally:
-        sys.argv = argv
-    out = capsys.readouterr().out
-    assert out.index("英語で作ります") < out.index("| オプション |")
-
-
 def test_notes_page_script_still_parses_in_english(tmp_path):
     """英語にした画面の言葉が JS の文字列を壊さない（README's の ' で JS が止まり、英語のページでコメントが書けなかった）。"""
     import shutil
@@ -176,69 +123,12 @@ def test_notes_page_script_still_parses_in_english(tmp_path):
         assert r.returncode == 0, r.stderr[-400:]
 
 
-def test_cover_words_follow_the_language(tmp_path):
-    """表紙の名前と上の題に「全N回」「第N回」が残らない（英語の試しで残った）。"""
-    p = {"_course": ("How_GPS_Works", 1), "オプション": {"言語": "英語"}}
-    assert sp.author(p) == "How GPS Works (1 lecture)"
-    p["オプション"]["学習者の名前"] = "Sam"
-    assert sp.author(p) == "How GPS Works (1 lecture), for Sam"
-    assert sp.author({"_course": ("GPS講座", 3), "オプション": {}}) == "GPS講座（全3回）"
-    import scaffold
-    work = tmp_path / "_work" / "How_GPS_Works_01"
-    work.mkdir(parents=True)
-    (work / "memo.md").write_text("## 1. 学習者とゴール\n- 言語：英語\n", encoding="utf-8")
-    py = scaffold.build_py(work, "memo", "第1回 How GPS Finds You", [])
-    assert 'T = "Lecture 1: How GPS Finds You"' in py and "01_How GPS Finds You_slides.pptx" in py
-
-
-
 def test_japanese_left_in_an_english_deck_is_an_error(tmp_path, capsys, monkeypatch):
     """英語の試しで、表紙の「第1回」「全1回」がどの検査にも出なかった。"""
     out = layout(tmp_path, capsys, monkeypatch, "Signals from 4 satellites", head="● 第1回 How GPS Finds You")
     assert "[ERROR] 日本語の文字が残っている" in out
     assert LG.japanese_left("GPS（全1回）", "英語") and not LG.japanese_left("北斗 BeiDou", "中国語")
     assert LG.japanese_left("ひらがな", "中国語") and not LG.japanese_left("第1回", "日本語")
-
-
-def test_course_parts_follow_the_language(tmp_path, monkeypatch):
-    import check_memo
-    import scaffold
-    assert check_memo.not_body_heading("Check questions (1-1 to 1-3)") and not check_memo.not_body_heading("How GPS Works")
-    assert check_memo.HEDGE.search("Apps may get it") and not check_memo.HEDGE.search("Apps get it")
-    work = tmp_path / "_work" / "How_GPS_Works_01"
-    work.mkdir(parents=True)
-    (work / "memo.md").write_text("## 1. 学習者とゴール\n- 言語：英語\n", encoding="utf-8")
-    rows = [{"#": 14, "役割": "確認問題", "●見出し": "確認問題（1-1〜1-3）"}, {"#": 16, "役割": "解答", "●見出し": "解答（1-1〜1-3）"}]
-    py = scaffold.build_py(work, "memo", "第1回 How GPS Finds You", rows)
-    assert 's.heading("Review Questions (1-1 to 1-3)")' in py and 's.heading("Answers (1-1 to 1-3)")' in py and "　" not in py.split("def qa")[1].split("\n\n")[0]
-    deck = zemi.Deck(workdir=tmp_path / "build", lang="英語")
-    s = deck.slide("T", summary="x")
-    s.block("Label:", ["first", "second"])
-    deck.section(2, "Results")
-    out = tmp_path / "d.pptx"
-    deck.save(out)
-    from pptx import Presentation
-    texts = [sh.text_frame.text for sl in Presentation(str(out)).slides for sh in sl.shapes if sh.has_text_frame]
-    assert not any("　" in t for t in texts)
-    # 設計の担当（memo.md がまだ無い）にも、講座の README の言語が届く
-    monkeypatch.chdir(tmp_path)
-    (work / "memo.md").unlink()
-    (tmp_path / "How_GPS_Works").mkdir()
-    (tmp_path / "How_GPS_Works" / "00_README.md").write_text("## 学習者とゴール\n\n- 言語：英語\n", encoding="utf-8")
-    assert "出力の言語：英語" in brief.build("設計の担当", str(work), "講座")
-
-
-def test_course_readme_settings_reach_the_build(tmp_path):
-    """講座の README の学習者とゴールに書いた設定（テンプレート・言語）が、組むときに届く。設計メモの1節が先。"""
-    (tmp_path / "X").mkdir()
-    (tmp_path / "X" / "00_README.md").write_text("## 学習者とゴール\n\n- テンプレート：テンプレート2\n- 言語：英語\n- 回数：全1回\n", encoding="utf-8")
-    work = tmp_path / "_work" / "X_01"
-    work.mkdir(parents=True)
-    (work / "memo.md").write_text("## 1. 学習者とゴール\n- 聞き手のテーマへの詳しさ：初学者\n", encoding="utf-8")
-    p = sp.load_profile(work)
-    assert sp.template_name(p) == "テンプレート2" and sp.language(p) == "英語" and sp.deck_options(p)["lang"] == "英語"
-    (work / "memo.md").write_text("## 1. 学習者とゴール\n- テンプレート：テンプレート5\n", encoding="utf-8")
-    assert sp.template_name(sp.load_profile(work)) == "テンプレート5"
 
 
 def test_wrapped_question_lines_are_joined_with_a_space_in_english():

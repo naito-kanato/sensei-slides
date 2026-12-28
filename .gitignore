@@ -1,52 +1,13 @@
 __pycache__/
 *.pyc
 /_work/
-# 見本を動かしたときにできるもの
-skills/sensei-slides/examples/zemi/build/
-skills/sensei-slides/examples/zemi/render/
-skills/sensei-slides/examples/zemi/figs/
-skills/sensei-slides/examples/zemi/*.pptx
-skills/sensei-slides/examples/zemi/*_原稿.html
-skills/sensei-slides/examples/template/build/
-skills/sensei-slides/examples/template/render/
-skills/sensei-slides/examples/template/*.pptx
-skills/sensei-slides/examples/course/_work/*/build/
-skills/sensei-slides/examples/course/_work/*/render/
-skills/sensei-slides/examples/course/_work/*/figs/
-skills/sensei-slides/examples/course/*/*.pptx
-skills/sensei-slides/examples/course/*/*_原稿.html
 *_コメント*.json
 スライド作成プロフィール.md
 ~$*.pptx
-skills/sensei-slides/examples/structures/build/
-skills/sensei-slides/examples/structures/render*/
-skills/sensei-slides/examples/structures/figs/
-skills/sensei-slides/examples/structures/*.pptx
-skills/sensei-slides/examples/zemi_en/build/
-skills/sensei-slides/examples/zemi_en/render/
-skills/sensei-slides/examples/zemi_en/figs/
-skills/sensei-slides/examples/zemi_en/*.pptx
-skills/sensei-slides/examples/zemi_en/*_原稿.html
-skills/sensei-slides/examples/zemi_en/*_script.html
-skills/sensei-slides/examples/course_en/_work/*/build/
-skills/sensei-slides/examples/course_en/_work/*/render/
-skills/sensei-slides/examples/course_en/_work/*/figs/
-skills/sensei-slides/examples/course_en/*/*.pptx
-skills/sensei-slides/examples/course_en/*/*_原稿.html
-skills/sensei-slides/examples/course_en/*/*_script.html
 
 # 配布の一式（tools/make_starter.py が作る）
 /dist/
 
-# 組みの記録（make_deck が作業フォルダに足す）
-build_log.jsonl
-run_record.md
-run_record.json
-
-# 回数の予算（brief.py・make_deck が作業フォルダに足す）
-budget_log.jsonl
-
-# 見本の試し・組んだ見本（tools/try_sample.py は一時のフォルダ、scripts/build_example.py は今のフォルダに作る）
+# 見本のページをじかに開いて試したときのコメント
 samples/コメント/
 samples/comments/
-/sensei-slides-example/

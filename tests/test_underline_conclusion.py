@@ -4,7 +4,6 @@ from pathlib import Path
 from pptx import Presentation
 
 import check_layout
-import structures
 import zemi
 from paths import SKILL
 
@@ -87,48 +86,3 @@ ROLE_PLAN = """## 構成
 """
 
 
-def test_roles_must_match_the_conclusion_column():
-    ok = ROLE_PLAN.format(c3="2台の干渉計で波そのものをとらえる", r3="本文", c4="—")
-    assert [m for m, _, _ in structures.check_roles(ok, "outline", "構成案")] == ["✔"]
-    marks = {i: m for m, i, _ in structures.check_roles(ROLE_PLAN.format(c3="—", r3="本文", c4="答えを確かめる"), "outline", "構成案")}
-    assert marks == {"結論の一文": "✘", "役割と結論": "✘"}
-    marks = {i: m for m, i, _ in structures.check_roles(ROLE_PLAN.format(c3="x", r3="図だけ", c4="—"), "outline", "構成案")}
-    assert marks.get("役割") == "✘"                  # 一覧に無い役割
-    assert structures.check_roles("## 構成\n\n| 番号 | 青帯（結論） |\n|---|---|\n| 1 | — |\n", "outline", "構成案") is None
-
-
-def test_outline_without_role_column_is_an_error(tmp_path):
-    import check_outline
-    text = ("## 構成\n\n| 番号 | タイトル | ●見出し | 青帯（結論） | 図で見せるもの |\n|---|---|---|---|---|\n"
-            "| 1 | 表紙 | — | — | — |\n| 2 | 背景 | 重力波 | 予言から100年、直接の観測がなかった | テーマ：粒子の輪の図 |\n")
-    got = {item: m for m, item, _ in check_outline.flows(text, tmp_path)}
-    assert got.get("役割") == "✘"
-
-
-def test_roles_are_checked_against_the_built_deck(tmp_path):
-    d = _deck(tmp_path, 1)
-    d.title_slide(["表紙"])
-    d.slide("背景", summary="重力波は予言から100年、直接の観測がなかった").p("本文")
-    d.slide("目的").p("本文")                          # 結論を書き忘れた
-    q = d.slide("第1回", summary="答えを確かめる")       # 確認問題なのに結論がある
-    q.heading("確認問題（1-1）")
-    out = tmp_path / "g.pptx"
-    d.save(out)
-    prs = Presentation(str(out))
-    got = dict(structures.role_mismatches(prs, {1: "表紙", 2: "本文", 3: "本文", 4: "確認問題"}))
-    assert set(got) == {3, 4}
-
-
-# ---- 見本
-def test_examples_follow_the_rules(built):
-    ex = built / "examples"
-    for p, plan, kind in ((ex / "zemi" / "Abbott2016_PRL116_061102_スライド.pptx", ex / "zemi" / "outline.md", "outline"),
-                          (next((ex / "course").glob("*/01_*_スライド.pptx")), ex / "course" / "_work" / "AI活用講座_01" / "memo.md", "memo"),
-                          (ex / "structures" / "型の見本_スライド.pptx", None, None),
-                          (ex / "template" / "テンプレートの見本_スライド.pptx", None, None)):
-        many = {i: u for i, u in check_layout.underlines(p).items() if len(u) > check_layout.UNDERLINE_MAX}
-        assert not many, f"{p.name}: 下線が多い枚 {many}"
-        if plan:
-            roles = structures.plan_roles(plan.read_text(encoding="utf-8"), kind)
-            assert roles, plan
-            assert structures.role_mismatches(Presentation(str(p)), roles) == [], p.name

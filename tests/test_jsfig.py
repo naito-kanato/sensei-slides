@@ -1,4 +1,4 @@
-"""答えに付ける動かせる図（つまみ・▶ で動く図。references/jsfig.md）。
+"""答えに付ける動かせる図（つまみ・▶ で動く図。動く図.md）。
 
 - answers_add.py：答えの js（ans/名前.js）を取りこみ、ページの答えの欄に図のスクリプトの中身（jsrc）と、描画部品（"jsfig"）を入れる。
   描画部品は、動かせる図のある答えがあるときだけ。js には同じ名前の止まった図（fig）が要る
@@ -180,7 +180,7 @@ def test_live_serves_the_parts_and_follows_script_edits(live):  # noqa: F811
 
 
 def doc_example():
-    t = (ROOT / "references" / "jsfig.md").read_text(encoding="utf-8")
+    t = (ROOT / "動く図.md").read_text(encoding="utf-8")
     js = re.search(r"```js\n(.*?)```", t, re.S).group(1)
     return re.search(r"PF\.reg\('([^']+)'", js).group(1), js
 
@@ -199,13 +199,12 @@ def test_no_browser_stops_with_a_note(tmp_path, monkeypatch, capsys):
 
 @need_browser
 def test_doc_example_draws(tmp_path, capsys):
-    """手順書（references/jsfig.md）の例が、そのまま描けて、WARN も出ない"""
-    w = tmp_path / "_work" / "X_01" / "質問回答"
+    """手順書（動く図.md）の例が、そのまま描けて、WARN も出ない"""
+    w = tmp_path / "コメント" / "X"
     (w / "ans").mkdir(parents=True)
-    (w.parent / "memo.md").write_text("# 設計メモ\n", encoding="utf-8")
     name, js = doc_example()
     (w / "ans" / f"{name}.js").write_text(js, encoding="utf-8")
-    assert jc.main([str(w.parent)]) == 0          # 回の作業フォルダを渡しても、質問回答 を見る
+    assert jc.main([str(w)]) == 0
     out = capsys.readouterr().out
     assert f"図: {name}" in out and "WARN" not in out
     with Image.open(w / "ans" / f"{name}.png") as im:

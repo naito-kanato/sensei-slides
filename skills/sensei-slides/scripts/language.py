@@ -214,16 +214,6 @@ def deck_language(pptx_path=None, start=None) -> str:
                 return name_of_code(code)
         except Exception:
             pass
-    if start:
-        try:
-            from pathlib import Path
-            from slide_profile import load_profile, option
-            for d in (Path(start), *Path(start).parents[:2]):
-                p = load_profile(d)
-                if p.get("オプション"):
-                    return lang_name(option(p, KEY))
-        except Exception:
-            pass
     return DEFAULT
 
 

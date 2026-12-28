@@ -12,10 +12,9 @@
 - <置き場> はコメントの置き場（原稿のページと同じフォルダの コメント/<ページの名前>/。livelib.store_dir）
 - --out を指定すると、読んだ書き出しを <out>/comments.json に写す（answers_add.py が読む）。
   <out> の1つ上に answers.json（答え済み）があれば、まだ答えていないコメント（新しい・答えたあとで直された）だけを出す。
-  --out <回の作業フォルダ>/質問回答/comments（前の置き場）を渡しても、新しい置き場の comments に読み替える（livelib.qa_work）
 
-- デッキ（pptx と PDF）は JSON に記録された原稿HTMLの場所から探す（<資料名>_原稿.html → <資料名>_スライド.pptx / .pdf）
-- スライドの範囲へのコメントは、PDF からその範囲を少し広めに切り抜き、囲んだ範囲に赤枠を描いて
+- デッキ（pptx と PDF）は JSON に記録された原稿HTMLの場所から探す（<資料名>_原稿.html → <資料名>_スライド.pptx か <資料名>.pptx）
+- スライドの範囲へのコメントは、ページの画像からその範囲を少し広めに切り抜き、囲んだ範囲に赤枠を描いて
   <out>/c<番号>_s<スライド>.png に保存する（Read で見て、どこを指しているか確かめる）
 - 文章へのコメントは、選んだ部分を【】で示し、前後の文脈つきで出す
 - 枚ごとに「この枚の原稿：」で、その枚の原稿（読み上げ）の全文も出す（答える前に原稿を読みに行かずに済む。--all では出さない）
@@ -26,6 +25,7 @@
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -141,6 +141,9 @@ def deck_paths(data, deck_arg):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import language
         pptx = language.sibling(hp, "script", "slides")   # X_原稿.html → X_スライド.pptx、X_script.html → X_slides.pptx
+        if not pptx.exists():      # 名前の終わりを付けないデッキ：X_原稿.html → X.pptx
+            plain = hp.with_name(language.strip_suffix(hp.stem, "script") + ".pptx")
+            pptx = plain if plain.exists() else pptx
     return pptx, pptx.with_suffix(".pdf")
 
 
@@ -189,6 +192,19 @@ def crop_png(png, rect, out, margin=0.12):
     from PIL import Image
     with Image.open(png) as im:
         return crop_image(im.convert("RGB"), rect, out, margin)
+
+
+def crop_page(html, slide, rect, out, margin=0.12):
+    """原稿のページに入っているスライドの画像から切り抜く（PDF が無いとき）"""
+    import base64
+    import io
+    from PIL import Image
+    try:
+        shots = re.findall(r'<div class="shot"><img src="data:image/\w+;base64,([^"]+)"', Path(html).read_text(encoding="utf-8"))
+        im = Image.open(io.BytesIO(base64.b64decode(shots[slide - 1]))).convert("RGB")
+    except (OSError, ValueError, IndexError, TypeError):
+        return None
+    return crop_image(im, rect, out, margin)
 
 
 def crop_snap(data_url, rect, out, margin=0.12):
@@ -291,14 +307,6 @@ def main(argv=None):
     def own_todo(c):   # もとのコメントそのものに、まだ答えていない（追加のコメントだけが残っているときは、切り抜きを作らない）
         return not done(c, answers)
 
-    tmp = None
-    if not pdf.exists() and pptx.exists() and any(c["kind"] == "region" and (a.all or own_todo(c)) for c in cm):
-        # スライドの PDF は残さない運用なので、切り抜き用に一時フォルダへ書き出す
-        import tempfile
-        from notes_html import export_temp_pdf
-        tmp = tempfile.mkdtemp()
-        pdf = export_temp_pdf(pptx, tmp)
-
     info = {}
     if pptx.exists():
         info = {i + 1: t for i, t in enumerate(deck_texts(pptx, work))}
@@ -336,11 +344,10 @@ def main(argv=None):
             where = f"左{x:.0%}・上{y:.0%}・幅{w:.0%}・高さ{h:.0%}"
             if not (a.all or own_todo(c)):
                 print(f"- #{c['n']} スライドの範囲（{where}）")
-            elif pdf.exists():
-                png = crop(pdf, s, c["rect"], out / f"c{c['n']}_s{s}.png")
-                print(f"- #{c['n']} スライドの範囲（{where}）→ 切り抜き {png}")
             else:
-                print(f"- #{c['n']} スライドの範囲（{where}）※PDFがないので切り抜きなし")
+                dst = out / f"c{c['n']}_s{s}.png"
+                png = crop(pdf, s, c["rect"], dst) if pdf.exists() else crop_page(html_path(data), s, c["rect"], dst)
+                print(f"- #{c['n']} スライドの範囲（{where}）" + (f"→ 切り抜き {png}" if png else "※スライドの画像が無いので切り抜きなし"))
         print(("  答え：" if c["kind"] == "answer" else "  コメント：") + c["comment"].replace("\n", "\n  　　　　　"))
         if by and not done(c, answers):   # AI の問い：答えの材料（根の言葉で答える。answer-deck.md「AI の問いに答える」）
             if c.get("root"):
@@ -360,9 +367,6 @@ def main(argv=None):
                 print("  前の答え：" + answer_text(answers[c["id"]]))
         for r in reps:
             print_reply(c, r, answers, work, out, a.all)
-    if tmp:
-        import shutil
-        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def answers_add_is_ai(c):

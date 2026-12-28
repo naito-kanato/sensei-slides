@@ -1,12 +1,11 @@
-"""ライブ：まだ答えていないコメントが来るまで待ち、来たら中身を出して終わる（references/answer-deck.md「ライブ」）。
+"""ライブ：まだ答えていないコメントが来るまで待ち、来たら中身を出して終わる（答える.md「ライブ」）。
 
-    python live_wait.py <回の作業フォルダ>                         # 来るまで待つ（待つあいだは何も出さない）
+    python live_wait.py <作業フォルダ>                         # 来るまで待つ（待つあいだは何も出さない）
     python live_wait.py <work> --timeout 480                        # 480 秒待って来なければ「まだ来ていません」と出して、ふつうに終わる（0）
     python live_wait.py <work> --port 8950                          # live_server.py で --port を指定したとき
     python live_wait.py <work> --off                                # ライブを終えるとき（AI が付いている印を消す。待たない）
 
-<回の作業フォルダ> は _work/<名前>/ でも、その下の 質問回答/ でも、コメントの置き場（コメント/<ページの名前>/）でもよい
-（W＝置き場。livelib.qa_work）。回し方は道具で2通り（references/agents.md「ライブの2通り」）：
+<作業フォルダ> は、原稿のページのあるフォルダ（ページが1つのとき）か、コメントの置き場 W（コメント/<ページの名前>/）。回し方は道具で2通り：
     終わりの知らせが来る道具：バックグラウンドで走らせ、知らせが来るまで何もしない
     知らせが来ない道具：--timeout を付けて前景で走らせる。「まだ来ていません」と出たら、同じ命令をもう一度
         （1回の待ちは、道具のコマンドの時間制限より短くする）
@@ -128,7 +127,7 @@ def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="ライブ：まだ答えていないコメントが来るまで待つ")
-    ap.add_argument("work", help="<回の作業フォルダ>（か、その下の 質問回答・コメントの置き場）")
+    ap.add_argument("work", help="<作業フォルダ>（かコメントの置き場）")
     ap.add_argument("--timeout", type=float, default=0, help="待つ長さ（秒）。0 は、来るまで")
     ap.add_argument("--port", type=int)
     ap.add_argument("--no-server", action="store_true", help="サーバーが動いているかを確かめない")

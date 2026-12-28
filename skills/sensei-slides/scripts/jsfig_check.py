@@ -1,9 +1,8 @@
-"""動かせる図（答えの W/ans/<名前>.js。W＝<回の作業フォルダ>/質問回答）を、画面なしのブラウザ（Edge か Chrome）で描かせて確かめる
-（書き方は references/jsfig.md）。
+"""動かせる図（答えの W/ans/<名前>.js。W＝コメントの置き場）を、画面なしのブラウザ（Edge か Chrome）で描かせて確かめる
+（書き方は 動く図.md）。
 
-    python jsfig_check.py <work>/質問回答 名前 [名前 …]     名前は ans/<名前>.js の <名前>
-    python jsfig_check.py <work>/質問回答                    ans/*.js を全部
-    （回の作業フォルダ _work/<名前> を渡しても、その下の 質問回答 を見る）
+    python jsfig_check.py W 名前 [名前 …]     名前は ans/<名前>.js の <名前>
+    python jsfig_check.py W                    ans/*.js を全部
 
 すること:
     - 文法の誤り・描くときの例外を拾う（✘。どのファイルの何行目か）
@@ -146,14 +145,14 @@ def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="動かせる図（ans/名前.js）を画面なしのブラウザで描いて確かめる")
-    ap.add_argument("work", help="コメントの置き場（コメント/<ページの名前>。回の作業フォルダでもよい）")
+    ap.add_argument("work", help="コメントの置き場（コメント/<ページの名前>）")
     ap.add_argument("names", nargs="*", help="ans/<名前>.js の <名前>（省くと ans/*.js を全部）")
     a = ap.parse_args(argv)
     work = livelib.qa_work(Path(a.work))
     ans = work / "ans"
     names = [Path(n).stem if n.endswith(".js") else Path(n).name for n in a.names] or sorted(p.stem for p in ans.glob("*.js"))
     if not names:
-        print(f"✘ 動かせる図がありません（{ans.as_posix()} に <名前>.js を置く。書き方は references/jsfig.md）")
+        print(f"✘ 動かせる図がありません（{ans.as_posix()} に <名前>.js を置く。書き方は 動く図.md）")
         return 1
     miss = [n for n in names if not (ans / (n + ".js")).exists()]
     if miss:

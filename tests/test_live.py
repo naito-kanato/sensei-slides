@@ -1,14 +1,3 @@
-"""ライブ（原稿のページを開いたまま、コメントが作業フォルダに保存され、答えがそのままページに出る。references/answer-deck.md「ライブ」）。
-
-サーバー（live_server.py）は、この PC の中（127.0.0.1）の空いている番号で立てて確かめる。外へはつながない。
-- コメントの保存（形は「書き出し」と同じ・ページの場所が入る）と、ほかのサイト・ほかのページからの求めを断ること
-- answers_add.py で答えを入れると、待っているページへの返事（/live/state）が変わり、図は番地で出ること
-- 答えの欄だけの書き換えでは「新しい版」と言わず、ページを作り直したときだけ言うこと
-- live_wait.py が未回答のコメントを拾って終わり、控え（回答中）を書くこと
-- ファイルをじかに開いたページ（file://）では、ライブの部分が動かない作りであること
-- コメント・答えのファイルが「無い」と「あるのに読めない（壊れた・同期の途中）」を分けること：読めないときは空とみなさず、
-  書きこむ処理は書かずに ✘、サーバーは前に読めた答えを出して 503、検査は ✘、待ち受けは終わりの番号 3
-"""
 import json
 import os
 import re
@@ -270,15 +259,6 @@ def free_port():
         return s.getsockname()[1]
 
 
-def test_round_work_folder_points_to_the_answer_folder(tmp_path):
-    """スクリプトには回の作業フォルダを渡せばよい（置き場はその下の 質問回答）"""
-    w, html = setup(tmp_path)
-    (w.parent / "memo.md").write_text("# 設計メモ\n", encoding="utf-8")
-    assert livelib.qa_work(w.parent) == w and livelib.qa_work(w) == w
-    other = tmp_path / "どこか"
-    assert livelib.qa_work(other) == other
-
-
 def test_detach_and_stop(tmp_path, capsys):
     """--detach：切り離して起動し、番地を出してすぐ戻る（会話・コマンドが終わっても動く）。--stop で止まる"""
     w, html = setup(tmp_path, [comment(1)])
@@ -316,7 +296,7 @@ def test_live_wait_picks_an_export_first(tmp_path, capfd, monkeypatch):
                                          encoding="utf-8")
     (dl / "別_コメント.json").write_text(json.dumps(export(html, [comment(7)], deck="別のデッキ"), ensure_ascii=False), encoding="utf-8")
     capfd.readouterr()
-    assert lw.main([str(w.parent), "--no-server", "--timeout", "1"]) == 0     # 回の作業フォルダを渡してよい
+    assert lw.main([str(w), "--no-server", "--timeout", "1"]) == 0
     out = capfd.readouterr().out
     assert "書き出しのコメントを先に拾う" in out and "ファイルで書いた問い" in out and "#7" not in out
     assert [c["n"] for c in aa.load_comments(w)["comments"]] == [1, 5]
@@ -326,25 +306,6 @@ def test_live_wait_picks_an_export_first(tmp_path, capfd, monkeypatch):
     assert lw.main([str(w), "--no-server", "--timeout", "1"]) == 0           # 答えたら、もう拾わない
     assert "まだ来ていません" in capfd.readouterr().out
     assert lw.main([str(w), "--no-server", "--timeout", "1", "--no-export"]) == 0
-
-
-def test_handoff_and_answer_start_default_to_live(tmp_path, monkeypatch, capsys):
-    """1回を渡すとき・「コメントに答えて」のときの案内は、既定でライブ。設定「コメントへの答え：書き出し」ならライブを使わず、ファイルで書ける形（--no-live）"""
-    import next_step
-    monkeypatch.chdir(tmp_path)
-    work = tmp_path / "_work" / "X講座_01"
-    work.mkdir(parents=True)
-    h = next_step.handoff_text(work)
-    assert "live_server.py _work/X講座_01 --detach" in h and "『コメントに答えて』" in h and "ファイルで開いたページは読むだけ" in h
-    assert "新しい会話で『次の回を作って』" in h and "ライブにできないとき" in h
-    assert next_step.main([str(work / "質問回答")]) == 0
-    out = capsys.readouterr().out
-    assert "live_server.py" in out and "live_wait.py" in out and "回答の担当1人を起動" in out
-    (work / "memo.md").write_text("# 設計メモ\n\n## オプション\n\n| オプション | 今の値 |\n|---|---|\n| コメントへの答え | 書き出し |\n", encoding="utf-8")
-    h = next_step.handoff_text(work)
-    assert "live_server.py _work/X講座_01 --no-live" in h and "--detach" not in h and "新しい会話で『コメントに答えて』" in h
-    assert next_step.main([str(work / "質問回答")]) == 0
-    assert "--detach" not in capsys.readouterr().out
 
 
 BROKEN = '{"format": "zemi-answers", "version": 1, "answers": [{"id": "c1", "te'     # 途中で切れた（同期の途中・書きかけ）
@@ -388,30 +349,6 @@ def test_writers_stop_without_writing_when_a_file_is_unreadable(tmp_path, capsys
     assert aa.main([str(w)]) == 1
     out = capsys.readouterr().out
     assert "読めないファイルがある" in out and "が無い" not in out and not (w / aa.STORE).exists()
-
-
-def test_checks_fail_when_answers_are_unreadable(tmp_path, monkeypatch, capsys):
-    """check_done.py・next_step.py・comments_read.py：answers.json が読めなければ ✘（「まだ答えていない」「0 件」に倒さない）"""
-    import check_done as cd
-    import comments_read
-    import next_step
-    monkeypatch.chdir(tmp_path)
-    w, html = setup(tmp_path, [comment(1)])
-    (w / aa.DRAFT).write_text(json.dumps({"#1": "答え。"}, ensure_ascii=False), encoding="utf-8")
-    assert aa.main([str(w)]) == 0
-    assert cd.answer_checks(w, html) == [("✔", "コメントへの答え", "1 件がサイドバーに入っている")]
-    (w / aa.STORE).write_text(BROKEN, encoding="utf-8")
-    [(mark, item, msg)] = cd.answer_checks(w, html)
-    assert mark == "✘" and item == "コメントへの答え" and "answers.json が読めない" in msg
-    out, nxt = next_step.steps_for(w)
-    assert out[-1][:2] == (False, "読めないファイル") and nxt.startswith("止めてユーザーに伝える") and "前の答えが消える" in nxt
-    # comments_read.py --out：答え済みを省けないので止まる（全部を「まだ」と出さない）
-    src = tmp_path / "書き出し.json"
-    src.write_text(json.dumps(export(html, [comment(1)]), ensure_ascii=False), encoding="utf-8")
-    monkeypatch.setattr("sys.argv", ["comments_read.py", str(src), "--out", str(w / "comments"), "--no-move"])
-    with pytest.raises(SystemExit) as e:
-        comments_read.main()
-    assert "✘ 答え（answers.json）が読めない" in str(e.value)
 
 
 def test_server_keeps_the_last_good_data_when_files_are_unreadable(live):
@@ -561,16 +498,15 @@ def test_no_delete_all_button():
 
 
 def test_page_id_is_a_stored_random_mark_not_the_place(tmp_path):
-    """ページの印は、回の作業フォルダの live_id から読む乱数で、場所の文字列から計算しない（原稿HTMLは公開されうる。場所には
-    ユーザー名や所属が入る）。はじめて要るときに1回だけ作り、あとは同じ値。質問回答 を渡しても回の作業フォルダの印。
-    丸ごと写せば同じ印。make=False は作らない"""
+    """ページの印は、置き場の live_id から読む乱数で、場所の文字列から計算しない（原稿HTMLは公開されうる。場所には
+    ユーザー名や所属が入る）。はじめて要るときに1回だけ作り、あとは同じ値。丸ごと写せば同じ印。make=False は作らない"""
     import hashlib
     w, html = setup(tmp_path, [comment(1)])
-    rnd = w.parent
+    rnd = w
     assert livelib.page_id(w, make=False) is None and not (rnd / "live_id").exists()
     v = livelib.page_id(w)
     assert re.fullmatch(r"[0-9a-f]{16}", v) and (rnd / "live_id").read_text(encoding="ascii").strip() == v
-    assert livelib.page_id(rnd) == livelib.page_id(w) == v
+    assert livelib.page_id(w) == v
     for p in (html, rnd, w):
         place = str(p.resolve())
         for s in (place, place.lower(), p.resolve().as_posix(), p.resolve().as_posix().lower()):
@@ -584,23 +520,6 @@ def test_page_id_is_a_stored_random_mark_not_the_place(tmp_path):
     (rnd / "live_id").unlink()
     assert livelib.page_id(w) not in (v, "0123456789abcdef")
     assert ls.Live(w, html).pid == livelib.page_id(w)
-
-
-def test_notes_html_marks_the_page_with_the_store_id(tmp_path):
-    """notes_html.py は、ページの置き場（コメント/<ページの名前>/）の live_id をページに入れる。前に回の作業フォルダに印があれば、
-    それを写して使う（前に作ったページの印がそのまま通る）。回答デッキのページは自分の置き場の印。作業フォルダの無いデッキも印を持つ"""
-    rnd = tmp_path / "_work" / "題"
-    (rnd / "質問回答").mkdir(parents=True)
-    (rnd / "live_id").write_text("0123456789abcdef\n", encoding="ascii")
-    deck = tmp_path / "題_スライド.pptx"
-    html = tmp_path / "題_原稿.html"
-    v = nh.page_mark(deck, html)
-    assert v == "0123456789abcdef" and (tmp_path / "コメント" / "題" / "live_id").exists()
-    qa = nh.page_mark(tmp_path / "題_質問回答_スライド.pptx", tmp_path / "題_質問回答_原稿.html")
-    assert qa and qa != v and (tmp_path / "コメント" / "題_質問回答" / "live_id").exists()
-    other = tmp_path / "x"
-    other.mkdir()
-    assert re.fullmatch(r"[0-9a-f]{16}", nh.page_mark(other / "無い_スライド.pptx", other / "無い_原稿.html"))
 
 
 def test_store_is_one_folder_next_to_the_page():
@@ -624,65 +543,6 @@ def old_course(tmp_path, comments=None):
     (w / "ans" / "x.png").write_bytes(b"png")
     (w / "answers.md").write_text("回答デッキの作業（写さない）", encoding="utf-8")
     return w, html
-
-
-def test_old_store_is_copied_and_kept(tmp_path, capsys):
-    """前の置き場（質問回答/）のコメントと答えは、新しい置き場へ写してから使う。前の置き場は消さない。写すのは1回
-    （記録 moved_from.json）。回答デッキの作業（answers.md など）と、サーバーの記録は写さない。どの渡し方でも同じ置き場"""
-    w, html = old_course(tmp_path, [comment(1)])
-    new = livelib.qa_work(w.parent)
-    assert new == html.parent / "コメント" / "01_題" and "写した" in capsys.readouterr().out
-    for rel in ("comments/comments.json", "answers.json", "ans/x.png", "live_id"):
-        assert (new / rel).read_bytes() == ((w / rel) if rel != "live_id" else (w.parent / rel)).read_bytes()
-        assert ((w / rel) if rel != "live_id" else (w.parent / rel)).exists()       # 前の置き場は残す
-    assert not (new / "answers.md").exists() and (new / livelib.MOVED_NAME).exists()
-    rec = json.loads((new / livelib.MOVED_NAME).read_text(encoding="utf-8"))
-    assert not os.path.isabs(rec["from"]) and "answers.json" in rec["files"]           # 記録に絶対パス（ユーザー名）を書かない
-    assert livelib.qa_work(w) == livelib.qa_work(new) == new and capsys.readouterr().out == ""   # 2回目からは写さない
-    assert aa.load_answers(new) and livelib.page_id(new) == "0123456789abcdef"
-
-
-def test_moving_stops_when_both_places_differ(tmp_path):
-    """両方の置き場に中身の違う同じファイルがあれば、写さずに ✘ で止める（どちらを使うかは本人が決める）。
-    写したあとで前の置き場が変わった（前の版で答えた）ときも止める"""
-    w, html = old_course(tmp_path, [comment(1)])
-    new = livelib.store_dir(html)
-    (new / "comments").mkdir(parents=True)
-    (new / aa.STORE).write_text('{"format": "zemi-answers", "answers": []}', encoding="utf-8")
-    with pytest.raises(SystemExit) as e:
-        livelib.qa_work(w.parent)
-    assert "answers.json" in str(e.value) and "両方" in str(e.value)
-    assert not (new / "comments" / "comments.json").exists() and not (new / livelib.MOVED_NAME).exists()
-    (new / aa.STORE).unlink()
-    assert livelib.qa_work(w.parent) == new
-    (w / aa.STORE).write_text('{"format": "zemi-answers", "answers": [{"id": "c9"}]}', encoding="utf-8")
-    with pytest.raises(SystemExit) as e:
-        livelib.qa_work(w)
-    assert "写したあとで変わっています" in str(e.value)
-
-
-def test_scripts_given_the_old_place_use_the_new_store(tmp_path, capsys):
-    """前の形の道（<回の作業フォルダ>/質問回答）を渡しても、comments_read・answers_add・live_wait・サーバーは新しい置き場を読み書きする"""
-    w, html = old_course(tmp_path, [comment(1), comment(2, text="どうして？")])
-    import comments_read as cr
-    import sys as _sys
-    new = livelib.store_dir(html)
-    exp = tmp_path / "書き出し.json"
-    exp.write_text(json.dumps(export(html, [comment(1), comment(2, text="どうして？")]), ensure_ascii=False), encoding="utf-8")
-    old_argv = _sys.argv
-    try:
-        _sys.argv = ["comments_read.py", str(exp), "--out", str(w / "comments"), "--no-move"]
-        cr.main()
-    finally:
-        _sys.argv = old_argv
-    out = capsys.readouterr().out
-    assert "答え済みの 1 件は省いた" in out and "（#2）" in out                  # 答え済み（#1）は新しい置き場の answers.json で省く
-    assert json.loads((new / "comments" / "comments.json").read_text(encoding="utf-8"))["comments"][1]["n"] == 2
-    (new / aa.DRAFT).write_text(json.dumps({"#2": "そうです。理由は…"}, ensure_ascii=False), encoding="utf-8")
-    assert aa.main([str(w)]) == 0
-    assert "c2" in aa.load_answers(new) and "c2" not in aa.load_answers(w)
-    assert aa.html_of(new) == html
-
 
 
 def test_ping_answers_only_whether_it_is_this_page(live):
@@ -925,7 +785,6 @@ def test_first_save_shows_the_guide_then_opens_the_picker_in_downloads(tmp_path)
     assert log["on_open"] is False and log["after_first_save"] is True and log["picks_before_ok"] == 0
     assert log["picks"] == ["downloads"] and log["files"] == [livelib.make_dl_base(html.name, pid) + ".comments.json"]
     assert log["after_second_save"] is False and log["picks_after_second"] == 1 and log["written"] == 2
-
 
 
 def run_marked_page(html, exe):

@@ -43,10 +43,7 @@ def is_ring(s):
     return "注目" in s["name"] or s["name"].startswith(("Oval", "楕円"))
 
 
-try:
-    from structures import TEXT_SHAPE_NAMES
-except ImportError:   # 単体で写して使うとき
-    TEXT_SHAPE_NAMES = set()
+TEXT_SHAPE_NAMES = {"問い", "場合分け", "塊の本文", "塊の見出し", "定義", "展開の右", "展開の左", "帰結", "手順", "答え", "結論の囲み", "縦の前提", "縦の結論"}   # 部品（zemi）が置く、本文の図形の名前
 LABEL_NAMES = {"並べた図のラベル", "並べた図の値", "前後の値", "区切り", "結論の一文", "章のナビ"}   # 結論の副題・柱の結論・章のナビも本文に数えない   # 図に付くラベル・数値（本文の字数に数えない）
 BODY_SHAPE_NAMES = {"場合分け"}                                    # 図形の中の文字だが本文に数えるもの
 

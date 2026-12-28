@@ -231,7 +231,7 @@ class SlideBase:
         """発表者ノート（話す内容のメモ）。スライド上には出ない。"""
         self.slide.notes_slide.notes_text_frame.text = text
 
-    # -- 本文の形（文字の塊の組み方。scripts/structures.py・references/structures.md）
+    # -- 本文の形（文字の塊の組み方。scripts/structures.py・）
     # 位置 x, y を省くとカーソル（s.at）から置く。置いたあとはカーソルを塊の下へ進める（続けて s.p や次の塊を置ける）。
     # 図形の名前（塊の見出し・帰結・展開の左…）で、渡す前の確認が構成案の「本文の形」と突き合わせる
     def _xy(self, x, y):
