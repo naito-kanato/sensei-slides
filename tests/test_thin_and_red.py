@@ -5,7 +5,6 @@ import pytest
 from pptx import Presentation
 
 import check_layout as cl
-import check_memo
 from zemi import Deck
 
 W, H = 960, 540
@@ -117,16 +116,6 @@ def test_subscript_and_notes_position_stop(tmp_path, capsys):
     assert "[ERROR] 原稿が「右の図」と言うが" in out
 
 
-def test_memo_with_two_points_per_row_is_an_error():
-    head = ["#", "●見出し", "青帯（結論）", "図で見せるもの", "本文の要点", "ノートへ", "本文の形", "役割"]
-    thin = [head] + [[str(i), f"見出し{i}", "結論", "図", "要点A★／要点B", "", "箇条", "本文"] for i in range(2, 8)]
-    rich = [head] + [[str(i), f"見出し{i}", "結論", "図", "要点A★／根拠 42%／よくある間違い", "", "箇条", "本文"] for i in range(2, 8)]
-    assert check_memo.thin_points(thin)[0] == "✘"
-    assert check_memo.thin_points(rich)[0] == "✔"
-    qa = [head] + [[str(i), "確認問題", "—", "—", "1問", "", "—", "確認問題"] for i in range(2, 8)]
-    assert check_memo.thin_points(qa) is None     # 本文の行が無ければ見ない
-
-
 def test_table_header_for_the_label_column(tmp_path):
     """行ラベル列の見出しまで渡すと1列ずれていた（「年齢」が値の列の上、「推奨時間」の下が空）。"""
     d = Deck(workdir=tmp_path / "build")
@@ -170,30 +159,6 @@ def _memo(q_rows, n_questions):
     return f"# 設計メモ：第1回 題\n\n## 2. 話の順番\n\n{head}{rows}\n## 6. 確認問題と模範解答\n\n### 問題\n{qs}\n\n### 解答\n{qs}\n\n## 7. 前の回から\n"
 
 
-def test_quiz_plan_is_fixed_to_six_in_two_slides():
-    import structures
-    ok = ("| 3 | 確認問題（1-1〜1-3） | — | — | 1-1〜1-3 | — | — | 確認問題 |\n| 4 | 確認問題（1-4〜1-6） | — | — | 1-4〜1-6 | — | — | 確認問題 |\n"
-          "| 5 | 解答（1-1〜1-3） | — | — | — | — | — | 解答 |\n| 6 | 解答（1-4〜1-6） | — | — | — | — | — | 解答 |\n")
-    marks = {item: m for m, item, _ in structures.check_quiz_plan(_memo(ok, 6))}
-    assert marks["確認問題"] == "✔"
-    assert marks["確認問題のひもづけ"] == "△"      # 〔ゴールN・M枚目〕〔要素：…〕が無い
-    marks = {item: m for m, item, _ in structures.check_quiz_plan(_memo(ok, 9))}
-    assert marks.get("確認問題の数") == "✘"
-    merged = "| 3〜8 | 確認問題①〜⑥ | — | — | 6問 | — | 問題 | 問題 |\n"
-    marks = {item: m for m, item, _ in structures.check_quiz_plan(_memo(merged, 6))}
-    assert marks.get("表の行") == "✘" and marks.get("確認問題の枚数") == "✘"
-
-
 def _quiz_slide(i, head, ids):
     return [box(i, "見出し", 40, 85, 500, 36, head, size=24),
             box(i, "TextBox 2", 72, 160, 700, 200, "\r".join(f"{k}　問題の文" for k in ids))]
-
-
-def test_deck_quiz_slides_are_checked():
-    good = (_quiz_slide(1, "確認問題（1-1〜1-3）", ["1-1", "1-2", "1-3"]) + _quiz_slide(2, "確認問題（1-4〜1-6）", ["1-4", "1-5", "1-6"])
-            + _quiz_slide(3, "解答（1-1〜1-3）", ["1-1", "1-2", "1-3"]) + _quiz_slide(4, "解答（1-4〜1-6）", ["1-4", "1-5", "1-6"]))
-    assert cl.quiz_problems(good, 4) == []
-    one_each = [s for k in range(1, 7) for s in _quiz_slide(k, f"確認問題（1-{k}）", [f"1-{k}"])]
-    probs = cl.quiz_problems(one_each, 6)
-    assert any("確認問題の枚が 6枚" in m for m in probs) and any("3問でない" in m for m in probs)
-    assert cl.quiz_problems([box(1, "見出し", 40, 85, 500, 36, "結果", size=24)], 1) == []   # 確認問題の無いデッキ（発表）は見ない

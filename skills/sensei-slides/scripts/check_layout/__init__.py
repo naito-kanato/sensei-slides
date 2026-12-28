@@ -68,13 +68,13 @@ if hasattr(sys.stdout, "reconfigure"):  # cp932 の端末でも 𝑑 などの�
 from .settings import PT, BAND_TOP, MARGIN, LO_GAP_SHIFT, COURSE_AMOUNT, TALK_AMOUNT, LINE_MAX_BESIDE_FIG, LINE_MAX, FIG_GAP_MIN, FIG_GAP_MIN_LO, LO_BOTTOM_TOL, FIG_GAP_BELOW_MIN, PIC_SCALE_MIN, RASTER_FONT_MIN, FIG_FONT_MIN, TABLE_FONT_MIN, TABLE_CELLS_MAX, TABLE_NAMES, TABLE_CELL_NAMES, EMPTY_BOTTOM, FIG_MIN_H, UNDERLINE_MAX, FIG_AREA_MIN, FIG_EMPTY_BELOW, INK_WHITE, MSO_AUTOSHAPE, MSO_GROUP, MSO_PICTURE, MSO_TEXTBOX, MSO_TABLE, PH_TITLE, PH_BODY, PH_SLDNUM, PH_CENTER_TITLE, Settings, cfg  # noqa: E402,F401
 from .shapes import rect_of, CONTENT_SKIP, content_chars, rect_area, inter, label, is_ring, TEXT_SHAPE_NAMES, LABEL_NAMES, BODY_SHAPE_NAMES, is_figure, is_body, paragraphs, is_qa_slide, is_cover_slide, shape_rect, below_gap, beside, NOBAND_BOTTOM, BOX_NAMES, BOX_SOLID, BOX_FILL_H, BOX_FILL_W, BOX_AREA_MIN, COMPARE_MIN_LINES, BOX_MANY, BOX_MANY_FLOW, BOX_WIDE, BOX_SMALL_EACH, BOX_NOT, EMPTY_BELOW_NOBAND, HEADER_SHAPES, is_course_deck  # noqa: E402,F401
 from .text import body_amount, SENTENCE_END, QUOTED, unquoted, sentence_lines, UNIT_ONE, UNIT_KNOWN, UNITS_MAX, UNIT_PART_TEXT, text_units, WHERE_WORDS, where_mismatch, unit_lines, BLOCK_ONE_LONG, BLOCK_LONELY, NUM_RE, DUP_NUMS_MIN, _nums, fit_hint, over_target, unit_msgs, box_msgs  # noqa: E402,F401
-from .pptx_checks import picture_scales, picture_fonts, figure_texts, glyph_pt, notes_texts, notes_where_mismatch, FLOW_READ, FLOW_FIG_WORD, OTHER_SLIDE, INNER_READ, FLOW_MIN_ARROWS, flow_reading, TODO_MARK, todo_left, raster_fonts, SOURCE_NOTE, SUP, RAW_SUB, URL_IN_TEXT, raw_subs, text_marks, underlines, quiz_problems, is_red, red_counts, plain_slides, picture_ink, ink_of, _ink_row, visible_rect, band_slides, stale_slides  # noqa: E402,F401
+from .pptx_checks import picture_scales, picture_fonts, figure_texts, glyph_pt, notes_texts, notes_where_mismatch, FLOW_READ, FLOW_FIG_WORD, OTHER_SLIDE, INNER_READ, FLOW_MIN_ARROWS, flow_reading, TODO_MARK, todo_left, raster_fonts, SOURCE_NOTE, SUP, RAW_SUB, URL_IN_TEXT, raw_subs, text_marks, underlines, is_red, red_counts, plain_slides, picture_ink, ink_of, _ink_row, visible_rect, band_slides, stale_slides  # noqa: E402,F401
 from .template import EMU_PT, TEMPLATE_DIR, EDGE_TOL, RIGHT_TOL, PAGE_MARGIN, TOUCH, NUM_CONTRAST_MIN, NAV_BOTTOM, _BOX_TOP, _MESSAGE_POS, BOX_TOP_PT, _emu_rect, _fill_rgb, _decorations, _srgb, layout_geometry, _signature, _SIGNATURES, _template_signatures, area_pt, template_geometry, is_region, deco_kinds, frame_of, contrast, _is_mark_heading, is_message, template_problems, template_checks  # noqa: E402,F401
 from .settings import MUTABLE  # noqa: E402
 
 
 def main(path, pptx_path=None, template=None, lang=None, brief=False):
-    """brief（--brief）：スライドごとの一覧は直す所（「←」の行）だけを出し、字数のまとめを省く。make_deck.py が使う（会話を短く保つ）。"""
+    """brief（--brief）：スライドごとの一覧は直す所（「←」の行）だけを出し、字数のまとめを省く。check.py が使う（会話を短く保つ）。"""
     data = json.load(open(path, encoding="utf-8-sig"))
     W, H = data["slideWidth"], data["slideHeight"]
     shapes = data["shapes"]
@@ -90,7 +90,7 @@ def main(path, pptx_path=None, template=None, lang=None, brief=False):
     stale = stale_slides(pptx_path, data, shapes) if pptx_path and Path(pptx_path).exists() else []
     if stale:
         print(f"[ERROR] 描画結果が今の pptx と食い違う（スライド {', '.join(map(str, stale[:10]))}）: "
-              + ("pptx を作り直したあとに描き直していない。make_deck.py をもう一度走らせる" if data.get("engine") == "python" else
+              + ("pptx を作り直したあとに描き直していない。check.py をもう一度走らせる" if data.get("engine") == "python" else
                  "PowerPoint が古い版を開いた。render_check.ps1 をやり直す（一時フォルダの複製から開く版か確かめる）"))
     scales = picture_scales(pptx_path, shapes)
     pic_fonts = picture_fonts(pptx_path)
@@ -456,9 +456,6 @@ def main(path, pptx_path=None, template=None, lang=None, brief=False):
             sent_s = "  — " if skip else f"{n_sent:3d}行"
             mark = ("  ← " + "・".join(flags)) if flags else ("  （問題・解答）" if qa else "  （表紙・区切り）" if cover else "")
             print(f"  {i:2d}  {chars:4d}  {lines:3d}   {longest:3d}字   {sent_s}   {gap_s}   {sc_s}{mark}")
-    for m in quiz_problems(shapes, data["slides"]):
-        n_err += 1
-        print(f"[ERROR] 確認問題：{m}")
     if len(body_contents) >= 4:
         b = sorted(body_contents)
         med = b[len(b) // 2] if len(b) % 2 else (b[len(b) // 2 - 1] + b[len(b) // 2]) / 2

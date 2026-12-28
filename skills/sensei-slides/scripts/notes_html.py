@@ -11,7 +11,7 @@
 - ←/→ または j/k でスライド単位に移動、上部の番号から直接飛べる。ブラウザの印刷で PDF にもできる（1スライドずつ改ページ）
 - コメントモード（C キーか上部の「コメント」ボタン）：原稿の文章を選ぶ／スライドをドラッグで囲むと、その場所にコメントできる。
   コメントはブラウザ（localStorage）に保存され、「一覧」→「書き出し」で <資料名>_コメント.json になる。
-  それを comments_read.py で読み、答えを answers_add.py がこのページの右のサイドバーに入れる（コメントと1組。references/answer-deck.md）。
+  それを comments_read.py で読み、答えを answers_add.py がこのページの右のサイドバーに入れる（コメントと1組。答える.md）。
   作り直すときは、前のページに入っていた答え（とコメントの置き場 コメント/<ページの名前>/answers.json。livelib.store_dir）を引き継ぐ
 - ライブ（live_server.py が http://localhost:… で出しているとき）：コメントは書いたときに置き場の comments/live.json へ保存され、
   答え（answers.json）が変わると、開いたままのページに出る。ファイルをじかに開いたとき（file://）は、ライブの部分は動かない
@@ -19,7 +19,7 @@
   一覧は左の縁のドラッグで幅、A− A＋ で文字の大きさを変えられ（ブラウザが覚える）、開いているあいだは上の枚の番号の列がコメントの目次になる
 - コメントへのコメント（追加のコメント #3-1）：一覧の組の「＋ コメントを足す」、コメントモードで答えの文を選ぶ・答えの図を囲む。
   書き出しでは、そのコメントの replies に入る（古い書き出しも読める）。答えのキーは "#3-1"
-- 動かせる図（答えの js。references/jsfig.md）：つまみと ▶ で動く図。動かせる図のある答えがあるときだけ、描画部品（assets/jsfig.js）が
+- 動かせる図（答えの js。動く図.md）：つまみと ▶ で動く図。動かせる図のある答えがあるときだけ、描画部品（assets/jsfig.js）が
   答えの欄に入る（外の部品は読まない）。囲んだ範囲のコメントには、そのときの絵とつまみの値も入る
 """
 import argparse
@@ -481,23 +481,9 @@ def export_temp_pdf(pptx, tmpdir):
 
 
 def page_store(pptx, out) -> Path:
-    """原稿のページ out のコメントの置き場（livelib.store_dir：ページと同じフォルダの コメント/<名前>/）を用意して返す。
-    デッキの回の作業フォルダの前の置き場（質問回答/）にコメントと答えがあれば、先に写す（livelib.move_store。食い違えば ✘ で止める）"""
+    """原稿のページ out のコメントの置き場（livelib.store_dir：ページと同じフォルダの コメント/<名前>/）を用意して返す"""
     import livelib
     store = livelib.store_dir(out)
-    rnd = None
-    try:
-        import check_done
-        rnd = check_done.find_work(Path(pptx).resolve())
-    except Exception:   # noqa: BLE001
-        pass
-    if rnd is not None and rnd.name != livelib.QA_DIR:     # 回答デッキ（作業フォルダが 質問回答）のページは、前の置き場を持たない
-        try:
-            msg = livelib.move_store(rnd / livelib.QA_DIR, rnd, store)
-        except livelib.Conflict as e:
-            sys.exit(f"✘ {e}")
-        if msg:
-            print(msg)
     store.mkdir(parents=True, exist_ok=True)
     return store
 
@@ -510,15 +496,11 @@ def carried_answers(pptx, out, items=None, deck=""):
     import livelib
     prev = answers_add.read_page_answers(out)
     w = page_store(pptx, out)
-    if items is not None:   # 根の担当が書いた AI の問い（レビューの「## AI の問い」）を、まだ入っていなければ置き場に足す
-        import precomments
-        for m in precomments.for_page(pptx, out, w, [format_notes(t[3]) for t in items], deck):
-            print(m)
     qa, stored, cs = w, {}, None
     try:
         stored = answers_add.load_answers(w)
         cs = answers_add.store_comments(w)
-    except livelib.Unreadable as e:     # 置き場には触らない。前のページの答え・コメントだけを入れたと言う（check_done.py が ✘ にする）
+    except livelib.Unreadable as e:     # 置き場には触らない。前のページの答え・コメントだけを入れたと言う
         print(f"！置き場のファイルが読めない：{e}。前のページに入っていた答えとコメントだけを入れた。"
               f"直したら answers_add.py {w.as_posix()} で入れ直す")
     merged = {**prev, **stored}

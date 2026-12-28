@@ -1,4 +1,4 @@
-"""本文の形の部品（references/structures.md）：前提⇒帰結・ラベル＋説明・展開・問いと答え・場合分け・手順・まとめの枚。"""
+"""本文の形の部品：前提⇒帰結・ラベル＋説明・展開・問いと答え・場合分け・手順・まとめの枚。"""
 from __future__ import annotations
 
 import re
@@ -16,7 +16,7 @@ class FormsMixin:
 
     def recap(self, opening: str | None = None, answer: str = "", points=(), kind: str = "問い→答え", pairs=None,
               steps=None, actions=None, labels=None, size: float = 22, big: float = 26, panel: bool = False) -> Box:
-        """まとめの枚（役割「まとめ」）。kind で5つの形（references/story.md 3節。話の型から既定が決まる）：
+        """まとめの枚（役割「まとめ」）。kind で5つの形（話の型から既定が決まる）：
           問い→答え：左「最初の問い」（灰の箱）→ 右「答え」（薄い主色の箱）、下に持ち帰ること（余白をあけて、白い地の文字）
           前と後　　：pairs=[(聞く前の見方, 今わかったこと), …]（2〜3組）。左の列は灰、右の列は薄い主色の地1つずつ。行は白い線で区切る
           筋　　　　：steps=[状況, しかし, だから, 答え]（3〜4個）を1段ずつ小さな箱（灰、答えだけ薄い主色）にして細い矢印でつなぐ。答えは赤の太字。

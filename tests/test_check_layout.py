@@ -102,29 +102,6 @@ def test_crowded_table_is_warned(tmp_path, capsys):
     assert "表のマスが多い" in out
 
 
-def test_small_text_in_figure_is_warned(tmp_path):
-    """figkit.save が書いた MinFontPt と縮尺から、置いた大きさでの図の文字を見る。"""
-    import figkit
-    from pptx import Presentation
-    from pptx.util import Inches
-    paths = {}
-    for size in (12, 16):
-        f, ax = figkit.fig(4.0, 3.0)
-        ax.plot([0, 1], [0, 1])
-        ax.tick_params(labelsize=size)
-        paths[size] = tmp_path / f"f{size}.png"
-        figkit.save(f, paths[size])
-    prs = Presentation()
-    for size in (12, 16):
-        s = prs.slides.add_slide(prs.slide_layouts[6])
-        s.shapes.add_picture(str(paths[size]), Inches(1), Inches(1))
-    pptx = tmp_path / "d.pptx"
-    prs.save(pptx)
-    fonts = cl.picture_fonts(pptx)
-    assert fonts[1][0][1] == 12.0 and abs(fonts[1][0][2] - 1.0) < 0.05
-    assert fonts[2][0][1] == 16.0
-
-
 def test_small_boxes_with_large_margins_are_errors(tmp_path, capsys):
     """箱の型の枚：箱が小さく余白が大きいと ERROR（下が空く形として見逃し、寂しく見えた）。"""
     head = box(1, "見出し", 40, 60, 600, 30, "●並列カード", size=24)
@@ -171,19 +148,6 @@ def test_figure_position_words_must_match(tmp_path, capsys):
     assert not cl2.WHERE_WORDS[0][1].search("In the right panel, blue is L1")   # 図の中のパネルは数えない
 
 
-def test_red_fills_are_warned(capsys, tmp_path):
-    import figkit as fk
-    f, ax = fk.fig(5, 3)
-    ax.bar([0, 1], [1, 2], color=fk.COL.red)
-    fk.save(f, tmp_path / "r.png")
-    assert "原色の赤の塗り" in capsys.readouterr().out
-    f, ax = fk.fig(5, 3)
-    ax.bar([0, 1], [1, 2], color=fk.COL.dred)
-    ax.plot([0, 1], [1, 2], color=fk.COL.red)
-    fk.save(f, tmp_path / "r2.png")
-    assert "原色の赤の塗り" not in capsys.readouterr().out
-
-
 def test_many_boxes_are_warned(tmp_path, capsys):
     """箱が5個以上か、本文の場所の半分を超えると WARN（目線が散る）。4個までの小さな箱は通す。"""
     head = box(1, "見出し", 40, 60, 600, 30, "●手順", size=24)
@@ -206,26 +170,6 @@ def test_one_long_block_or_lonely_line_is_warned(tmp_path, capsys):
     lonely = long1 + [box(1, "TextBox 9", 60, 340, 400, 30, "⇒ 結論")]
     code, out = run(tmp_path, [title(), head] + lonely, capsys)
     assert "短い塊が、長い塊に付いている" in out
-
-
-def test_figure_numbers_repeated_in_text_are_found(tmp_path):
-    """figkit が図の中の文字を PNG に書き、本文と同じ数字（2つ以上）を見つける（図と文の二重）。"""
-    import figkit
-    from pptx import Presentation
-    from pptx.util import Inches
-    f, ax = figkit.fig(4.0, 3.0)
-    ax.bar([0, 1], [22, 75])
-    ax.text(0, 22, "22%"); ax.text(1, 75, "75%")
-    png = tmp_path / "f.png"
-    figkit.save(f, png)
-    prs = Presentation()
-    s = prs.slides.add_slide(prs.slide_layouts[6])
-    s.shapes.add_picture(str(png), Inches(1), Inches(1))
-    pptx = tmp_path / "d.pptx"
-    prs.save(pptx)
-    ft = cl.figure_texts(pptx)
-    assert "22%" in ft[1] and "75%" in ft[1]
-    assert cl._nums("誤答は 22% と 75%、3倍") & cl._nums(ft[1]) == {"22%", "75%"}
 
 
 def test_quiz_text_small_or_long_is_not_reported(tmp_path, capsys):

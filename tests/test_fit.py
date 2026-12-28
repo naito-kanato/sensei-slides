@@ -11,9 +11,7 @@ from PIL import Image
 from pptx import Presentation
 
 import check_layout as CL
-import check_memo as cm
 import render_check_py as rcp
-import scaffold
 import zemi
 
 
@@ -171,26 +169,3 @@ def test_long_cover_title_is_wrapped(tmp_path):
     assert r["paras"] == 2 and r["tl"] >= 0 and r["tl"] + r["tw"] <= 13.333 * 72
 
 
-@pytest.fixture
-def memo(root, tmp_path):
-    dst = tmp_path / "memo.md"
-    shutil.copy2(root / "examples" / "course" / "_work" / "AI活用講座_01" / "memo.md", dst)
-    return dst
-
-
-def test_memo_fit_estimate_warns_before_building(memo, has_ref_font):
-    """設計メモの時点で、骨組みと同じ部品・幅で組んで、本文の場所に入らない枚を △（✘ にはしない）で出す。"""
-    if has_ref_font:   # 見本は入る（MS PGothic の字の幅で。無い環境では代わりの書体で広めに出る。conftest の has_ref_font）
-        assert dict((i, m) for m, i, _ in cm.check(memo))["入りの見込み"] == "✔"
-    text = memo.read_text(encoding="utf-8")
-    rows = [l for l in text.splitlines() if re.match(r"\|\s*4\s*\|", l)]
-    assert rows
-    cells = rows[0].split("|")
-    head = [c.strip() for c in next(l for l in text.splitlines() if "本文の要点" in l and l.startswith("|")).split("|")]
-    k = head.index(next(h for h in head if "本文の要点" in h))
-    cells[k] = " " + "／".join(f"見出し{j}：とても長い説明の要点がここに入るので、骨組みは何行にも折り返して縦に入らなくなる{j}" for j in range(4)) + " "
-    memo.write_text(text.replace(rows[0], "|".join(cells)), encoding="utf-8")
-    est = scaffold.fit_estimate(memo.parent)
-    assert est and est[0][0] == 4 and est[0][1] > 0.3 and "4枚目：要点が" in est[0][2] and "入らない見込み" in est[0][2]
-    res = {i: (m, msg) for m, i, msg in cm.check(memo)}
-    assert res["入りの見込み"][0] == "△" and "4枚目" in res["入りの見込み"][1]

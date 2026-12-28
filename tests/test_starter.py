@@ -28,7 +28,7 @@ def test_starter_zip_has_everything(tmp_path):
     for d in (".agents/skills", ".claude/skills"):
         assert f"{d}/sensei-slides/SKILL.md" in names
         assert f"{d}/sensei-slides/scripts/zemi/__init__.py" in names
-        assert f"{d}/sensei-slides/scripts/MANIFEST.txt" in names
+        assert f"{d}/sensei-slides/枠/枠.pptx" in names and f"{d}/sensei-slides/check.py" in names
         assert f"{d}/sensei-slides/LICENSE" in names
         for x in ("tools/", "tests/", "docs/", "README.md", "CHANGELOG.md", ".github/"):   # スキルの外（リポジトリの一番上）は入れない
             assert not any(n.startswith(f"{d}/sensei-slides/{x}") for n in names), x

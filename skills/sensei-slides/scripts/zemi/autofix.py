@@ -27,7 +27,7 @@ from .markup import Run
 
 SUB_BASELINE = "-25000"   # markup の _{…} と同じ下付き
 MSO_TEXTBOX = 17
-DIRECTION_LINE = "  原稿の図の向き [{n}] {old}→{new}"   # Deck.save が出し、make_deck が読む（notes.md の同じ枚も直す）
+DIRECTION_LINE = "  原稿の図の向き [{n}] {old}→{new}"   # Deck.save が出し
 DIRECTION_RE = re.compile(r"^\s*原稿の図の向き \[(\d+)\] (右|左|下|上)→(右|左|下|上)\s*$", re.M)
 
 
@@ -234,7 +234,7 @@ def _say(old: str, new: str, m: re.Match) -> str:
 
 
 def redirect(text: str, old: str, new: str) -> str:
-    """原稿の文 text の「old の図」の言い方を、全部「new の図」に（make_deck が notes.md の同じ枚にも使う）。"""
+    """原稿の文 text の「old の図」の言い方を、全部「new の図」に。"""
     CL = _cl()
     pat = dict(CL.WHERE_WORDS)[old]
     return pat.sub(lambda m: _say(old, new, m), text)

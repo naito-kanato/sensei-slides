@@ -1,4 +1,4 @@
-"""図解の型の部品（references/structures.md）：比べる・大きな数字・カード・ツリー・判定の流れ図・前後・2つ並べた図・吹き出し。"""
+"""図解の型の部品：比べる・大きな数字・カード・ツリー・判定の流れ図・前後・2つ並べた図・吹き出し。"""
 from __future__ import annotations
 
 from PIL import Image
@@ -75,7 +75,7 @@ class DiagramsMixin:
             b = self.text(cx - sw / 2, b.bottom + 0.35, sub, size=22, align="c", w=sw, name="大きな数字の説明")
         return b
 
-    # -- 図解の型（references/structures.md）。カードは薄い灰の塗りだけ（線なし）、見出しは主色の太字
+    # -- 図解の型。カードは薄い灰の塗りだけ（線なし）、見出しは主色の太字
     VALUE_SIZE = 28   # カードの値（3つ目）の文字の大きさ
 
     def _card_h(self, items, size, pad=0.45, cw=None):

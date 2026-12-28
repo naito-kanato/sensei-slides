@@ -83,35 +83,17 @@ def render_fonts():
         return None
 
 
+JA_FONTS = ["Meiryo", "Yu Gothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP",
+            "Noto Sans JP", "IPAexGothic", "IPAGothic", "MS Gothic"]
+
+
 def ja_font():
     try:
         from matplotlib import font_manager
-        import figkit
         names = {f.name for f in font_manager.fontManager.ttflist}
-        return next((n for n in figkit.JA_FONTS if n in names), None)
+        return next((n for n in JA_FONTS if n in names), None)
     except Exception:
         return None
-
-
-WORKER = "sensei-slides-worker.md"
-
-
-def worker_agent(skill=None):
-    """Claude Code の置き場所（.claude/skills/<名前>/）にスキルがあるとき、担当の型があるか。(Claude Code か, 型の場所 or None)。
-    担当は呼び出しのたびに道具の説明を読み直すので、道具を絞った型だと1回あたりが軽い（同梱の assets/claude/）。
-    `npx skills add` で入れると、本体は .agents/skills/<名前>/ で、.claude/skills/<名前> はそこへのリンク（Windows はジャンクション）になる。
-    __file__ を resolve するとリンクの先（.agents）になり、前は Claude Code で使っていても型を案内しなかったので、リンクも見る。"""
-    skill = (skill or Path(__file__).resolve().parents[1]).resolve()
-    if len(skill.parents) < 3:
-        return False, None
-    linked = skill.parents[2] / ".claude" / "skills" / skill.name
-    in_claude = skill.parent.name == "skills" and skill.parent.parent.name == ".claude"
-    if not in_claude and not (linked.exists() and linked.resolve() == skill):
-        return False, None
-    for d in (skill.parents[2] / ".claude" / "agents", Path.home() / ".claude" / "agents"):
-        if (d / WORKER).exists():
-            return True, d / WORKER
-    return True, None
 
 
 def main():
@@ -142,13 +124,6 @@ def main():
                  font or ("調べられない（matplotlib が無い。部品を入れてからもう一度）" if no_mpl else "見つからない（図の日本語が□になる）")))
     if not font and not no_mpl:
         todo.append("日本語フォントを入れる：" + INSTALL_FONT.get(OS, INSTALL_FONT["Linux"]))
-
-    cc, worker = worker_agent()
-    if cc:
-        skill = Path(__file__).resolve().parents[1]
-        rows.append(("✔" if worker else "△", "担当の型（Claude Code）", f"あり（{worker}）" if worker else
-                     f"無い（道具ぜんぶの担当で動き、1回の呼び出しが重い）→ {(skill / 'assets' / 'claude' / WORKER).as_posix()} を "
-                     f"{(skill.parents[2] / '.claude' / 'agents').as_posix()}/ に写すと、次の会話から軽い担当で動く（写すのはユーザーの許可を得てから）"))
 
     for mark, item, msg in rows:
         print(f"{mark} {item}：{msg}")

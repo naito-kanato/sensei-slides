@@ -382,37 +382,6 @@ def underlines(pptx_path):
     return out
 
 
-def quiz_problems(shapes, n_slides):
-    """確認問題・解答の枚の決まり（講座：6問を3問ずつ、確認問題2枚・解答2枚）から外れた所。確認問題の枚が無いデッキ（発表）は見ない。"""
-    try:
-        from structures import QUIZ_PER_SLIDE, QUIZ_SLIDES, QUIZ_TOTAL, quiz_ids
-    except ImportError:
-        return []
-    q, a = {}, {}
-    for i in range(1, n_slides + 1):
-        items = [s for s in shapes if s["slide"] == i]
-        head = " ".join((s.get("text") or "") for s in items if s.get("name") == "見出し" or (s.get("text") or "").strip().startswith("●"))
-        kind = LG.quiz_kind(head)
-        if not kind:
-            continue
-        lines = [t for s in items if s.get("ph") is None and s.get("name") != "見出し" and s.get("text")
-                 for t in s["text"].replace("\n", "\r").split("\r")]
-        (q if kind == "確認問題" else a)[i] = quiz_ids(lines)
-    if not q:
-        return []
-    out = []
-    for what, d in (("確認問題", q), ("解答", a)):
-        if len(d) != QUIZ_SLIDES:
-            out.append(f"{what}の枚が {len(d)}枚（{'・'.join(map(str, d)) or 'なし'}枚目）。{QUIZ_TOTAL}問を {QUIZ_PER_SLIDE}問ずつ、{what} {QUIZ_SLIDES}枚にまとめる")
-        bad = [f"{i}枚目 {len(ids)}問" for i, ids in d.items() if len(ids) != QUIZ_PER_SLIDE]
-        if bad:
-            out.append(f"{what}の枚の問題の数が {QUIZ_PER_SLIDE}問でない：{'・'.join(bad)}（番号「N-1」を行の頭に置いて1枚に {QUIZ_PER_SLIDE}問）")
-        n = len({x for ids in d.values() for x in ids})
-        if n != QUIZ_TOTAL:
-            out.append(f"{what}の問題が合計 {n}問（{QUIZ_TOTAL}問ちょうどにする）")
-    return out
-
-
 def is_red(hexs: str) -> bool:
     """赤字の色か（同梱の配色の強調色 FF0000・C00000・C8102E・B23A48 などはどれも当たる。青・灰・本文の色は当たらない）。"""
     try:

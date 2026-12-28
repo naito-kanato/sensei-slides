@@ -14,7 +14,6 @@ from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
 import check_layout
-import make_deck
 import render_check_py as rp
 
 
@@ -178,55 +177,6 @@ def test_images_and_slide_number(tmp_path):
     assert im.size == (800, 450)
     lo, hi = im.convert("L").getextrema()
     assert lo < 128 < hi                                     # 白一色ではない
-
-
-def test_examples_render_like_powerpoint(built, tmp_path, capsys, has_ref_font):
-    """講座の見本を新しい描画で描くと、PowerPoint と同じく ERROR 0（作者の手元で PowerPoint と突き合わせたときの結果）。"""
-    for pptx, n in ((built / "examples" / "course" / "AI活用講座" / "01_生成AIは何をしているか_スライド.pptx", 17),):
-        out = tmp_path / pptx.stem
-        r = subprocess.run([sys.executable, "-X", "utf8", str(rp.__file__), "-Pptx", str(pptx), "-OutDir", str(out)],
-                           capture_output=True, text=True, encoding="utf-8", timeout=300)
-        assert r.returncode == 0, r.stderr
-        data = json.loads((out / "shapes.json").read_text(encoding="utf-8"))
-        assert data["engine"] == "python" and data["slides"] == n
-        assert len(list(out.glob("slide-*.png"))) == n
-        # 全ての文字の図形に範囲がある（ps1 と同じく、表・グループの中は対象外）
-        assert all(s["tw"] is not None for s in data["shapes"] if s["text"])
-        if not has_ref_font:   # ERROR 0 は MS PGothic の字の幅で PowerPoint と突き合わせた結果（conftest の has_ref_font）
-            pytest.skip("MS PGothic が無いので、PowerPoint と同じ ERROR 0 になるかは確かめない（描けることまでは確かめた）")
-        capsys.readouterr()
-        assert check_layout.main(str(out / "shapes.json"), str(pptx)) == 0
-        out_text = capsys.readouterr().out
-        assert "0 errors" in out_text and "LibreOffice" not in out_text   # PowerPoint と同じ基準（ゆるめの補正なし）
-
-
-def test_make_deck_uses_python_render(built):
-    """make_deck は PowerPoint で確かめずに（--no-pp）新しい描画だけで最後まで回る。"""
-    w = built / "examples" / "course" / "_work" / "AI活用講座_01"
-    r = subprocess.run([sys.executable, "-X", "utf8", str(built / "scripts" / "make_deck.py"), str(w), "--no-pp", "--over"],
-                       capture_output=True, text=True, encoding="utf-8", timeout=600)
-    assert "描いた（新しい描画" in r.stdout, r.stdout + r.stderr
-    data = json.loads((w / "render" / "shapes.json").read_text(encoding="utf-8"))
-    assert data["engine"] == "python"
-    assert list((w / "render").glob("grid-*.jpg"))
-
-
-def test_make_deck_compares_layout_items(tmp_path):
-    a = "--- slide 2\n  [ERROR] 重なり: A × B → 直す\n--- slide 3\n  [WARN] 行が長い → 削る"
-    b = "--- slide 3\n  [WARN] 行が長い → 削る"
-    assert make_deck.layout_items(a) == [(2, "ERROR", "重なり: A × B"), (3, "WARN", "行が長い")]
-    assert make_deck.layout_items(b) == [(3, "WARN", "行が長い")]
-    rows = lambda n: [{"slide": 1, "name": "本文", "text": "x", "lines": n}]   # noqa: E731
-    (tmp_path / "a.json").write_text(json.dumps({"shapes": rows(2)}), encoding="utf-8")
-    (tmp_path / "b.json").write_text(json.dumps({"shapes": rows(3)}), encoding="utf-8")
-    assert make_deck.line_diffs(tmp_path / "a.json", tmp_path / "b.json") == ["スライド 1「本文」の行数：PowerPoint 2行・新しい描画 3行"]
-
-
-def test_notes_html_images_without_powerpoint(built):
-    """PowerPoint も LibreOffice も無い PC では、原稿のページの画像を新しい描画で作る。"""
-    import notes_html
-    imgs = notes_html.python_images(built / "examples" / "zemi" / "Abbott2016_PRL116_061102_スライド.pptx", width=400)
-    assert len(imgs) == 15 and all(len(x) > 1000 for x in imgs)
 
 
 def test_math_box_in_alternate_content_is_kept(tmp_path):

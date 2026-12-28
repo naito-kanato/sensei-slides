@@ -1,14 +1,13 @@
 """ライブ用の小さなサーバー：原稿のページを開いたまま、コメントが置き場に保存され、答えがそのままページに出る
-（references/answer-deck.md「ライブ：ページを開いたまま答える」）。
+（答える.md「ライブ：ページを開いたまま答える」）。
 
-    python live_server.py <回の作業フォルダ> --detach                         # 切り離して起動し、番地を出してすぐ戻る（ふだんはこれ。どの道具でも使える）
-    python live_server.py <回の作業フォルダ> --stop                           # 動いているライブを止める（--detach で始めたものも、前景のものも）
-    python live_server.py <回の作業フォルダ>                                  # 止めるまで前景で動く
+    python live_server.py <作業フォルダ> --detach                         # 切り離して起動し、番地を出してすぐ戻る（ふだんはこれ。どの道具でも使える）
+    python live_server.py <作業フォルダ> --stop                           # 動いているライブを止める（--detach で始めたものも、前景のものも）
+    python live_server.py <作業フォルダ>                                  # 止めるまで前景で動く
     python live_server.py <work> --html "<資料名>_原稿.html"                    # ページの場所を指定（ふだんは作ったデッキの隣から分かる）
     python live_server.py <work> --port 8950                                    # ポートを指定（既定は、ページごとに決まった番号）
 
-<回の作業フォルダ> は _work/<名前>/ でも、その下の 質問回答/ でも、コメントの置き場そのもの（原稿のページと同じフォルダの
-コメント/<ページの名前>/。livelib.store_dir）でもよい（置き場に読み替え、前の置き場 質問回答/ にコメントと答えがあれば写す。livelib.qa_work）。
+<作業フォルダ> は、原稿のページのあるフォルダ（ページが1つのとき）か、コメントの置き場（ページと同じフォルダの コメント/<ページの名前>/）。
 読み手は、始まりに出る番地（http://localhost:ポート/）をブラウザで開く。ファイルをじかに開いたページ（file://）は今までどおり。
 --detach の記録は 置き場の live_server.log（サーバーの出力）と live_server.json（ポート・ページ・プロセスの番号）。
 この PC の中からだけつながる（127.0.0.1 と ::1 で待ち、ほかのサイトのページからの求めは断る）。
@@ -504,7 +503,7 @@ def detach(a, work: Path, html: Path, port: int) -> int:
         time.sleep(0.2)
     if p.poll() is not None or not same_live(hello(port), work, html):
         print(text.strip())
-        print(f"✘ ライブを始められませんでした（記録：{log}）。`--no-live` でファイルで書ける形にする（references/answer-deck.md「ライブにできないとき」）")
+        print(f"✘ ライブを始められませんでした（記録：{log}）。`--no-live` でファイルで書ける形にする（答える.md「ライブにできないとき」）")
         if p.poll() is None:
             p.kill()
         return 1
@@ -585,7 +584,7 @@ def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="ライブ用のサーバー（原稿のページを開いたまま、コメントの保存と答えの表示）")
-    ap.add_argument("work", help="<回の作業フォルダ>（か、その下の 質問回答・コメントの置き場）")
+    ap.add_argument("work", help="<作業フォルダ>（かコメントの置き場）")
     ap.add_argument("--html", help="原稿のページ（省略時は answers.json・読んだコメントの書き出し・作ったデッキの隣から）")
     ap.add_argument("--port", type=int, help="ポート（既定は、ページごとに決まった番号）")
     ap.add_argument("--detach", action="store_true", help="切り離して起動し、番地を出してすぐ戻る")

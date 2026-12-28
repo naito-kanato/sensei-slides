@@ -5,7 +5,7 @@
 #   powershell -ExecutionPolicy Bypass -File render_check.ps1 -Pptx deck.pptx -OutDir render
 #   （-NoImages で PNG を省略、-Width で画像幅px）
 #
-# 終了コード（エラーの文は OS の言語で変わるので、呼ぶ側 make_deck.py は理由をこの番号で分ける：make_deck.PP_EXIT）
+# 終了コード（エラーの文は OS の言語で変わるので、呼ぶ側 check.py は理由をこの番号で分ける：render.PP_EXIT）
 #   0 描けた / 1 そのほか / 2 アクセスが拒否された（サンドボックスなど。0x80070005）/ 3 PowerPoint がこの pptx を開けない / 4 PowerPoint を起動できない
 param(
   [Parameter(Mandatory = $true)][string]$Pptx,

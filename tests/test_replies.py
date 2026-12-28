@@ -1,12 +1,3 @@
-"""コメントへのコメント（追加のコメント #3-1。references/answer-deck.md「原稿HTMLのコメント機能」）。
-
-書き出しの形は今までのコメントに replies を足しただけ（古い書き出しも読める）。答えのキーは "#3-1"。
-- answers_add.py：#3-1 のキーで取りこみ、答えの組に追加のコメントの写しと、もとのコメントの写し（pc）を持つ
-- 未回答の数え方：もとのコメントに答えていても、追加のコメントに答えていなければ「まだ」
-- comments_read.py：「↳ 追加 #3-1【未回答】」と、前の答え・選んだ文・答えの図の切り抜き
-- live_wait.py：追加のコメントも拾い、回答中の控えにその id を書く
-- ページ：答えの欄に入り（別のブラウザでも出る）、#3-1 のリンクはその追加のコメントへ
-"""
 import json
 import re
 import shutil
@@ -136,20 +127,6 @@ def test_live_wait_picks_up_replies(tmp_path, capfd):
     assert aa.main([str(w)]) == 0
     assert lw.main([str(w), "--no-server", "--timeout", "1"]) == 0
     assert "まだ来ていません" in capfd.readouterr().out
-
-
-def test_live_state_and_page_carry_reply_answers(tmp_path, monkeypatch):
-    w, html = setup(tmp_path, [with_replies(comment(1), reply(1, of="#1", on="ans", quote="細い"))])
-    draft(w, {"#1": "答え。", "#1-1": "追加への答え。"})
-    assert aa.main([str(w)]) == 0
-    lv = ls.Live(w, html)
-    rows = {a["id"]: a for a in lv.snapshot()["answers"]}
-    assert rows["r1"]["rn"] == 1 and rows["r1"]["parent"] == "c1" and rows["r1"]["of"] == "#1" and rows["r1"]["pc"]["n"] == 1
-    # ページを作り直しても、追加のコメントへの答えを引き継ぐ
-    import check_done as cd
-    monkeypatch.setattr(cd, "find_work", lambda p: None)
-    n, block = nh.carried_answers(html.with_name("01_題_スライド.pptx"), html)
-    assert n == 3 and '"rn": 1' in block and '"parent": "c1"' in block     # 答え2件と、コメントの写し1件（追加はその中）
 
 
 def page_js(answers=None, lang=None):

@@ -2,8 +2,6 @@
 
 PowerPoint は使わない（描画検査 render_check.ps1 と原稿ページの PDF 書き出しはテストの外）。
 """
-import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -20,12 +18,11 @@ matplotlib.use("Agg")  # 画面のない環境（CI）でも図を描けるよ�
 
 @pytest.fixture(autouse=True)
 def no_agent_records(tmp_path_factory, monkeypatch):
-    """AI の道具の会話の記録（review_record.py が読む）を、空のフォルダに向ける。手元の記録を読まない・テストを遅くしない。"""
+    """AI の道具の会話の記録を、空のフォルダに向ける。手元の記録を読まない・テストを遅くしない。"""
     home = tmp_path_factory.mktemp("records")
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(home / "claude"))
     monkeypatch.setenv("CODEX_HOME", str(home / "codex"))
     monkeypatch.setenv("LIVE_DOWNLOADS", str(home / "downloads"))   # ライブが立たないときの窓口：手元のダウンロードに作らない
-    monkeypatch.setenv("SENSEI_SKIP_EXAMPLE_COPY", "1")   # テストは見本の設計メモ・構成案を写して使う（見本の写しの検査は、その検査のテストだけで見る）
 
 
 @pytest.fixture
@@ -47,20 +44,20 @@ def has_ref_font():
         return False
 
 
-@pytest.fixture(scope="session")
-def built(tmp_path_factory):
-    """リポジトリの scripts・assets・examples を写し、見本（ゼミ・講座・テンプレート・型）の figs.py と build.py を走らせる。"""
-    src = SKILL
-    dst = tmp_path_factory.mktemp("repo")
-    outputs = shutil.ignore_patterns("build", "render", "figs", "*.pptx", "*_原稿.html", "__pycache__")   # 見本の出力は写さない
-    shutil.copytree(src / "scripts", dst / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
-    shutil.copytree(src / "assets", dst / "assets")                     # テンプレートの pptx はここ
-    shutil.copytree(src / "examples", dst / "examples", ignore=outputs)
-    for work in (dst / "examples" / "zemi", dst / "examples" / "course" / "_work" / "AI活用講座_01", dst / "examples" / "structures",
-                 dst / "examples" / "template", dst / "examples" / "zemi_en", dst / "examples" / "course_en" / "_work" / "AI_Literacy_01"):
-        for script in ("figs.py", "build.py"):
-            if not (work / script).exists():                            # テンプレートの見本は図を型の見本から借りる
-                continue
-            r = subprocess.run([sys.executable, "-X", "utf8", script], cwd=work, capture_output=True, text=True, encoding="utf-8")
-            assert r.returncode == 0, f"{work.name}/{script} が失敗:\n{r.stdout}\n{r.stderr}"
-    return dst
+@pytest.fixture
+def frame():
+    """標準の枠（枠/frame.py の Frame）"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("waku_frame", ROOT / "枠" / "frame.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m.Frame
+
+
+@pytest.fixture
+def two_slides(frame, tmp_path):
+    f = frame()
+    f.notes(f.cover(["題の1行目", "題の2行目"]), "表紙の原稿。")
+    f.notes(f.slide("段", "この枚で言うこと")[0], "2枚目の原稿。")
+    f.save(tmp_path / "二枚.pptx")
+    return tmp_path / "二枚.pptx"

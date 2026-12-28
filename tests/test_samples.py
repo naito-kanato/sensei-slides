@@ -1,10 +1,3 @@
-"""見本の原稿のページ（samples/）と、それを試す道具（tools/try_sample.py）・見本を組む道具（scripts/build_example.py）。
-
-- samples/ に、README が指す見本のページ（日英の発表・講座）がそろい、今のページの部品（page.js・style.css・画面の言葉）で作られている
-  （部品を直したのに作り直し忘れると、README から開く見本が古い画面のまま。直したら python tools/make_samples.py）
-- try_sample.py は、見本を一時のフォルダに写してライブで開き、止められる。リポジトリの見本は書き換えない
-- build_example.py は、スキルのフォルダの中には組まない
-"""
 import hashlib
 import json
 import sys
@@ -48,9 +41,3 @@ def test_try_sample_copies_and_stops(tmp_path, monkeypatch):
     assert not any(p.is_dir() for p in src.parent.iterdir())     # 見本の隣にコメントの置き場を作らない
 
 
-def test_build_example_refuses_inside_skill():
-    sys.path.insert(0, str(SKILL / "scripts"))
-    import build_example
-    with pytest.raises(SystemExit) as e:
-        build_example.main(["zemi", "--out", str(SKILL / "examples" / "x")])
-    assert "スキルのフォルダの中" in str(e.value)
