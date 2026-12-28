@@ -1,10 +1,10 @@
 /* 動かせる図（コメントへの答えに付ける、つまみつきの図）の描画部品。answers_add.py・notes_html.py が、動かせる図のある答えがある原稿のページにだけ入れる
    （答えの欄 <script id="cm-answers"> の "jsfig"。ライブのページは /live/jsfig.js から読む）。
-   図は 質問回答/ans/<名前>.js に PF.reg('<名前>',{…}) で書く（書き方は references/jsfig.md）。
-   座標は figkit.py と同じ：単位はインチ、原点は左下、文字の大きさと線の太さは pt。色と太さの名前も figkit の COL・LW と同じ。 */
+   図は コメントの置き場の ans/<名前>.js に PF.reg('<名前>',{…}) で書く（書き方は 動く図.md）。
+   座標：単位はインチ、原点は左下、文字の大きさと線の太さは pt。色と太さの名前も figkit の COL・LW と同じ。 */
 var PF=(function(){
 'use strict';
-/* figkit.COL と同じ名前と値。red は強調（線・文字・小さな印）だけ、面の塗りは dred */
+/* red は強調（線・文字・小さな印）だけ、面の塗りは dred */
 var COL={text:'#545455',ink:'#222222',blue:'#215F99',lblue:'#4E95D9',red:'#FF0000',dred:'#C0504D',green:'#4EA72E',orange:'#E97132',
   gray:'#9A9A9A',pale:'#DCE9F7',warm:'#FBE1E1',sand:'#E8C07D',light:'#F2F2F2'};
 /* 画面の言葉（英語のページは words() で差しかえる） */
