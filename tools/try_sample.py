@@ -1,6 +1,7 @@
 """見本の原稿のページ（samples/）を、ライブで試す。リポジトリの見本は書き換えない（一時のフォルダに写してから開く）。
 
-    python tools/try_sample.py            # ライブで開く（ブラウザが開く）。止めるのは、この画面で Ctrl+C
+    python tools/try_sample.py            # 日本語の見本をライブで開く（ブラウザが開く）。止めるのは、この画面で Ctrl+C
+    python tools/try_sample.py --lang en  # 英語の見本
     python tools/try_sample.py --no-open  # ブラウザを開かない（アドレスだけ出す）
 
 開いたページでコメントを書くと、写しの隣に保存される（AI はつながっていないので、答えは付かない）。標準の Python だけで動く。
@@ -28,10 +29,13 @@ TRY_DIR = Path(tempfile.gettempdir()) / "sensei-slides-try"   # 写しの置き�
 sys.path.insert(0, str(SCRIPTS))
 
 
-def sample_page() -> Path:
-    pages = sorted(SAMPLES_DIR.glob("*.html"))
+PAGES = {"ja": "*_原稿.html", "en": "*_script.html"}
+
+
+def sample_page(lang: str = "ja") -> Path:
+    pages = sorted(SAMPLES_DIR.glob(PAGES[lang]))
     if not pages:
-        sys.exit(f"✘ 見本のページが見つかりません：{SAMPLES_DIR}")
+        sys.exit(f"✘ 見本のページが見つかりません：{SAMPLES_DIR}（{PAGES[lang]}）")
     return pages[0]
 
 
@@ -50,11 +54,11 @@ def _running(html: Path):
     return None
 
 
-def start() -> str:
+def start(lang: str = "ja") -> str:
     """見本のページを一時のフォルダに写して、ライブで開く（もう動いていれば、そのまま）。アドレスを返す"""
     import livelib
-    src = sample_page()
-    base = TRY_DIR / "sample"
+    src = sample_page(lang)
+    base = TRY_DIR / lang
     html = base / src.name
     url = _running(html)
     if url:
@@ -110,10 +114,11 @@ def main(argv=None) -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="見本の原稿のページを一時のフォルダに写して、ライブで開く（Ctrl+C で止める）")
     ap.add_argument("--no-open", action="store_true", help="ブラウザを開かない（アドレスだけ出す）")
+    ap.add_argument("--lang", choices=sorted(PAGES), default="ja", help="見本の言葉（ja か en）")
     a = ap.parse_args(argv)
     import live_server
     import livelib
-    src = sample_page()
+    src = sample_page(a.lang)
     dst = Path(tempfile.mkdtemp(prefix="sensei-slides-sample-"))
     html = dst / src.name
     shutil.copy2(src, html)

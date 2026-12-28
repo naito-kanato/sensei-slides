@@ -43,7 +43,7 @@ One lecture (23 slides), made from a one-line request and one reply to the two q
 ![Sample slides 5-23](docs/sample-slides-2.jpg)
 </details>
 
-The page itself is in [samples/](samples/How%20GPS%20knows%20where%20you%20are_script.html). Download it and open it in your browser.
+The page itself is in [samples/](samples/How%20GPS%20knows%20where%20you%20are_script.html). Download it and open it in your browser. A second sample, a seminar talk made from the AlphaFold paper, is in the [Japanese README](README.ja.md).
 
 ## Quick start
 
@@ -76,4 +76,4 @@ npx skills add naito-kanato/sensei-slides
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Figures from the paper in the Japanese sample: [CC BY 4.0](samples/ATTRIBUTION.md)

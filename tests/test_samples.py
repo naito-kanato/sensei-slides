@@ -3,14 +3,16 @@ import hashlib
 import sys
 
 import notes_html as nh
+import pytest
 from paths import REPO
 
 sys.path.insert(0, str(REPO / "tools"))
 import try_sample  # noqa: E402
 
 
-def test_sample_page_is_current():
-    page = try_sample.sample_page()
+@pytest.mark.parametrize("sample", ["ja", "en"])
+def test_sample_page_is_current(sample):
+    page = try_sample.sample_page(sample)
     text = page.read_text(encoding="utf-8")
     lang = "English" if page.stem.endswith("_script") else None
     for part in ("page.js", "style.css"):
@@ -19,13 +21,13 @@ def test_sample_page_is_current():
 
 def test_try_sample_copies_and_stops(tmp_path, monkeypatch):
     monkeypatch.setattr(try_sample, "TRY_DIR", tmp_path / "try")
-    src = try_sample.sample_page()
+    src = try_sample.sample_page("ja")
     before = hashlib.md5(src.read_bytes()).hexdigest()
     url = try_sample.start()
     try:
         assert url.startswith("http://localhost:")
         assert try_sample.start() == url            # もう動いていれば、そのまま
-        assert (tmp_path / "try" / "sample" / src.name).exists()
+        assert (tmp_path / "try" / "ja" / src.name).exists()
     finally:
         assert try_sample.stop() == [src.name]
     assert not (tmp_path / "try").exists()

@@ -74,7 +74,8 @@ npx skills add naito-kanato/sensei-slides
 見本で試すとき（リポジトリを落として、その一番上で。AI はつながっていないので、答えは付きません）：
 
 ```bash
-python tools/try_sample.py
+python tools/try_sample.py            # 日本語の見本
+python tools/try_sample.py --lang en  # 英語の見本
 ```
 
 ## 時間とトークン
@@ -95,7 +96,7 @@ python tools/try_sample.py
 | 　`check.py` | 描いて、壊れた所（はみ出し・重なり・原稿の抜け）を出す |
 | 　`動く図.md`・`assets/jsfig.js` | 答えに付ける、動かせる図 |
 | 　`scripts/`・`assets/notes_page/` | 描画、原稿のページ、コメントの受け渡し |
-| `samples/` | 見本の原稿のページ |
+| `samples/` | 見本の原稿のページ（日本語の発表・英語の講座） |
 | `docs/`・`how_to_use.html` | 説明 |
 | `tests/`・`tools/` | テストと、配る側の道具 |
 
